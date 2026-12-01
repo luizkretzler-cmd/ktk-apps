@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "apps": {
+    "cineleve": {
+      "name": "Cineleve",
+      "version": "1.12",
+      "file": "cineleve/cineleve.html",
+      "sha256": "91786ff766c0593f0680eed7be5e541bcde1105f2d0093a9adc081cf8f7bbb79",
+      "bytes": 142205,
+      "date": "2026-12-01",
+      "notes": "Versão inicial publicada"
+    },
+    "kttube": {
+      "name": "KtTube",
+      "version": "2.1",
+      "file": "kttube/kttube.html",
+      "sha256": "d26c348fd34186b12ad6405f489097adc0f67e643dffc2eca008544d96f2d66b",
+      "bytes": 142348,
+      "date": "2026-12-01",
+      "notes": "Versão inicial publicada"
+    },
+    "ktchef": {
+      "name": "KtChef",
+      "version": "2.1",
+      "file": "ktchef/ktchef.html",
+      "sha256": "615b2280c4c6860cfd3a0721816e28938b660532db842952ec7a2b29be7475f5",
+      "bytes": 5030838,
+      "date": "2026-12-01",
+      "notes": "Versão inicial publicada"
+    }
+  }
+}
