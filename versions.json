@@ -5,28 +5,28 @@
       "name": "Cineleve",
       "version": "1.12",
       "file": "cineleve/cineleve.html",
-      "sha256": "91786ff766c0593f0680eed7be5e541bcde1105f2d0093a9adc081cf8f7bbb79",
-      "bytes": 142205,
+      "sha256": "6d5be1e2a5ab93548e6ee4671d42996d335f7d39f2095af5a667df271c08bbac",
+      "bytes": 155707,
       "date": "2026-12-01",
-      "notes": "Versão inicial publicada"
+      "notes": ""
     },
     "kttube": {
       "name": "KtTube",
-      "version": "2.1",
+      "version": "2.5",
       "file": "kttube/kttube.html",
-      "sha256": "d26c348fd34186b12ad6405f489097adc0f67e643dffc2eca008544d96f2d66b",
-      "bytes": 142348,
+      "sha256": "b094462ab06a6e3234ce0c4cd7f8634ab2a2f4d046d05cc1d0f1679621174f6d",
+      "bytes": 169098,
       "date": "2026-12-01",
-      "notes": "Versão inicial publicada"
+      "notes": ""
     },
     "ktchef": {
       "name": "KtChef",
       "version": "2.1",
       "file": "ktchef/ktchef.html",
-      "sha256": "615b2280c4c6860cfd3a0721816e28938b660532db842952ec7a2b29be7475f5",
-      "bytes": 5030838,
+      "sha256": "075f79910599491dd7a742e7d180651e8cc8558333b3342ca4947350294e21e9",
+      "bytes": 5040142,
       "date": "2026-12-01",
-      "notes": "Versão inicial publicada"
+      "notes": ""
     }
   }
 }
