@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.18">
+<meta name="ktk-version" content="1.19">
 <!--ktk-boot--><script>
 /* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
    No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
@@ -690,7 +690,7 @@ html.tv .pairbox .paircode{font-size:54px}
 .w4 .list{gap:8px}.w4 .item{font-size:13px;white-space:pre-line;line-height:1.35}
 .vw:not(.fs) .vmid,.vw:not(.fs) .vz,.vw:not(.fs) .vback{display:none!important}
 .vw:not(.fs) video{cursor:zoom-in}
-body.fsfake{overflow:hidden}
+body.fsfake{overflow:hidden}body.fsfake #side,body.fsfake header,body.fsfake nav,body.fsfake #ktk-upd{visibility:hidden}body.fsfake main{isolation:auto}body.fsfake .wR{position:static}
 @media(min-width:900px){
   .watch{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.5fr);gap:20px;align-items:start}
   .wL,.wR{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -701,6 +701,26 @@ body.fsfake{overflow:hidden}
 }
 html.tv .wR{top:72px}html.tv .w4 .item:focus{background:rgba(var(--ar),.18)!important;outline:3px solid rgb(var(--ar))!important;outline-offset:0}
 html.tv .wbig:focus{transform:scale(1.05)}
+
+/* v1.19: TV com escala certa, controles compactos e barra de progresso com foco */
+.vbar{display:none}
+html.tv .vw.fs .vbar{display:flex;align-items:center;gap:14px;position:absolute;left:4%;right:4%;bottom:26px;font-size:15px;font-weight:600;color:#fff;text-shadow:0 1px 3px #000}
+html.tv .vw.fs .vbar em{font-style:normal;font-size:12px;opacity:0;padding:3px 8px;border-radius:99px;background:rgba(0,0,0,.6);transition:opacity .2s}
+.vtrack{position:relative;flex:1;height:5px;border-radius:99px;background:rgba(255,255,255,.3);transition:height .15s}
+.vtrack i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:#fff}
+.vtrack b{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;transition:transform .15s}
+html.tv .vw.fs video:focus{outline:0!important}
+html.tv .vw.fs video:focus ~ .vov{opacity:1}
+html.tv .vw.fs video:focus ~ .vov .vtrack{height:9px;background:rgba(255,255,255,.35);box-shadow:0 0 0 2px rgb(var(--ar)),0 0 18px rgba(var(--ar),.7)}
+html.tv .vw.fs video:focus ~ .vov .vtrack i{background:rgb(var(--ar))}
+html.tv .vw.fs video:focus ~ .vov .vtrack b{background:rgb(var(--ar));transform:scale(1.5);box-shadow:0 0 0 3px #fff}
+html.tv .vw.fs video:focus ~ .vov .vbar em{opacity:1}
+html.tv .vw.fs .vov{background:linear-gradient(0deg,rgba(0,0,0,.55),transparent 30%)}
+html.tv .wR{position:static}
+html.tv .wpc{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}
+html.tv .wpc .vol{flex:1 1 300px}html.tv .wpc>.actions{margin:0;flex:1 1 100%;gap:8px}
+html.tv .wpc button,html.tv .w3 button,html.tv .w3 .btn,html.tv .w3 select{padding:8px 12px;font-size:14px}
+html.tv .wpc p.muted{margin:0;font-size:13px;flex:1 1 100%}
 </style>
 </head>
 <body>
@@ -1722,6 +1742,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   const sp = store.get("speed", 1);
   const v = h("video",{controls:true, autoplay:true, playsInline:true});
   v.setAttribute("controlsList","nofullscreen");
+  v.tabIndex = 0; // continua focável mesmo sem os controles nativos (TV em tela cheia)
   v.defaultPlaybackRate = v.playbackRate = sp;
   const note = h("p",{className:"muted", role:"status"});
   const fail = () => note.replaceChildren(
@@ -1841,7 +1862,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
     zone(-1), zone(1));
   let wt = 0;
   function wake(){ ov.classList.add("show"); clearTimeout(wt); if (!v.paused) wt = setTimeout(() => ov.classList.remove("show"), 3200); }
-  const sync = () => { playBtn.innerHTML = v.paused ? playIc : pauseIc; const f = isFs(); if (f && !vw.classList.contains("fs")) setTimeout(() => v.focus({preventScroll:true}), 50); vw.classList.toggle("fs", f); wake(); };
+  const sync = () => { playBtn.innerHTML = v.paused ? playIc : pauseIc; const f = isFs(); if (f && !vw.classList.contains("fs")) setTimeout(() => v.focus({preventScroll:true}), 50); vw.classList.toggle("fs", f); if (IS_TV) v.controls = !f; wake(); };
   /* player pequeno: tocar/clicar no vídeo abre em tela cheia (menos na barra de controles de baixo) */
   v.addEventListener("click", e => { if (isFs()) return; const r = v.getBoundingClientRect(); if (e.clientY > r.bottom - 56) return; e.preventDefault(); enterFs(); });
   v.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !isFs()){ e.preventDefault(); e.stopPropagation(); enterFs(); } });
@@ -1849,6 +1870,14 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   ["pointerdown","pointermove","touchstart","keydown"].forEach(ev => vw.addEventListener(ev, wake, {passive:true}));
   document.addEventListener("fullscreenchange", sync); document.addEventListener("webkitfullscreenchange", sync);
   cleanup.push(() => { clearTimeout(wt); document.removeEventListener("fullscreenchange", sync); document.removeEventListener("webkitfullscreenchange", sync); if (isFs()) exitFs(); });
+  const tcur = h("span",{},"0:00"), tdur = h("span",{},"--:--"), fill = h("i"), knob = h("b");
+  const vbar = h("div",{className:"vbar"}, tcur, h("div",{className:"vtrack"}, fill, knob), tdur, h("em",{},"◀ ▶ 10 s"));
+  let lu = 0;
+  const upd = e => { const now = Date.now(); if (e?.type === "timeupdate" && now - lu < 900) return; lu = now;
+    const d = v.duration || 0, t = v.currentTime || 0, pc = d ? Math.min(100, t / d * 100) : 0;
+    fill.style.width = pc + "%"; knob.style.left = pc + "%"; tcur.textContent = fmt(t); tdur.textContent = d ? fmt(d) : "--:--"; };
+  ["timeupdate","durationchange","seeked","loadedmetadata"].forEach(ev => v.addEventListener(ev, upd));
+  ov.append(vbar);
   vw.append(v, ov, skipBtn); sync();
   box.append(vw); cbox.append(fixed ? h("p",{className:"muted"},"Neste aparelho, ajuste o volume pelos botões físicos.") : bar.el, note, h("div",{className:"actions"},
     h("button",{onclick:()=>skip(-10)},"⏪ 10s"), h("button",{onclick:()=>skip(10)},"10s ⏩"), h("button",{className:"skip85", onclick:skip85, title:"Pular abertura (+85 s)"},"⏭ +85s"), speed, aud, pip,
@@ -2175,7 +2204,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.18";
+const VERSION = "1.19";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2236,12 +2265,14 @@ const fx = (() => {
 const PREF_DEF = {fz:1, ps:1, hc:0, rmot:0, norate:0, ptitles:1};
 function applyPrefs(){
   const el = document.documentElement, g = k => store.get(k, PREF_DEF[k]);
-  el.style.zoom = String(Number(g("fz")) || 1);
+  const tvz = IS_TV ? Math.max(.6, Math.min(1, innerWidth / 1280)) : 1;
+  el.style.zoom = String(Math.round((Number(g("fz")) || 1) * tvz * 1000) / 1000);
   el.style.setProperty("--ps", String(Number(g("ps")) || 1));
   el.classList.toggle("hc", !!g("hc")); el.classList.toggle("rmot", !!g("rmot")); el.classList.toggle("norate", !!g("norate"));
   fx.sync();
 }
 applyPrefs();
+if (IS_TV) addEventListener("resize", () => applyPrefs());
 
 /* ---------- arrastar fileiras com o mouse ---------- */
 (() => {
@@ -2469,6 +2500,10 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
+
+
 
 
 
