@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.18",
+      "version": "1.19",
       "file": "cineleve/cineleve.html",
-      "sha256": "5ed3823bbd754f64ceb24293a97066a0549a76908147a110fc56b0763ca22e55",
-      "bytes": 190147,
+      "sha256": "0ea3dfc6a7f22a5af999c685caa18854fb5e4a73e1a8b859e253789d84dc2592",
+      "bytes": 193000,
       "date": "2026-12-02",
-      "notes": "Tela de assistir nova: capa e sinopse, player, controles e fontes na mesma tela; trocar de fonte não muda de tela; tocar no player abre tela cheia (OK no controle da TV)"
+      "notes": "TV: escala automática (sem zoom exagerado nem corte embaixo), controles do player mais compactos e barra de progresso que acende quando está selecionada na tela cheia"
     },
     "kttube": {
       "name": "KtTube",
