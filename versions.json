@@ -21,12 +21,12 @@
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "2.3",
+      "version": "2.4",
       "file": "ktchef/ktchef.html",
-      "sha256": "ec0b76a10847e5aa1f319c098cbdc38441c3330ad1842a2e388d77cc7b60c68a",
-      "bytes": 5153699,
+      "sha256": "399ce958f497f2441896f0cbe0d845006968d65232fa1ee0dd85e2d2157c1c2c",
+      "bytes": 5464590,
       "date": "2026-12-02",
-      "notes": "Nova categoria Licores Caseiros: 20 receitas (butiá, folha de figo, jabuticaba, pitanga, limoncello, café, chocolate cremoso e mais) + dicas de segurança e esterilização"
+      "notes": "Nova categoria Sobremesas (34: petit gâteau, tiramisù, cheesecake, panna cotta, sorvetes caseiros, ambrosia...); Doces vira Doces e Docinhos; +60 receitas nas outras categorias; 496 receitas no total"
     }
   }
 }
