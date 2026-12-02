@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.13">
+<meta name="ktk-version" content="1.14">
 <!--ktk-boot--><script>
 /* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
    No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
@@ -607,11 +607,11 @@ html.light #fx{opacity:.6}
 /* v1.13: player com voltar, ±10 s e tela cheia real */
 .vw{background:#000;border-radius:14px;overflow:hidden}
 .vw video{display:block;width:100%}
-.vov{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;color:#fff;z-index:2}
+.vov{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;color:#fff;z-index:2}.vov .vz{pointer-events:auto}
 .vov.show{opacity:1}
-.vov .vb{pointer-events:auto;display:grid;place-items:center;position:relative;border:0;padding:0;color:#fff;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:50%;cursor:pointer;transition:transform .15s,background .15s}
+.vov .vb{pointer-events:auto;display:grid;place-items:center;position:relative;border:0;padding:0;color:#fff;background:rgba(0,0,0,.55);border-radius:50%;cursor:pointer;transition:transform .15s,background .15s;-webkit-tap-highlight-color:transparent}
 .vov:not(.show) .vb{pointer-events:none}
-.vov .vb:hover{background:rgba(var(--ar),.85);color:#111}.vov .vb:active{transform:scale(.92)}
+@media(hover:hover){.vov .vb:hover{background:rgba(var(--ar),.85);color:#111}}.vov .vb:active{transform:scale(.92)}
 .vov svg{width:60%;height:60%;fill:currentColor}
 .vtop{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:12px 14px 28px;background:linear-gradient(180deg,rgba(0,0,0,.7),transparent)}
 .vtop .vb{width:42px;height:42px;background:rgba(0,0,0,.35)}.vtop .vb svg{width:24px;height:24px}
@@ -620,8 +620,9 @@ html.light #fx{opacity:.6}
 .vmid{position:absolute;left:0;right:0;top:46%;transform:translateY(-50%);display:flex;justify-content:center;align-items:center;gap:clamp(18px,6vw,56px)}
 .vplay{width:clamp(56px,11vw,76px);height:clamp(56px,11vw,76px)}
 .vsk{width:clamp(44px,8vw,58px);height:clamp(44px,8vw,58px)}
-.vsk .ar{font-size:clamp(34px,6.5vw,48px);line-height:1;position:absolute;inset:0;display:grid;place-items:center;transform:translateY(-1px)}
-.vsk b{position:relative;font-size:clamp(11px,2vw,14px);font-weight:700;margin-top:1px}
+.vsk svg{width:78%;height:78%;fill:none}
+.vz{position:absolute;top:64px;bottom:68px;width:34%;z-index:1;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}.vz.l{left:0}.vz.r{right:0}
+.vfb{padding:10px 18px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;font-weight:700;font-size:18px;opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s;pointer-events:none}.vfb.on{opacity:1;transform:none}
 .vw:fullscreen,.vw:-webkit-full-screen,.vw.fake{width:100%;height:100%;border-radius:0;background:#000}
 .vw.fake{position:fixed;inset:0;z-index:999}
 .vw:fullscreen video,.vw:-webkit-full-screen video,.vw.fake video{width:100%;height:100%;max-height:none;object-fit:contain}
@@ -1712,12 +1713,29 @@ function play(box, s, type, vid, mini, ep, key, onFail){
   const playBtn = vb("vplay", "Pausar ou continuar", playIc, () => { v.paused ? v.play() : v.pause(); });
   const backBtn = vb("vback", "Sair da tela cheia", SV('<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'), exitFs);
   const fsBtn = vb("vfs", "Tela cheia", SV('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'), toggleFs);
+  const SK10 = fw => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><g ${fw ? 'transform="translate(48 0) scale(-1 1)"' : ""}><path d="M13.4 14.4A15 15 0 1 0 24 10"/><path d="M21 10l6-4.8v9.6z" fill="currentColor" stroke="none"/></g><text x="24" y="30.5" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">10</text></svg>`;
+  /* duplo toque nas laterais: -10 s / +10 s (toques seguidos acumulam) */
+  const zone = dir => {
+    const fb = h("div",{className:"vfb"}), z = h("div",{className:"vz " + (dir < 0 ? "l" : "r")}, fb);
+    let last = 0, chain = 0, acc = 0, tm = 0, ft = 0;
+    z.addEventListener("pointerup", e => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      const now = Date.now();
+      if (now - last < 330 || now < chain){
+        clearTimeout(tm); acc = now < chain ? acc + 10 : 10; chain = now + 650; last = 0; skip(dir * 10);
+        fb.textContent = (dir < 0 ? "⏪ " : "") + acc + " s" + (dir > 0 ? " ⏩" : ""); fb.classList.remove("on"); void fb.offsetWidth; fb.classList.add("on");
+        clearTimeout(ft); ft = setTimeout(() => fb.classList.remove("on"), 700); wake();
+      } else { last = now; tm = setTimeout(() => { ov.classList.contains("show") && !v.paused ? ov.classList.remove("show") : wake(); }, 340); }
+    });
+    return z;
+  };
   const ttl = (mini.name || "") + (ep ? " · " + ep.label : "");
   const ov = h("div",{className:"vov show"},
     h("div",{className:"vtop"}, backBtn, h("span",{className:"vtitle"}, ttl), fsBtn),
     h("div",{className:"vmid"},
-      vb("vsk", "Voltar 10 segundos", '<span class="ar">↺</span><b>10</b>', () => skip(-10)), playBtn,
-      vb("vsk", "Avançar 10 segundos", '<span class="ar">↻</span><b>10</b>', () => skip(10))));
+      vb("vsk", "Voltar 10 segundos", SK10(false), () => skip(-10)), playBtn,
+      vb("vsk", "Avançar 10 segundos", SK10(true), () => skip(10))),
+    zone(-1), zone(1));
   let wt = 0;
   function wake(){ ov.classList.add("show"); clearTimeout(wt); if (!v.paused) wt = setTimeout(() => ov.classList.remove("show"), 3200); }
   const sync = () => { playBtn.innerHTML = v.paused ? playIc : pauseIc; vw.classList.toggle("fs", isFs()); wake(); };
@@ -1917,7 +1935,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.13";
+const VERSION = "1.14";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2210,6 +2228,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 <!--ktk-tv--><script>
 /* Navegação por controle remoto (setas) para o Cineleve na TV */
