@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.12",
+      "version": "1.13",
       "file": "cineleve/cineleve.html",
-      "sha256": "6d5be1e2a5ab93548e6ee4671d42996d335f7d39f2095af5a667df271c08bbac",
-      "bytes": 155707,
-      "date": "2026-12-01",
-      "notes": ""
+      "sha256": "0430d7f56c4743634980aacc7fea338ddef6833a629ad2c38f75f6eeeb1e1161",
+      "bytes": 160748,
+      "date": "2026-12-02",
+      "notes": "Player novo: seta de voltar, botões de 10 s e play no centro, tela cheia real (APK novo precisa ser instalado uma vez para a tela cheia nativa)"
     },
     "kttube": {
       "name": "KtTube",
