@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.17">
+<meta name="ktk-version" content="1.18">
 <!--ktk-boot--><script>
 /* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
    No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
@@ -673,6 +673,34 @@ html.tv .vov .vb:focus{background:rgb(var(--ar));color:#111;outline:0!important;
 html.tv .slide:focus{outline:3px solid rgb(var(--ar))!important;outline-offset:-3px}
 html.tv .pairbox .paircode{font-size:54px}
 .pairmore{margin-top:6px}.pairmore>summary{cursor:pointer;font-size:13px;opacity:.75;padding:6px 0}.pairmore[open]>summary{margin-bottom:10px}
+
+/* v1.18: tela de assistir em 4 blocos */
+.watch{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+.wL,.wR{display:contents}
+.w1{order:1}.w2{order:2}.w3{order:3}.w4{order:4}
+.wep{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}.wep h2{margin:0}
+.wplayer{position:relative}
+.wph{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000;border:1px solid var(--line)}
+.wph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.45}
+.wphc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px;background:linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.55))}
+.wbig{font-size:18px;padding:14px 24px;border-radius:14px}
+.wphn{margin:0;font-size:14px;opacity:.85;text-shadow:0 1px 4px #000}
+.w3{display:flex;flex-direction:column;gap:10px}.wpc{display:flex;flex-direction:column;gap:10px}.wpc:empty{display:none}
+.w3 .actions{margin:0}.w3 select{width:auto;max-width:100%}
+.w4 .list{gap:8px}.w4 .item{font-size:13px;white-space:pre-line;line-height:1.35}
+.vw:not(.fs) .vmid,.vw:not(.fs) .vz,.vw:not(.fs) .vback{display:none!important}
+.vw:not(.fs) video{cursor:zoom-in}
+body.fsfake{overflow:hidden}
+@media(min-width:900px){
+  .watch{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.5fr);gap:20px;align-items:start}
+  .wL,.wR{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .wR{position:sticky;top:78px}
+  .w1 .hero{margin-top:0;padding:14px}.w1 .hero .img{flex-basis:110px}.w1 .hero h1{font-size:24px}
+  .w1 .hdesc .desc{font-size:14px;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+  .w4 h2{margin-top:2px}
+}
+html.tv .wR{top:72px}html.tv .w4 .item:focus{background:rgba(var(--ar),.18)!important;outline:3px solid rgb(var(--ar))!important;outline-offset:0}
+html.tv .wbig:focus{transform:scale(1.05)}
 </style>
 </head>
 <body>
@@ -1499,7 +1527,7 @@ async function itemView(type, id, videoId){
   const vid = videoId || meta.behaviorHints?.defaultVideoId || id;
   const video = videos.find(v => v.id === vid);
   streams(type, vid, mini, video, videos);
-  if (!videoId) $app.append(extrasBlock(meta, type, id));
+  if (!videoId && !IS_TV) $app.append(extrasBlock(meta, type, id));
 }
 
 function qualitySelect(onchange){
@@ -1511,16 +1539,27 @@ function streams(type, vid, mini, video, vlist){
   const my = renderId, auto = autoStart; autoStart = false;
   const nxt = nextEp(vlist, video);
   const ep = video ? {label:`T${video.season ?? 1} E${video.episode ?? video.number ?? "?"}`, title: video.title || video.name || "", next: nxt} : null;
-  const player = h("div"), box = h("div",{className:"list"}), status = msg("Procurando fontes…");
+  const box = h("div",{className:"list"}), status = msg("Procurando fontes…");
   const best = h("button",{className:"primary", hidden:true, onclick:()=>playBest()},"▶ Tocar a melhor fonte");
   const nextBtn = nxt && h("a",{className:"btn", href:link("item",type,mini.id,nxt.id)}, "Próximo: " + nxt.label + " ›");
-  if (video) $app.append(h("a",{className:"btn", href:link("item",type,mini.id)},"‹ Episódios"),
-    h("h2",{}, `T${video.season ?? 1} E${video.episode ?? video.number ?? "?"} · ${video.title || video.name || ""}`));
+  const epHead = video ? [h("div",{className:"wep"}, h("a",{className:"btn", href:link("item",type,mini.id)},"‹ Episódios"),
+    h("h2",{}, `T${video.season ?? 1} E${video.episode ?? video.number ?? "?"} · ${video.title || video.name || ""}`))] : [];
   let showHidden = false;
   const showAll = h("button",{type:"button", hidden:true, onclick:()=>{ showHidden = true; draw(); }});
   const visible = e => showHidden || passes(e.s);
   const qsel = qualitySelect(() => draw());
-  $app.append(player, h("div",{className:"actions"}, best, nextBtn, qsel), h("h2",{},"Fontes"), box, h("div",{className:"msg", style:"padding:12px 0"}, showAll), status);
+  /* 1 capa+sinopse | 2 player | 3 controles | 4 fontes — tudo na mesma tela */
+  const bgSrc = $app.querySelector(".bd img")?.src || mini.poster || "";
+  const bigBest = h("button",{className:"primary wbig", hidden:true, onclick:()=>playBest()},"▶ Tocar a melhor fonte");
+  const phNote = h("p",{className:"wphn"},"Procurando fontes…");
+  const player = h("div",{className:"wplayer"}, h("div",{className:"wph"}, bgSrc ? h("img",{src:bgSrc, alt:"", referrerPolicy:"no-referrer", onerror:e=>e.target.remove()}) : "", h("div",{className:"wphc"}, bigBest, phNote)));
+  const ctrl = h("div",{className:"wpc"});
+  const hero = $app.querySelector(":scope > .hero");
+  const w1 = h("div",{className:"w1"}, ...epHead), w4 = h("div",{className:"w4"}, h("h2",{},"Fontes"), box, h("div",{className:"msg", style:"padding:12px 0"}, showAll), status);
+  const watch = h("div",{className:"watch"},
+    h("div",{className:"wL"}, w1, w4),
+    h("div",{className:"wR"}, h("div",{className:"w2"}, player), h("div",{className:"w3"}, ctrl, h("div",{className:"actions"}, best, nextBtn, qsel))));
+  if (hero){ hero.before(watch); w1.prepend(hero); } else $app.append(watch);
   const list = addons.filter(a => supports(a,"stream",type,vid));
   if (!list.length){ status.textContent = "Nenhum addon instalado fornece vídeo para este título. Adicione um addon de streams na aba Addons."; return; }
 
@@ -1536,15 +1575,16 @@ function streams(type, vid, mini, video, vlist){
     all.forEach(e => e.el.hidden = !visible(e));
     const n = all.filter(e => !visible(e)).length;
     showAll.hidden = !n; showAll.textContent = `Mostrar ${n} fonte(s) oculta(s) pelos filtros`;
-    best.hidden = !all.some(e => e.playable && visible(e));
+    const can = all.some(e => e.playable && visible(e)); bigBest.hidden = !can; best.hidden = !can || !started;
+    phNote.textContent = best.hidden ? (all.length ? "Nenhuma fonte tocável aqui ainda…" : "Procurando fontes…") : "ou escolha uma fonte na lista";
   };
   const pick = e => {
     box.querySelectorAll(".on").forEach(x => x.classList.remove("on")); e.el.classList.add("on");
-    tried.add(e); started = true;
+    tried.add(e); started = true; best.hidden = false;
     play(player, e.s, type, vid, mini, ep, e.key, () => {
       const n = all.find(x => x.playable && visible(x) && !tried.has(x));
       if (n) pick(n); else toast("Não há mais fontes para tentar");
-    });
+    }, ctrl);
   };
   const playBest = () => { const e = all.find(x => x.playable && visible(x) && !tried.has(x)) || all.find(x => x.playable && visible(x)); if (e) pick(e); };
 
@@ -1572,6 +1612,7 @@ function streams(type, vid, mini, video, vlist){
   Promise.all(jobs).then(()=>{
     if (my !== renderId) return;
     status.textContent = count ? "" : "Nenhuma fonte encontrada. ";
+    if (!count) phNote.textContent = "Nenhuma fonte encontrada";
     if (!count) status.append(h("button",{onclick:()=>render()},"Tentar de novo"));
     if (auto && !started) playBest();
   });
@@ -1662,8 +1703,9 @@ function volumeBar(apply){
   };
 }
 
-function play(box, s, type, vid, mini, ep, key, onFail){
-  stopPlayer(); box.replaceChildren();
+function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
+  stopPlayer(); box.replaceChildren(); ctrl?.replaceChildren();
+  const cbox = ctrl || box, narrow = !ctrl || innerWidth < 900;
   if (!s.url){
     remember(mini, vid, ep, true);
     const frame = h("iframe",{src:`https://www.youtube-nocookie.com/embed/${s.ytId}?autoplay=1&enablejsapi=1`, allow:"autoplay; fullscreen; encrypted-media", allowFullscreen:true, referrerPolicy:"strict-origin-when-cross-origin", title:"Player"});
@@ -1672,9 +1714,10 @@ function play(box, s, type, vid, mini, ep, key, onFail){
     let timer;
     frame.addEventListener("load", () => { timer = setTimeout(bar.apply, 800); });
     cleanup.push(() => clearTimeout(timer));
-    box.append(frame, bar.el,
+    box.append(frame); cbox.append(bar.el,
       h("div",{className:"actions"}, h("a",{className:"btn", target:"_blank", rel:"noopener", href:"https://www.youtube.com/watch?v="+s.ytId},"Abrir no YouTube")));
-    return box.scrollIntoView({behavior:"smooth", block:"center"});
+    if (narrow) box.scrollIntoView({behavior:"smooth", block:"center"});
+    return;
   }
   const sp = store.get("speed", 1);
   const v = h("video",{controls:true, autoplay:true, playsInline:true});
@@ -1754,8 +1797,19 @@ function play(box, s, type, vid, mini, ep, key, onFail){
   const vb = (cls, label, html, fn) => { const b = h("button",{className:"vb " + cls, type:"button", ariaLabel:label, title:label, onclick:e=>{ e.stopPropagation(); fn(); wake(); }}); b.innerHTML = html; return b; };
   const vw = h("div",{className:"vw"});
   const isFs = () => document.fullscreenElement === vw || document.webkitFullscreenElement === vw || vw.classList.contains("fake");
-  const exitFs = () => { vw.classList.remove("fake"); if (document.fullscreenElement) document.exitFullscreen?.(); else if (document.webkitFullscreenElement) document.webkitExitFullscreen?.(); };
-  const enterFs = () => { const r = vw.requestFullscreen?.() ?? vw.webkitRequestFullscreen?.(); if (r?.catch) r.catch(() => vw.classList.add("fake")); else if (!r && !document.fullscreenEnabled) vw.classList.add("fake"); };
+  const exitFs = () => {
+    if (vw.classList.contains("fake")){ vw.classList.remove("fake"); document.body.classList.remove("fsfake"); if (fakeHist){ fakeHist = false; history.back(); } sync(); return; }
+    if (document.fullscreenElement) document.exitFullscreen?.(); else if (document.webkitFullscreenElement) document.webkitExitFullscreen?.();
+  };
+  let fakeHist = false;
+  const fakeOn = () => { vw.classList.add("fake"); document.body.classList.add("fsfake"); if (!fakeHist){ fakeHist = true; history.pushState({cfs:1}, ""); } sync(); };
+  const onPop = () => { if (vw.classList.contains("fake")){ fakeHist = false; vw.classList.remove("fake"); document.body.classList.remove("fsfake"); sync(); } };
+  addEventListener("popstate", onPop); cleanup.push(() => { removeEventListener("popstate", onPop); document.body.classList.remove("fsfake"); });
+  const enterFs = () => {
+    let r; try{ r = vw.requestFullscreen?.() ?? vw.webkitRequestFullscreen?.(); }catch{ r = null; }
+    if (r?.catch) r.then(() => { if (!isFs()) fakeOn(); }, fakeOn); else if (!r) setTimeout(() => { if (!isFs()) fakeOn(); }, 150);
+    if (v.paused) v.play().catch(() => {});
+  };
   const toggleFs = () => isFs() ? exitFs() : enterFs();
   const playIc = SV('<path d="M8 5v14l11-7z"/>'), pauseIc = SV('<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>');
   const playBtn = vb("vplay", "Pausar ou continuar", playIc, () => { v.paused ? v.play() : v.pause(); });
@@ -1768,6 +1822,7 @@ function play(box, s, type, vid, mini, ep, key, onFail){
     let last = 0, chain = 0, acc = 0, tm = 0, ft = 0;
     z.addEventListener("pointerup", e => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (!isFs()){ enterFs(); return; }
       const now = Date.now();
       if (now - last < 330 || now < chain){
         clearTimeout(tm); acc = now < chain ? acc + 10 : 10; chain = now + 650; last = 0; skip(dir * 10);
@@ -1786,17 +1841,20 @@ function play(box, s, type, vid, mini, ep, key, onFail){
     zone(-1), zone(1));
   let wt = 0;
   function wake(){ ov.classList.add("show"); clearTimeout(wt); if (!v.paused) wt = setTimeout(() => ov.classList.remove("show"), 3200); }
-  const sync = () => { playBtn.innerHTML = v.paused ? playIc : pauseIc; vw.classList.toggle("fs", isFs()); wake(); };
+  const sync = () => { playBtn.innerHTML = v.paused ? playIc : pauseIc; const f = isFs(); if (f && !vw.classList.contains("fs")) setTimeout(() => v.focus({preventScroll:true}), 50); vw.classList.toggle("fs", f); wake(); };
+  /* player pequeno: tocar/clicar no vídeo abre em tela cheia (menos na barra de controles de baixo) */
+  v.addEventListener("click", e => { if (isFs()) return; const r = v.getBoundingClientRect(); if (e.clientY > r.bottom - 56) return; e.preventDefault(); enterFs(); });
+  v.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !isFs()){ e.preventDefault(); e.stopPropagation(); enterFs(); } });
   ["play","pause","playing","ended"].forEach(ev => v.addEventListener(ev, sync));
   ["pointerdown","pointermove","touchstart","keydown"].forEach(ev => vw.addEventListener(ev, wake, {passive:true}));
   document.addEventListener("fullscreenchange", sync); document.addEventListener("webkitfullscreenchange", sync);
   cleanup.push(() => { clearTimeout(wt); document.removeEventListener("fullscreenchange", sync); document.removeEventListener("webkitfullscreenchange", sync); if (isFs()) exitFs(); });
   vw.append(v, ov, skipBtn); sync();
-  box.append(vw, fixed ? h("p",{className:"muted"},"Neste aparelho, ajuste o volume pelos botões físicos.") : bar.el, note, h("div",{className:"actions"},
+  box.append(vw); cbox.append(fixed ? h("p",{className:"muted"},"Neste aparelho, ajuste o volume pelos botões físicos.") : bar.el, note, h("div",{className:"actions"},
     h("button",{onclick:()=>skip(-10)},"⏪ 10s"), h("button",{onclick:()=>skip(10)},"10s ⏩"), h("button",{className:"skip85", onclick:skip85, title:"Pular abertura (+85 s)"},"⏭ +85s"), speed, aud, pip,
     h("button",{onclick:()=>navigator.clipboard?.writeText(s.url).then(()=>toast("Link copiado"),()=>prompt("Copie o link:",s.url)) ?? prompt("Copie o link:",s.url)},"Copiar link"), subs));
   loadSubs(v, subs, s, type, vid, urls);
-  box.scrollIntoView({behavior:"smooth", block:"center"});
+  if (narrow) box.scrollIntoView({behavior:"smooth", block:"center"});
   v.focus({preventScroll:true});
 }
 
@@ -2117,7 +2175,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.17";
+const VERSION = "1.18";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2428,6 +2486,9 @@ addEventListener("hashchange", render);
 
 
 
+
+
+
 <!--ktk-tv--><script>
 /* Navegação por controle remoto (setas) para o Cineleve na TV */
 (function () {
@@ -2621,8 +2682,26 @@ addEventListener("hashchange", render);
       return;
     }
     if (tag === "VIDEO") {
-      if (k === "ArrowLeft" || k === "ArrowRight") { t.currentTime += k === "ArrowRight" ? 10 : -10; ev.preventDefault(); return; }
-      if (k === "Enter" || k === " ") { t.paused ? t.play() : t.pause(); ev.preventDefault(); return; }
+      // player pequeno: OK abre a tela cheia (o próprio app cuida) e as setas navegam normalmente
+      var fs = !!t.closest(".vw.fs");
+      if (!fs && (k === "Enter" || k === " ")) return;
+      if (fs) {
+        if (k === "ArrowLeft" || k === "ArrowRight") { t.currentTime += k === "ArrowRight" ? 10 : -10; ev.preventDefault(); return; }
+        if (k === "Enter" || k === " ") { t.paused ? t.play() : t.pause(); ev.preventDefault(); return; }
+        if (k === "ArrowUp" || k === "ArrowDown") { ev.preventDefault(); var vw = t.closest(".vw"); var b = vw && vw.querySelector(k === "ArrowUp" ? ".vtop .vb" : ".vmid .vplay"); if (b) b.focus(); return; }
+      }
+    }
+    // em tela cheia o foco não sai do player
+    var vwf = t && t.closest && t.closest(".vw.fs");
+    if (vwf && KEYS[k]) {
+      ev.preventDefault();
+      var bs = [].slice.call(vwf.querySelectorAll(".vb")).filter(shown), i = bs.indexOf(t);
+      if (k === "ArrowDown" && t.closest(".vmid")) { var vv = vwf.querySelector("video"); if (vv) vv.focus(); return; }
+      if (k === "ArrowDown" && t.closest(".vtop")) { var pl = vwf.querySelector(".vplay"); if (pl) pl.focus(); return; }
+      if (k === "ArrowUp" && t.closest(".vmid")) { var tb = vwf.querySelector(".vtop .vb"); if (tb) tb.focus(); return; }
+      var nb = bs[i + (k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0)];
+      if (nb && nb !== t && (k === "ArrowLeft" || k === "ArrowRight")) nb.focus();
+      return;
     }
     if (tag === "INPUT" && (k === "ArrowLeft" || k === "ArrowRight") && t.value) return;
     if (!KEYS[k]) return;

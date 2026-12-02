@@ -190,8 +190,26 @@
       return;
     }
     if (tag === "VIDEO") {
-      if (k === "ArrowLeft" || k === "ArrowRight") { t.currentTime += k === "ArrowRight" ? 10 : -10; ev.preventDefault(); return; }
-      if (k === "Enter" || k === " ") { t.paused ? t.play() : t.pause(); ev.preventDefault(); return; }
+      // player pequeno: OK abre a tela cheia (o próprio app cuida) e as setas navegam normalmente
+      var fs = !!t.closest(".vw.fs");
+      if (!fs && (k === "Enter" || k === " ")) return;
+      if (fs) {
+        if (k === "ArrowLeft" || k === "ArrowRight") { t.currentTime += k === "ArrowRight" ? 10 : -10; ev.preventDefault(); return; }
+        if (k === "Enter" || k === " ") { t.paused ? t.play() : t.pause(); ev.preventDefault(); return; }
+        if (k === "ArrowUp" || k === "ArrowDown") { ev.preventDefault(); var vw = t.closest(".vw"); var b = vw && vw.querySelector(k === "ArrowUp" ? ".vtop .vb" : ".vmid .vplay"); if (b) b.focus(); return; }
+      }
+    }
+    // em tela cheia o foco não sai do player
+    var vwf = t && t.closest && t.closest(".vw.fs");
+    if (vwf && KEYS[k]) {
+      ev.preventDefault();
+      var bs = [].slice.call(vwf.querySelectorAll(".vb")).filter(shown), i = bs.indexOf(t);
+      if (k === "ArrowDown" && t.closest(".vmid")) { var vv = vwf.querySelector("video"); if (vv) vv.focus(); return; }
+      if (k === "ArrowDown" && t.closest(".vtop")) { var pl = vwf.querySelector(".vplay"); if (pl) pl.focus(); return; }
+      if (k === "ArrowUp" && t.closest(".vmid")) { var tb = vwf.querySelector(".vtop .vb"); if (tb) tb.focus(); return; }
+      var nb = bs[i + (k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0)];
+      if (nb && nb !== t && (k === "ArrowLeft" || k === "ArrowRight")) nb.focus();
+      return;
     }
     if (tag === "INPUT" && (k === "ArrowLeft" || k === "ArrowRight") && t.value) return;
     if (!KEYS[k]) return;
