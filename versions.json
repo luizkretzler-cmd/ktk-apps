@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "2.7",
+      "version": "2.8",
       "file": "kttube/kttube.html",
-      "sha256": "5e26867ba69d0648d9e28107e743eabfdffe4a4791285978dc54b49478dc6464",
-      "bytes": 193823,
+      "sha256": "27a81756f06b8320334399c9361bc0d7ef6e9d53e1d7274a6dff008c58f8e962",
+      "bytes": 201651,
       "date": "2026-12-02",
-      "notes": "Nova aba Vídeos & Shows: assista shows, DVDs completos, clipes, acústicos e lives dentro do app; filtros; shows na página do artista; Assistir DVD; vídeos salvos na biblioteca"
+      "notes": "Agora roda na TV Android: banner na tela inicial, navegação pelo controle remoto, teclas de mídia; player de vídeo com play/pause e tela cheia"
     },
     "ktchef": {
       "name": "KtChef",
