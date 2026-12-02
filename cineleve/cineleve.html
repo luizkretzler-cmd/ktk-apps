@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.16">
+<meta name="ktk-version" content="1.17">
 <!--ktk-boot--><script>
 /* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
    No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
@@ -649,6 +649,30 @@ html.tv .img{box-shadow:none}html.tv .poster{transition:transform .12s}html.tv .
 html.tv{--pw:150px}html.tv .row{scroll-snap-type:none;scroll-behavior:auto;padding-left:10px;padding-right:10px}
 html.tv #app>*{animation:none!important}
 html.tv .rate{background:rgba(10,12,16,.85)}
+
+/* v1.17: redesign TV — barra de ícones que abre no foco */
+html.tv body{padding-left:92px!important;padding-bottom:0!important;transition:none!important}
+html.tv nav,html.tv #menu,html.tv #scrim,html.tv .quick{display:none!important}
+html.tv #side{width:92px;transform:none!important;padding:18px 12px;overflow:hidden;z-index:30;transition:width .16s ease,box-shadow .16s ease;background:#0c0e14;border-right:1px solid #1d2230}
+html.tv #side:focus-within{width:310px;overflow-y:auto;box-shadow:30px 0 70px rgba(0,0,0,.75)}
+html.tv #side .brand button{display:none}
+html.tv #side:not(:focus-within) .brand,html.tv #side:not(:focus-within) .sig,html.tv #side:not(:focus-within) h3,html.tv #side:not(:focus-within) details{display:none}
+html.tv #side .sec{margin-top:6px}
+html.tv #side a.sl{font-size:17px;padding:13px 16px;border-radius:14px;margin-bottom:4px;white-space:nowrap;gap:16px;border:2px solid transparent}
+html.tv #side:not(:focus-within) a.sl{font-size:0;justify-content:center;padding:12px 0}
+html.tv #side a.sl .ic{font-size:24px;width:28px;line-height:1}
+html.tv #side a.sl.on{background:rgba(var(--ar),.16);border-color:rgba(var(--ar),.35)}
+html.tv #side a.sl:focus,html.tv #side summary:focus,html.tv #side .chips a:focus{background:rgb(var(--ar))!important;color:#111!important;outline:0!important}
+html.tv header{padding-left:16px}
+html.tv main{padding:0 32px}
+html.tv button:focus,html.tv select:focus,html.tv .quick a:focus,html.tv .actions a:focus,html.tv h2 a:focus,html.tv .resbig:focus,html.tv .chip:focus{background:rgb(var(--ar))!important;color:#111!important;border-color:rgb(var(--ar))!important;outline:0!important}
+html.tv input:focus{border-color:rgb(var(--ar))!important;box-shadow:0 0 0 3px rgba(var(--ar),.5)}
+html.tv .poster:focus p:not(.yr){color:rgb(var(--ar))}
+html.tv .vw:focus-within .vov{opacity:1}html.tv .vw:focus-within .vov .vb{pointer-events:auto}
+html.tv .vov .vb:focus{background:rgb(var(--ar));color:#111;outline:0!important;transform:scale(1.08)}
+html.tv .slide:focus{outline:3px solid rgb(var(--ar))!important;outline-offset:-3px}
+html.tv .pairbox .paircode{font-size:54px}
+.pairmore{margin-top:6px}.pairmore>summary{cursor:pointer;font-size:13px;opacity:.75;padding:6px 0}.pairmore[open]>summary{margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -688,6 +712,8 @@ const TYPES = {movie:"Filmes", series:"Séries", channel:"Canais", tv:"TV", anim
 
 /* ---------- armazenamento ---------- */
 const mem = {};
+const IS_TV = (() => { let f = null; try{ f = localStorage.getItem("cineleve-tv"); }catch{} return f === "1" || (f !== "0" && /Android/i.test(navigator.userAgent || "") && !navigator.maxTouchPoints); })();
+if (IS_TV) document.documentElement.classList.add("tv");
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("cl_"+k); return v ? JSON.parse(v) : (mem[k] ?? d); }catch{ return mem[k] ?? d; } },
   set(k, v){ mem[k] = v; try{ localStorage.setItem("cl_"+k, JSON.stringify(v)); }catch{} }
@@ -1098,7 +1124,8 @@ function heroSlider(){
     box.addEventListener("click", e => { if (dmoved){ e.preventDefault(); e.stopPropagation(); dmoved = false; } }, true);
     box.addEventListener("dragstart", e => e.preventDefault());
     let x0 = null;
-    box.addEventListener("mouseenter", stop); box.addEventListener("mouseleave", start);
+    box.addEventListener("mouseenter", stop);
+    box.addEventListener("focusin", stop); box.addEventListener("focusout", e => { if (!box.contains(e.relatedTarget)) start(); }); box.addEventListener("mouseleave", start);
     box.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; stop(); }, {passive:true});
     box.addEventListener("touchend", e => { if (x0 != null){ const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(i + (dx < 0 ? 1 : -1)); } x0 = null; start(); });
     cleanup.push(stop); go(0); start();
@@ -1951,10 +1978,11 @@ async function pairSend(code, obj){
   const {topic, key} = await pairKey(code), iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, new TextEncoder().encode(JSON.stringify(obj))));
   const r = await fetch(NTFY + topic, {method:"POST", body:b64e(iv) + "." + b64e(ct)});
+  if (r.status === 429) throw new Error("O servidor gratuito de envio atingiu o limite de hoje. Tente mais tarde ou cole o link do addon.");
   if (!r.ok) throw new Error("Falha ao enviar (" + r.status + ")");
 }
 function pairListen(code, onMsg){
-  let stop = false, since = Math.floor(Date.now() / 1000) - 2; const seen = new Set();
+  let stop = false, since = Math.floor(Date.now() / 1000) - 5; const seen = new Set();
   (async () => {
     while (!stop){
       try{
@@ -1978,45 +2006,63 @@ function pairPanels(){
   // receber (TV)
   const rxBox = h("div",{className:"pairbox"});
   const drawRx = () => {
+    const hadFocus = rxBox.contains(document.activeElement);
+    drawRx0();
+    if (hadFocus) rxBox.querySelector("button")?.focus({preventScroll:true});
+  };
+  const drawRx0 = () => {
     if (!pairRx){ rxBox.replaceChildren(h("p",{className:"muted"},"Mostre um código aqui e envie os addons pelo Cineleve do celular, sem digitar nada na TV."),
       h("button",{type:"button", className:"primary", onclick:startRx},"Mostrar código")); return; }
     rxBox.replaceChildren(h("p",{className:"muted"},"No celular: Addons → Enviar para a TV → digite o código:"),
       h("div",{className:"paircode", ariaLabel:"Código"}, pairFmt(pairRx.code)),
-      h("p",{className:"pairst"}, pairRx.log.length ? "" : "⏳ Aguardando o celular…"),
+      h("p",{className:"pairst"}, pairRx.err ? "⚠️ " + pairRx.err : pairRx.log.length ? "" : "⏳ Aguardando o celular…"),
       h("ul",{className:"pairlog"}, pairRx.log.map(t => h("li",{}, t))),
-      h("div",{className:"actions"}, h("button",{type:"button", className:"primary", onclick:()=>{ pairRx.stop(); pairRx = null; render(); }},"Concluir")));
+      h("div",{className:"actions"}, h("button",{type:"button", className:"primary", onclick:()=>{ pairRx.stop(); pairRx = null; render(); }},"Concluir"),
+        h("button",{type:"button", onclick:()=>{ pairRx.stop(); pairRx = null; startRx(); }},"Gerar outro código")));
   };
   const startRx = () => {
+    if (!window.crypto?.subtle){ toast("Este aparelho não suporta o envio seguro de addons"); return; }
     const code = pairCode();
     pairRx = {code, log:[], stop:pairListen(code, async msg => {
-      if (msg.t !== "addon" || !msg.url) return;
-      let line;
-      if (addons.some(a => a.url === msg.url)) line = "• Já instalado: " + (msg.name || msg.url);
-      else { try{ const m = await install(msg.url); line = "✓ " + m.name + " instalado"; toast(m.name + " instalado"); }catch(e){ line = "✗ Não deu pra instalar " + (msg.name || "um addon"); } }
-      pairRx?.log.push(line); drawRx(); pairSend(pairRx.code, {t:"ack", line}).catch(() => {});
+      const items = msg.t === "addons" ? (msg.list || []) : msg.t === "addon" && msg.url ? [msg] : [];
+      if (!items.length) return;
+      const lines = [];
+      for (const it of items){
+        if (!it.url) continue;
+        if (addons.some(a => a.url === it.url)) lines.push("• Já instalado: " + (it.name || it.url));
+        else { try{ const m = await install(it.url); lines.push("✓ " + m.name + " instalado"); toast(m.name + " instalado"); }catch(e){ lines.push("✗ Não deu pra instalar " + (it.name || "um addon")); } }
+      }
+      if (!pairRx) return;
+      pairRx.log.push(...lines); drawRx(); pairSend(pairRx.code, {t:"ack", lines}).catch(() => {});
     })};
+    pairKey(code).catch(e => { if (pairRx){ pairRx.err = e.message || "Falha ao preparar o código"; drawRx(); } });
     drawRx(); rxBox.querySelector("button")?.focus();
   };
   drawRx();
   // enviar (celular/PC)
   const codeIn = h("input",{type:"text", placeholder:"Código da TV (ex.: ABCD-1234)", ariaLabel:"Código da TV", autocomplete:"off", autocapitalize:"characters", maxLength:9});
+  codeIn.addEventListener("input", () => { const c = pairNorm(codeIn.value).slice(0, 8); const f = c.length > 4 ? c.slice(0,4) + "-" + c.slice(4) : c; if (codeIn.value !== f) codeIn.value = f; });
   const extra = h("input",{type:"text", placeholder:"Outro link de addon (opcional)", ariaLabel:"Outro link de addon"});
   const checks = addons.map(a => ({a, el:h("input",{type:"checkbox", checked:!DEFAULTS.includes(a.url)})}));
   const st = h("ul",{className:"pairlog"});
   const sendBtn = h("button",{type:"submit", className:"primary"},"Enviar para a TV");
   const txForm = h("form",{className:"pairbox", onsubmit:async e => {
     e.preventDefault(); const code = pairNorm(codeIn.value);
-    if (code.length !== 8){ toast("O código tem 8 letras/números"); return; }
+    if (code.length !== 8){ toast("O código tem 8 letras/números (ex.: ABCD-1234)"); codeIn.focus(); return; }
+    if (!window.crypto?.subtle){ toast("Este aparelho não suporta o envio seguro"); return; }
     const list = checks.filter(c => c.el.checked).map(c => ({url:c.a.url, name:c.a.manifest.name}));
     let u = extra.value.trim(); if (u) list.push({url:u.replace(/^stremio:\/\//i, "https://"), name:"link extra"});
     if (!list.length){ toast("Escolha ao menos um addon"); return; }
     sendBtn.disabled = true; st.replaceChildren(h("li",{},"Enviando " + list.length + " addon(s)…"));
+    const lots = []; let curLot = [];
+    for (const it of list){ if (curLot.length && JSON.stringify([...curLot, it]).length > 2600){ lots.push(curLot); curLot = []; } curLot.push(it); }
+    if (curLot.length) lots.push(curLot);
+    let n = 0; const stopAck = pairListen(code, async msg => { if (msg.t === "ack"){ (msg.lines || [msg.line]).forEach(l => l && st.append(h("li",{}, "📺 " + l))); if (++n >= lots.length){ stopAck(); st.append(h("li",{},"Pronto!")); } } });
+    setTimeout(stopAck, 90000); cleanup.push(stopAck);
     try{
-      for (const it of list) await pairSend(code, {t:"addon", url:it.url, name:it.name});
+      for (const lot of lots) await pairSend(code, {t:"addons", list:lot});
       st.append(h("li",{},"📨 Enviado. Aguardando a TV confirmar…"));
-      let n = 0; const stopAck = pairListen(code, async msg => { if (msg.t === "ack"){ st.append(h("li",{}, "📺 " + msg.line)); if (++n >= list.length){ stopAck(); st.append(h("li",{},"Pronto!")); } } });
-      setTimeout(stopAck, 90000); cleanup.push(stopAck);
-    }catch(err){ st.append(h("li",{}, "✗ " + (err.message || "Falha ao enviar"))); }
+    }catch(err){ stopAck(); st.append(h("li",{}, "✗ " + (/fetch|network/i.test(String(err.message)) ? "Sem conexão com o servidor de envio. Tente de novo." : (err.message || "Falha ao enviar")))); }
     sendBtn.disabled = false;
   }},
     h("p",{className:"muted"},"Abra Addons → Receber do celular na TV, digite o código e escolha o que mandar."),
@@ -2025,7 +2071,10 @@ function pairPanels(){
     extra, h("div",{className:"actions"}, sendBtn), st);
   const rx = h("section",{className:"setcard"}, h("h3",{},"📺 Receber do celular (nesta TV)"), rxBox);
   const tx = h("section",{className:"setcard"}, h("h3",{},"📱 Enviar para a TV"), txForm);
-  return h("div",{className:"setgrid"}, ...(isTV ? [rx, tx] : [tx, rx]));
+  if (isTV) return h("div",{className:"setgrid"}, rx);
+  const more = h("details",{className:"pairmore"}, h("summary",{},"Este aparelho é que vai receber? (ex.: PC na TV)"), rxBox);
+  tx.append(more);
+  return h("div",{className:"setgrid"}, tx);
 }
 const SUGEST = [
   {url:"https://opensubtitles-v3.strem.io/manifest.json", name:"OpenSubtitles v3", desc:"Legendas em português e outros idiomas"},
@@ -2068,7 +2117,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.16";
+const VERSION = "1.17";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2173,7 +2222,8 @@ function buildSide(){
   tg.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>';
   const out = [h("div",{className:"brand"}, h("span",{}, "Cine", h("b",{},"leve")), tg), h("div",{className:"sig"}, h("span",{className:"sg1"}, "CineLeve ", h("b",{}, "v" + VERSION)), h("span",{className:"sg2"}, "by KtK")),
     h("div",{className:"sec"}, h("h3",{},"Menu"),
-      lk("Início","#/","🏠"), lk("Biblioteca","#/biblioteca","📚"), lk("Assistir depois","#/biblioteca/later","🕒"), (() => { const a = lk("Me surpreenda","#/","🎲"); a.classList.remove("on"); a.onclick = e => { e.preventDefault(); closeMenu(); surprise(); }; return a; })(), lk("Calendário","#/calendario","📅"), lk("Addons","#/addons","🧩"), lk("Configurações","#/config","⚙️"))];
+      ...(IS_TV ? [h("a",{className:"sl", href:"#/", onclick:e=>{ e.preventDefault(); document.querySelector("#search input")?.focus(); }}, h("span",{className:"ic"},"🔎"), "Buscar")] : []),
+      lk("Início","#/","🏠"), ...(IS_TV ? allCats().map(it => lk(it.title.replace(/^Tod[oa]s [oa]s /, ""), catalogHref(it), it.ic)) : []), lk("Biblioteca","#/biblioteca","📚"), lk("Assistir depois","#/biblioteca/later","🕒"), (() => { const a = lk("Me surpreenda","#/","🎲"); a.classList.remove("on"); a.onclick = e => { e.preventDefault(); closeMenu(); surprise(); }; return a; })(), lk("Calendário","#/calendario","📅"), lk("Addons","#/addons","🧩"), lk("Configurações","#/config","⚙️"))];
 
   /* gavetas: começam fechadas (lembra o que o usuário abriu; abre sozinha a que contém a página atual) */
   const drawer = (key, ic, title, def, active, ...kids) => {
@@ -2371,8 +2421,15 @@ addEventListener("hashchange", render);
 
 
 
+
+
+
+
+
+
+
 <!--ktk-tv--><script>
-/* Navegação por controle remoto (setas) para o Cineleve na TV — versão leve */
+/* Navegação por controle remoto (setas) para o Cineleve na TV */
 (function () {
   // Liga só em TV Android (sem tela de toque). Pra forçar: localStorage 'cineleve-tv' = '1' ou '0'.
   var force = null; try { force = localStorage.getItem("cineleve-tv"); } catch (e) {}
@@ -2386,20 +2443,23 @@ addEventListener("hashchange", render);
     "*:focus{outline:3px solid #ffb020!important;outline-offset:3px;border-radius:12px}" +
     ".poster:focus{outline:0!important;transform:scale(1.08);z-index:3}" +
     ".poster:focus .img{box-shadow:0 0 0 3px #ffb020,0 10px 26px rgba(0,0,0,.6)}" +
-    ".slide:focus{outline-offset:-6px}" +
-    ".dot,.arr{display:none!important}" +
-    "button:focus,select:focus{background:#262b37}";
+    ".dot,.arr{display:none!important}";
   document.head.appendChild(st);
 
   var SEL = 'a[href],button:not([disabled]),input,select,summary,video,[tabindex]:not([tabindex="-1"])';
   var KEYS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+  var side = function () { return document.getElementById("side"); };
+  var inSide = function (e) { var s = side(); return !!(s && e && s.contains(e)); };
+  var inMain = function (e) { return !!(e && e.closest && e.closest("main")); };
+  var shown = function (e) { return e.offsetWidth > 0 || e.offsetHeight > 0; };
+  var visible = function (e) { return shown(e) && getComputedStyle(e).visibility !== "hidden" && !(e.classList.contains("slide") && !e.classList.contains("on")); };
 
-  // Visível = tem tamanho e está perto da tela (não varre a página inteira a cada tecla)
   function rectOk(r) { return r.width >= 6 && r.height >= 6 && r.bottom > -innerHeight && r.top < innerHeight * 2; }
 
   function focusEl(e) {
+    if (!e) return;
     e.focus({ preventScroll: true });
-    // rolagem instantânea: em TV a rolagem suave trava
+    if (inSide(e)) { e.scrollIntoView({ block: "nearest" }); return; }
     var r = e.getBoundingClientRect();
     var row = e.closest(".row");
     if (row) {
@@ -2413,69 +2473,137 @@ addEventListener("hashchange", render);
     } else if (r.top < 70 || r.bottom > innerHeight - 20) scrollBy(0, (r.top + r.height / 2) - innerHeight / 2);
   }
 
-  // Caminho rápido: esquerda/direita dentro de uma fileira de pôsteres
+  /* ---------- barra lateral: lista simples em ordem ---------- */
+  function railItems() {
+    var s = side(); if (!s) return [];
+    return [].slice.call(s.querySelectorAll("a.sl, summary, .chips a")).filter(shown);
+  }
+  function railCurrent() {
+    var s = side(); if (!s) return null;
+    return s.querySelector("a.sl.on") || railItems()[0] || null;
+  }
+  function railMove(cur, k) {
+    if (k === "ArrowRight") { backToMain(); return; }
+    if (k === "ArrowLeft") return;
+    var it = railItems(), i = it.indexOf(cur);
+    var n = it[i + (k === "ArrowDown" ? 1 : -1)];
+    if (n) focusEl(n);
+  }
+
+  /* ---------- memória de foco por tela ---------- */
+  var mem = {}, lastMain = null;
+  function keyOf(e) {
+    var a = e.closest("a[href]");
+    if (a) return { href: a.getAttribute("href") };
+    return { txt: (e.getAttribute("aria-label") || e.textContent || "").trim().slice(0, 60), tag: e.tagName };
+  }
+  function findKey(k) {
+    if (!k) return null;
+    if (k.href) { var all = document.querySelectorAll("main a[href]"); for (var i = 0; i < all.length; i++) if (all[i].getAttribute("href") === k.href && visible(all[i])) return all[i]; return null; }
+    var cs = document.querySelectorAll("main " + k.tag.toLowerCase());
+    for (var j = 0; j < cs.length; j++) if (((cs[j].getAttribute("aria-label") || cs[j].textContent || "").trim().slice(0, 60)) === k.txt && visible(cs[j])) return cs[j];
+    return null;
+  }
+  addEventListener("focusin", function (ev) {
+    var t = ev.target;
+    if (inMain(t)) { lastMain = t; mem[location.hash || "#/"] = keyOf(t); }
+  }, true);
+  function backToMain() {
+    if (lastMain && lastMain.isConnected && shown(lastMain)) { focusEl(lastMain); return; }
+    autoFocus(true);
+  }
+
+  /* ---------- fileiras e destaques ---------- */
   function inRow(cur, dir) {
     var row = cur.closest(".row"); if (!row) return undefined;
     var items = [].slice.call(row.querySelectorAll("a[href],button:not([disabled])")).filter(function (e) { return !e.closest(".lib") && e.offsetWidth > 6; });
     var i = items.indexOf(cur.closest("a[href]") || cur); if (i < 0) return undefined;
     var n = items[i + (dir === "ArrowRight" ? 1 : -1)];
-    return n || (dir === "ArrowLeft" ? undefined : null); // fim da fileira à direita: fica parado
+    return n || (dir === "ArrowLeft" ? "rail" : null); // começo da fileira: vai pro menu
+  }
+  function slideMove(cur, dir) {
+    var box = cur.closest(".hero-s"); if (!box) return false;
+    var arr = box.querySelector(dir === "ArrowRight" ? ".arr.r" : ".arr.l");
+    if (!arr) return false;
+    arr.click();
+    setTimeout(function () { var on = box.querySelector(".slide.on"); if (on) on.focus({ preventScroll: true }); }, 30);
+    return true;
   }
 
   function pick(dir, cur) {
-    if (cur && (dir === "ArrowLeft" || dir === "ArrowRight")) {
-      var q = inRow(cur, dir);
-      if (q !== undefined) return q;
-    }
     var all = document.querySelectorAll(SEL), cands = [];
     for (var j = 0; j < all.length; j++) {
-      var e = all[j]; if (e === cur) continue;
+      var e = all[j]; if (e === cur || inSide(e) || (e.classList.contains("slide") && !e.classList.contains("on"))) continue;
       var r = e.getBoundingClientRect(); if (!rectOk(r)) continue;
       cands.push([e, r]);
     }
     if (!cur) {
       var best0 = null;
-      cands.forEach(function (c) { var r = c[1]; if (r.top >= 0 && r.top < innerHeight && c[0].closest("main") && (!best0 || r.top < best0[1].top - 4 || (Math.abs(r.top - best0[1].top) <= 4 && r.left < best0[1].left))) best0 = c; });
-      return best0 ? best0[0] : (cands[0] && cands[0][0]);
+      cands.forEach(function (c) { var r = c[1]; if (r.top >= 0 && r.top < innerHeight && inMain(c[0]) && (!best0 || r.top < best0[1].top - 4 || (Math.abs(r.top - best0[1].top) <= 4 && r.left < best0[1].left))) best0 = c; });
+      return best0 ? best0[0] : null;
     }
     var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
     var best = null, bs = Infinity;
     cands.forEach(function (c) {
       var e = c[0], r = c[1];
       if (cur.contains(e) || e.contains(cur)) return;
-      var dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay, p, q2;
-      if (dir === "ArrowRight") { if (dx <= 4) return; p = dx; q2 = Math.abs(dy); if (q2 > Math.max(a.height, r.height) * 0.9) return; }
-      else if (dir === "ArrowLeft") { if (dx >= -4) return; p = -dx; q2 = Math.abs(dy); if (q2 > Math.max(a.height, r.height) * 0.9) return; }
-      else if (dir === "ArrowDown") { if (dy <= 4) return; p = dy; q2 = Math.abs(dx); }
-      else { if (dy >= -4) return; p = -dy; q2 = Math.abs(dx); }
-      var score = p + q2 * 2.5;
+      // direção pelo centro; distância pelas bordas (alvos grandes, como o destaque, não ficam "longe")
+      var dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay, p, q;
+      var gx = Math.max(0, r.left - ax, ax - r.right), gy = Math.max(0, r.top - ay, ay - r.bottom);
+      if (dir === "ArrowRight") { if (dx <= 4 || r.right <= a.right) return; p = Math.max(0, r.left - a.right); q = gy; if (q > Math.max(a.height, r.height) * 0.9) return; }
+      else if (dir === "ArrowLeft") { if (dx >= -4 || r.left >= a.left) return; p = Math.max(0, a.left - r.right); q = gy; if (q > Math.max(a.height, r.height) * 0.9) return; }
+      else if (dir === "ArrowDown") { if (dy <= 4 || r.bottom <= a.bottom) return; p = Math.max(0, r.top - a.bottom); q = gx; }
+      else { if (dy >= -4 || r.top >= a.top) return; p = Math.max(0, a.top - r.bottom); q = gx; }
+      var score = p + q * 2.5;
       if (score < bs) { bs = score; best = e; }
     });
     return best;
   }
 
-  // Ao trocar de tela, já deixa algo útil focado (não precisa "acordar" o foco com uma seta)
-  function autoFocus() {
-    var tries = 0;
+  /* ---------- foco ao abrir uma tela ---------- */
+  var afTimer = 0;
+  function autoFocus(force) {
+    clearTimeout(afTimer);
+    var tries = 0, h = location.hash || "#/";
     (function tryIt() {
       var a = document.activeElement;
-      if (a && a !== document.body && a.isConnected && a.closest("main")) return;
-      var h = location.hash, el = null;
-      if (/^#\/item\//.test(h)) {
+      if (!force && a && a !== document.body && a.isConnected && (inMain(a) || inSide(a) || a.closest("header"))) {
+        if (!(inSide(a) && a.tagName === "A")) return; // veio do menu: leva o foco pro conteúdo
+      }
+      var el = findKey(mem[h]);
+      if (!el && mem[h] && tries < 12) { tries++; afTimer = setTimeout(tryIt, 200); return; } // espera a tela recarregar pra voltar onde estava
+      if (!el && /^#\/item\//.test(h)) {
         el = document.querySelector("#app .resbig");
-        if (!el) [].some.call(document.querySelectorAll("#app button"), function (x) { if (/Tocar|Continuar|Assistir/i.test(x.textContent) && x.offsetWidth) { el = x; return true; } });
+        if (!el) [].some.call(document.querySelectorAll("#app button"), function (x) { if (/Tocar|Continuar|Assistir/i.test(x.textContent) && shown(x)) { el = x; return true; } });
         if (!el) el = document.querySelector("#app .ep a, #app .ep button");
-        if (!el && tries < 16) { tries++; setTimeout(tryIt, 200); return; } // espera as fontes do filme carregarem
+        if (!el && tries < 16) { tries++; afTimer = setTimeout(tryIt, 200); return; } // espera as fontes carregarem
         if (!el) el = document.querySelector("#app .hero .actions button");
       }
-      else if (/^#\/addons/.test(h)) el = document.querySelector("#app .pairbox button, #app .pairbox input");
+      if (!el && /^#\/addons/.test(h)) el = document.querySelector("#app .pairbox button, #app .pairbox input");
       if (!el) el = pick(null, null);
-      if (el && el.closest("main")) { el.focus({ preventScroll: true }); return; }
-      if (++tries < 20) setTimeout(tryIt, 150);
+      if (el && inMain(el)) {
+        scrollTo(0, 0); focusEl(el);
+        if (document.activeElement === el) return;
+        var alt = pick(null, null); if (alt) { focusEl(alt); if (document.activeElement === alt) return; }
+      }
+      if (++tries < 25) afTimer = setTimeout(tryIt, 150);
     })();
   }
-  addEventListener("hashchange", function () { setTimeout(autoFocus, 120); });
-  if (document.readyState === "complete") setTimeout(autoFocus, 600); else addEventListener("load", function () { setTimeout(autoFocus, 600); });
+  // se o foco sumir (tela redesenhada, slide trocado), devolve pra algo visível
+  addEventListener("focusout", function (ev) {
+    if (ev.relatedTarget) return;
+    var was = ev.target;
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (a && a !== document.body) return;
+      var hs = was.closest && was.closest(".hero-s"), on = hs && hs.isConnected && hs.querySelector(".slide.on");
+      if (on) { on.focus({ preventScroll: true }); return; }
+      if (inMain(was) || !was.isConnected) autoFocus(true);
+    }, 60);
+  }, true);
+  addEventListener("hashchange", function () { setTimeout(function () { autoFocus(false); }, 120); });
+  if (document.readyState === "complete") setTimeout(function () { autoFocus(false); }, 600);
+  else addEventListener("load", function () { setTimeout(function () { autoFocus(false); }, 600); });
 
   var last = 0;
   addEventListener("keydown", function (ev) {
@@ -2499,13 +2627,26 @@ addEventListener("hashchange", render);
     if (tag === "INPUT" && (k === "ArrowLeft" || k === "ArrowRight") && t.value) return;
     if (!KEYS[k]) return;
     ev.preventDefault();
-    // segurar a seta não enfileira dezenas de movimentos
     var now = Date.now(); if (ev.repeat && now - last < 90) return; last = now;
     var cur = document.activeElement;
     if (cur === document.body || cur === document.documentElement || !cur.isConnected) cur = null;
-    var n = pick(k, cur);
+
+    if (cur && inSide(cur)) { railMove(cur, k); return; }
+    if (!cur) { autoFocus(true); return; }
+
+    if ((k === "ArrowLeft" || k === "ArrowRight") && cur.classList.contains("slide") && slideMove(cur, k)) return;
+
+    var n;
+    if (k === "ArrowLeft" || k === "ArrowRight") {
+      var q = inRow(cur, k);
+      if (q === "rail") { focusEl(railCurrent()); return; }
+      if (q !== undefined) { if (q) focusEl(q); return; }
+    }
+    n = pick(k, cur);
+    // sem nada à esquerda dentro do conteúdo: abre o menu na aba atual
+    if (k === "ArrowLeft" && inMain(cur) && (!n || !inMain(n))) { focusEl(railCurrent()); return; }
     if (n) focusEl(n);
-    else if (!cur || k === "ArrowDown" || k === "ArrowUp") scrollBy(0, k === "ArrowUp" ? -300 : 300);
+    else if (k === "ArrowDown" || k === "ArrowUp") scrollBy(0, k === "ArrowUp" ? -300 : 300);
   }, true);
 })();
 </script><!--/ktk-tv-->
