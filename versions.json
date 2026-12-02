@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.14",
+      "version": "1.15",
       "file": "cineleve/cineleve.html",
-      "sha256": "f2dd7f37e296db12a7ea6ea2311a98c95b8650461fecab3a64ae8ffa3e89cb07",
-      "bytes": 162370,
+      "sha256": "c62fcc26426fd2aeb86799c243929fbc8754b3923a9cdbc8e347a08d8f36f445",
+      "bytes": 162752,
       "date": "2026-12-02",
-      "notes": "Player: botões de 10 s refeitos (sem bug visual) e duplo toque nas laterais da tela para voltar/avançar 10 s"
+      "notes": "Player: some o play/pause nativo duplicado e o botão nativo de tela cheia"
     },
     "kttube": {
       "name": "KtTube",
