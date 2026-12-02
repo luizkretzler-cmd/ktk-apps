@@ -4,17 +4,17 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const ROOT = __dirname;
-const UP = '/mnt/user-data/uploads/CineLeve';
+const UP = '/home/claude/ktk-apps';
 const ICONS = '/mnt/user-data/outputs/apps';
 const ELECTRON_VERSION = require('./node_modules/electron/package.json').version;
 
 const apps = [
-  { id: 'cineleve', name: 'Cineleve', file: 'cineleve.html', src: 'cineleve (4).html', bg: '#0e1014', desc: 'Filmes e séries', badgePos: 'left:282px' },
-  { id: 'kttube',   name: 'KtTube',   file: 'kttube.html',   src: 'kttube.html',       bg: '#111111', desc: 'Músicas e vídeos' },
-  { id: 'ktchef',   name: 'KtChef',   file: 'ktchef.html',   src: 'ktchef.html',       bg: '#ffffff', desc: 'Receitas e drinks' },
+  { id: 'cineleve', name: 'Cineleve', file: 'cineleve.html', src: 'cineleve/cineleve.html', bg: '#0e1014', desc: 'Filmes e séries', badgePos: 'left:282px' },
+  { id: 'kttube',   name: 'KtTube',   file: 'kttube.html',   src: 'kttube/kttube.html',       bg: '#111111', desc: 'Músicas e vídeos' },
+  { id: 'ktchef',   name: 'KtChef',   file: 'ktchef.html',   src: 'ktchef/ktchef.html',       bg: '#ffffff', desc: 'Receitas e drinks' },
 ];
 const only = process.argv[2];
-const APPVER = '1.1.0';
+const APPVER = '1.1.1';
 
 for (const a of apps) {
   if (only && only !== a.id) continue;
