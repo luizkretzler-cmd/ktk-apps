@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.15",
+      "version": "1.16",
       "file": "cineleve/cineleve.html",
-      "sha256": "c62fcc26426fd2aeb86799c243929fbc8754b3923a9cdbc8e347a08d8f36f445",
-      "bytes": 162752,
+      "sha256": "67a85a2e10a2b63da9f3e2dfbcdb9674cc4620d9321084eb04c662980ce4cfff",
+      "bytes": 175191,
       "date": "2026-12-02",
-      "notes": "Player: some o play/pause nativo duplicado e o botão nativo de tela cheia"
+      "notes": "TV mais leve e rápida, foco automático ao abrir telas e novo 'Receber do celular' para passar addons sem digitar na TV"
     },
     "kttube": {
       "name": "KtTube",
