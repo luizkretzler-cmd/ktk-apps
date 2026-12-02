@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.16",
+      "version": "1.17",
       "file": "cineleve/cineleve.html",
-      "sha256": "67a85a2e10a2b63da9f3e2dfbcdb9674cc4620d9321084eb04c662980ce4cfff",
-      "bytes": 175191,
+      "sha256": "a131834db4d9b05e1426d96824f1c1caa4b6256d5d0d225844e321faf5e6d03d",
+      "bytes": 184218,
       "date": "2026-12-02",
-      "notes": "TV mais leve e rápida, foco automático ao abrir telas e novo 'Receber do celular' para passar addons sem digitar na TV"
+      "notes": "TV redesenhada: menu lateral de ícones que abre no foco, Filmes/Séries/Buscar no menu, volta pro mesmo lugar ao retornar, foco nunca se perde; envio de addons pelo celular corrigido"
     },
     "kttube": {
       "name": "KtTube",

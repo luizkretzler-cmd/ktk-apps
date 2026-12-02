@@ -1,4 +1,4 @@
-/* Navegação por controle remoto (setas) para o Cineleve na TV — versão leve */
+/* Navegação por controle remoto (setas) para o Cineleve na TV */
 (function () {
   // Liga só em TV Android (sem tela de toque). Pra forçar: localStorage 'cineleve-tv' = '1' ou '0'.
   var force = null; try { force = localStorage.getItem("cineleve-tv"); } catch (e) {}
@@ -12,20 +12,23 @@
     "*:focus{outline:3px solid #ffb020!important;outline-offset:3px;border-radius:12px}" +
     ".poster:focus{outline:0!important;transform:scale(1.08);z-index:3}" +
     ".poster:focus .img{box-shadow:0 0 0 3px #ffb020,0 10px 26px rgba(0,0,0,.6)}" +
-    ".slide:focus{outline-offset:-6px}" +
-    ".dot,.arr{display:none!important}" +
-    "button:focus,select:focus{background:#262b37}";
+    ".dot,.arr{display:none!important}";
   document.head.appendChild(st);
 
   var SEL = 'a[href],button:not([disabled]),input,select,summary,video,[tabindex]:not([tabindex="-1"])';
   var KEYS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+  var side = function () { return document.getElementById("side"); };
+  var inSide = function (e) { var s = side(); return !!(s && e && s.contains(e)); };
+  var inMain = function (e) { return !!(e && e.closest && e.closest("main")); };
+  var shown = function (e) { return e.offsetWidth > 0 || e.offsetHeight > 0; };
+  var visible = function (e) { return shown(e) && getComputedStyle(e).visibility !== "hidden" && !(e.classList.contains("slide") && !e.classList.contains("on")); };
 
-  // Visível = tem tamanho e está perto da tela (não varre a página inteira a cada tecla)
   function rectOk(r) { return r.width >= 6 && r.height >= 6 && r.bottom > -innerHeight && r.top < innerHeight * 2; }
 
   function focusEl(e) {
+    if (!e) return;
     e.focus({ preventScroll: true });
-    // rolagem instantânea: em TV a rolagem suave trava
+    if (inSide(e)) { e.scrollIntoView({ block: "nearest" }); return; }
     var r = e.getBoundingClientRect();
     var row = e.closest(".row");
     if (row) {
@@ -39,69 +42,137 @@
     } else if (r.top < 70 || r.bottom > innerHeight - 20) scrollBy(0, (r.top + r.height / 2) - innerHeight / 2);
   }
 
-  // Caminho rápido: esquerda/direita dentro de uma fileira de pôsteres
+  /* ---------- barra lateral: lista simples em ordem ---------- */
+  function railItems() {
+    var s = side(); if (!s) return [];
+    return [].slice.call(s.querySelectorAll("a.sl, summary, .chips a")).filter(shown);
+  }
+  function railCurrent() {
+    var s = side(); if (!s) return null;
+    return s.querySelector("a.sl.on") || railItems()[0] || null;
+  }
+  function railMove(cur, k) {
+    if (k === "ArrowRight") { backToMain(); return; }
+    if (k === "ArrowLeft") return;
+    var it = railItems(), i = it.indexOf(cur);
+    var n = it[i + (k === "ArrowDown" ? 1 : -1)];
+    if (n) focusEl(n);
+  }
+
+  /* ---------- memória de foco por tela ---------- */
+  var mem = {}, lastMain = null;
+  function keyOf(e) {
+    var a = e.closest("a[href]");
+    if (a) return { href: a.getAttribute("href") };
+    return { txt: (e.getAttribute("aria-label") || e.textContent || "").trim().slice(0, 60), tag: e.tagName };
+  }
+  function findKey(k) {
+    if (!k) return null;
+    if (k.href) { var all = document.querySelectorAll("main a[href]"); for (var i = 0; i < all.length; i++) if (all[i].getAttribute("href") === k.href && visible(all[i])) return all[i]; return null; }
+    var cs = document.querySelectorAll("main " + k.tag.toLowerCase());
+    for (var j = 0; j < cs.length; j++) if (((cs[j].getAttribute("aria-label") || cs[j].textContent || "").trim().slice(0, 60)) === k.txt && visible(cs[j])) return cs[j];
+    return null;
+  }
+  addEventListener("focusin", function (ev) {
+    var t = ev.target;
+    if (inMain(t)) { lastMain = t; mem[location.hash || "#/"] = keyOf(t); }
+  }, true);
+  function backToMain() {
+    if (lastMain && lastMain.isConnected && shown(lastMain)) { focusEl(lastMain); return; }
+    autoFocus(true);
+  }
+
+  /* ---------- fileiras e destaques ---------- */
   function inRow(cur, dir) {
     var row = cur.closest(".row"); if (!row) return undefined;
     var items = [].slice.call(row.querySelectorAll("a[href],button:not([disabled])")).filter(function (e) { return !e.closest(".lib") && e.offsetWidth > 6; });
     var i = items.indexOf(cur.closest("a[href]") || cur); if (i < 0) return undefined;
     var n = items[i + (dir === "ArrowRight" ? 1 : -1)];
-    return n || (dir === "ArrowLeft" ? undefined : null); // fim da fileira à direita: fica parado
+    return n || (dir === "ArrowLeft" ? "rail" : null); // começo da fileira: vai pro menu
+  }
+  function slideMove(cur, dir) {
+    var box = cur.closest(".hero-s"); if (!box) return false;
+    var arr = box.querySelector(dir === "ArrowRight" ? ".arr.r" : ".arr.l");
+    if (!arr) return false;
+    arr.click();
+    setTimeout(function () { var on = box.querySelector(".slide.on"); if (on) on.focus({ preventScroll: true }); }, 30);
+    return true;
   }
 
   function pick(dir, cur) {
-    if (cur && (dir === "ArrowLeft" || dir === "ArrowRight")) {
-      var q = inRow(cur, dir);
-      if (q !== undefined) return q;
-    }
     var all = document.querySelectorAll(SEL), cands = [];
     for (var j = 0; j < all.length; j++) {
-      var e = all[j]; if (e === cur) continue;
+      var e = all[j]; if (e === cur || inSide(e) || (e.classList.contains("slide") && !e.classList.contains("on"))) continue;
       var r = e.getBoundingClientRect(); if (!rectOk(r)) continue;
       cands.push([e, r]);
     }
     if (!cur) {
       var best0 = null;
-      cands.forEach(function (c) { var r = c[1]; if (r.top >= 0 && r.top < innerHeight && c[0].closest("main") && (!best0 || r.top < best0[1].top - 4 || (Math.abs(r.top - best0[1].top) <= 4 && r.left < best0[1].left))) best0 = c; });
-      return best0 ? best0[0] : (cands[0] && cands[0][0]);
+      cands.forEach(function (c) { var r = c[1]; if (r.top >= 0 && r.top < innerHeight && inMain(c[0]) && (!best0 || r.top < best0[1].top - 4 || (Math.abs(r.top - best0[1].top) <= 4 && r.left < best0[1].left))) best0 = c; });
+      return best0 ? best0[0] : null;
     }
     var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
     var best = null, bs = Infinity;
     cands.forEach(function (c) {
       var e = c[0], r = c[1];
       if (cur.contains(e) || e.contains(cur)) return;
-      var dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay, p, q2;
-      if (dir === "ArrowRight") { if (dx <= 4) return; p = dx; q2 = Math.abs(dy); if (q2 > Math.max(a.height, r.height) * 0.9) return; }
-      else if (dir === "ArrowLeft") { if (dx >= -4) return; p = -dx; q2 = Math.abs(dy); if (q2 > Math.max(a.height, r.height) * 0.9) return; }
-      else if (dir === "ArrowDown") { if (dy <= 4) return; p = dy; q2 = Math.abs(dx); }
-      else { if (dy >= -4) return; p = -dy; q2 = Math.abs(dx); }
-      var score = p + q2 * 2.5;
+      // direção pelo centro; distância pelas bordas (alvos grandes, como o destaque, não ficam "longe")
+      var dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay, p, q;
+      var gx = Math.max(0, r.left - ax, ax - r.right), gy = Math.max(0, r.top - ay, ay - r.bottom);
+      if (dir === "ArrowRight") { if (dx <= 4 || r.right <= a.right) return; p = Math.max(0, r.left - a.right); q = gy; if (q > Math.max(a.height, r.height) * 0.9) return; }
+      else if (dir === "ArrowLeft") { if (dx >= -4 || r.left >= a.left) return; p = Math.max(0, a.left - r.right); q = gy; if (q > Math.max(a.height, r.height) * 0.9) return; }
+      else if (dir === "ArrowDown") { if (dy <= 4 || r.bottom <= a.bottom) return; p = Math.max(0, r.top - a.bottom); q = gx; }
+      else { if (dy >= -4 || r.top >= a.top) return; p = Math.max(0, a.top - r.bottom); q = gx; }
+      var score = p + q * 2.5;
       if (score < bs) { bs = score; best = e; }
     });
     return best;
   }
 
-  // Ao trocar de tela, já deixa algo útil focado (não precisa "acordar" o foco com uma seta)
-  function autoFocus() {
-    var tries = 0;
+  /* ---------- foco ao abrir uma tela ---------- */
+  var afTimer = 0;
+  function autoFocus(force) {
+    clearTimeout(afTimer);
+    var tries = 0, h = location.hash || "#/";
     (function tryIt() {
       var a = document.activeElement;
-      if (a && a !== document.body && a.isConnected && a.closest("main")) return;
-      var h = location.hash, el = null;
-      if (/^#\/item\//.test(h)) {
+      if (!force && a && a !== document.body && a.isConnected && (inMain(a) || inSide(a) || a.closest("header"))) {
+        if (!(inSide(a) && a.tagName === "A")) return; // veio do menu: leva o foco pro conteúdo
+      }
+      var el = findKey(mem[h]);
+      if (!el && mem[h] && tries < 12) { tries++; afTimer = setTimeout(tryIt, 200); return; } // espera a tela recarregar pra voltar onde estava
+      if (!el && /^#\/item\//.test(h)) {
         el = document.querySelector("#app .resbig");
-        if (!el) [].some.call(document.querySelectorAll("#app button"), function (x) { if (/Tocar|Continuar|Assistir/i.test(x.textContent) && x.offsetWidth) { el = x; return true; } });
+        if (!el) [].some.call(document.querySelectorAll("#app button"), function (x) { if (/Tocar|Continuar|Assistir/i.test(x.textContent) && shown(x)) { el = x; return true; } });
         if (!el) el = document.querySelector("#app .ep a, #app .ep button");
-        if (!el && tries < 16) { tries++; setTimeout(tryIt, 200); return; } // espera as fontes do filme carregarem
+        if (!el && tries < 16) { tries++; afTimer = setTimeout(tryIt, 200); return; } // espera as fontes carregarem
         if (!el) el = document.querySelector("#app .hero .actions button");
       }
-      else if (/^#\/addons/.test(h)) el = document.querySelector("#app .pairbox button, #app .pairbox input");
+      if (!el && /^#\/addons/.test(h)) el = document.querySelector("#app .pairbox button, #app .pairbox input");
       if (!el) el = pick(null, null);
-      if (el && el.closest("main")) { el.focus({ preventScroll: true }); return; }
-      if (++tries < 20) setTimeout(tryIt, 150);
+      if (el && inMain(el)) {
+        scrollTo(0, 0); focusEl(el);
+        if (document.activeElement === el) return;
+        var alt = pick(null, null); if (alt) { focusEl(alt); if (document.activeElement === alt) return; }
+      }
+      if (++tries < 25) afTimer = setTimeout(tryIt, 150);
     })();
   }
-  addEventListener("hashchange", function () { setTimeout(autoFocus, 120); });
-  if (document.readyState === "complete") setTimeout(autoFocus, 600); else addEventListener("load", function () { setTimeout(autoFocus, 600); });
+  // se o foco sumir (tela redesenhada, slide trocado), devolve pra algo visível
+  addEventListener("focusout", function (ev) {
+    if (ev.relatedTarget) return;
+    var was = ev.target;
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (a && a !== document.body) return;
+      var hs = was.closest && was.closest(".hero-s"), on = hs && hs.isConnected && hs.querySelector(".slide.on");
+      if (on) { on.focus({ preventScroll: true }); return; }
+      if (inMain(was) || !was.isConnected) autoFocus(true);
+    }, 60);
+  }, true);
+  addEventListener("hashchange", function () { setTimeout(function () { autoFocus(false); }, 120); });
+  if (document.readyState === "complete") setTimeout(function () { autoFocus(false); }, 600);
+  else addEventListener("load", function () { setTimeout(function () { autoFocus(false); }, 600); });
 
   var last = 0;
   addEventListener("keydown", function (ev) {
@@ -125,12 +196,25 @@
     if (tag === "INPUT" && (k === "ArrowLeft" || k === "ArrowRight") && t.value) return;
     if (!KEYS[k]) return;
     ev.preventDefault();
-    // segurar a seta não enfileira dezenas de movimentos
     var now = Date.now(); if (ev.repeat && now - last < 90) return; last = now;
     var cur = document.activeElement;
     if (cur === document.body || cur === document.documentElement || !cur.isConnected) cur = null;
-    var n = pick(k, cur);
+
+    if (cur && inSide(cur)) { railMove(cur, k); return; }
+    if (!cur) { autoFocus(true); return; }
+
+    if ((k === "ArrowLeft" || k === "ArrowRight") && cur.classList.contains("slide") && slideMove(cur, k)) return;
+
+    var n;
+    if (k === "ArrowLeft" || k === "ArrowRight") {
+      var q = inRow(cur, k);
+      if (q === "rail") { focusEl(railCurrent()); return; }
+      if (q !== undefined) { if (q) focusEl(q); return; }
+    }
+    n = pick(k, cur);
+    // sem nada à esquerda dentro do conteúdo: abre o menu na aba atual
+    if (k === "ArrowLeft" && inMain(cur) && (!n || !inMain(n))) { focusEl(railCurrent()); return; }
     if (n) focusEl(n);
-    else if (!cur || k === "ArrowDown" || k === "ArrowUp") scrollBy(0, k === "ArrowUp" ? -300 : 300);
+    else if (k === "ArrowDown" || k === "ArrowUp") scrollBy(0, k === "ArrowUp" ? -300 : 300);
   }, true);
 })();
