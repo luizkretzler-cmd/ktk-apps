@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "2.6",
+      "version": "2.7",
       "file": "kttube/kttube.html",
-      "sha256": "55101128f6fa3714c61982c75edc0be136e06fc0aff7583f3c07841739df20bc",
-      "bytes": 176586,
+      "sha256": "5e26867ba69d0648d9e28107e743eabfdffe4a4791285978dc54b49478dc6464",
+      "bytes": 193823,
       "date": "2026-12-02",
-      "notes": "Discos completos (antes cortava em 25 faixas), separação por CD, coletâneas gigantes de 100 músicas, procurar dentro do disco, carregar mais músicas, pesquisas recentes, coletâneas gaúchas"
+      "notes": "Nova aba Vídeos & Shows: assista shows, DVDs completos, clipes, acústicos e lives dentro do app; filtros; shows na página do artista; Assistir DVD; vídeos salvos na biblioteca"
     },
     "ktchef": {
       "name": "KtChef",
