@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="2.5">
+<meta name="ktk-version" content="2.6">
 <!--ktk-boot--><script>
 /* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
    No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
@@ -737,6 +737,24 @@
   .subname.off{opacity:.35;pointer-events:none}
   @media(max-width:520px){ .selbar{left:8px;right:8px;transform:translateY(130%);max-width:none}.selbar.on{transform:none}
     .seln{flex:1;font-size:12px}.selb{padding:10px 9px;font-size:12px} body.selmode.hasplayer .selbar{bottom:96px} }
+
+  /* ===================== v2.6 — coletâneas gigantes ===================== */
+  .ntr{position:absolute;left:6px;bottom:6px;font-size:10px;font-weight:800;padding:3px 7px;border-radius:6px;background:rgba(0,0,0,.78);color:#fff;letter-spacing:.3px}
+  .ntr.mega{background:linear-gradient(135deg,#ffc53d,#ff7a00);color:#000}
+  .dischd{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:#ff6b86;padding:14px 10px 6px;border-top:1px solid var(--line);margin-top:4px}
+  .dischd:first-child{border-top:0;margin-top:0;padding-top:6px}
+  .infilter{display:flex;align-items:center;gap:8px;margin:16px 0 4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 14px}
+  .infilter:focus-within{border-color:rgba(255,45,85,.55)}
+  .infilter input{flex:1;background:none;border:0;outline:none;color:var(--txt);font-size:14.5px;padding:13px 0;font-family:inherit}
+  .infilter input::-webkit-search-cancel-button{filter:invert(1)}
+  .ifn{font-size:12px;color:#ff6b86;white-space:nowrap}
+  .more{width:100%;margin-top:10px;background:var(--card);border:1px dashed rgba(255,255,255,.18);color:var(--txt);padding:14px;border-radius:14px;font-weight:700}
+  .more:hover{background:var(--card2)}
+  .rq{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:16px 0 4px}
+  .rqt{font-size:12px;color:var(--mut);font-weight:700;margin-right:2px}
+  .rq .chip{font-size:12.5px;padding:7px 12px}
+  .rq .rqx{background:none;color:var(--mut);border-style:dashed}
+  #view .sect > .sub{margin:-8px 2px 10px}
 </style>
 </head>
 <body>
@@ -751,7 +769,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v2.5</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v2.6</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px"><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -809,7 +827,7 @@
 
   <h4><span>Downloads</span><button id="clr">limpar</button></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v2.5 · By KtK</div>
+  <div class="foot">KtTube v2.6 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -937,7 +955,7 @@
 </div>
 
 <script>
-const VERSION = '2.5';
+const VERSION = '2.6';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -992,24 +1010,33 @@ const big = u => (u||'').replace(/\d+x\d+bb/, '600x600bb');
 const DZ = {
   track: (t, alb) => { const A = alb||t.album||{}; return {
     id:'dz'+t.id, title:t.title_short||t.title, artist:t.artist?.name||'', dur:t.duration||0,
-    cover:A.cover_medium||A.cover_big||'', coverBig:A.cover_xl||A.cover_big||'', album:A.title||'', preview:t.preview||'' }; },
-  mAlbum: a => ({id:'dz:'+a.id, title:a.title, artist:a.artist?.name||'', year:(a.release_date||'').slice(0,4), cover:a.cover_medium||a.cover_big, type:a.record_type}),
+    cover:A.cover_medium||A.cover_big||'', coverBig:A.cover_xl||A.cover_big||'', album:A.title||'', preview:t.preview||'', disk:t.disk_number||1, pos:t.track_position||0 }; },
+  mAlbum: a => ({id:'dz:'+a.id, title:a.title, artist:a.artist?.name||'', year:(a.release_date||'').slice(0,4), cover:a.cover_medium||a.cover_big, type:a.record_type, n:a.nb_tracks||0}),
   mArtist: a => ({id:'dz:'+a.id, name:a.name, pic:a.picture_medium||a.picture_big, fans:a.nb_fan}),
   async home(){ const [tr, al] = await Promise.all([dz('chart/0/tracks?limit=30'), dz('chart/0/albums?limit=15').catch(()=>({data:[]}))]);
     return {tracks:(tr.data||[]).map(t=>DZ.track(t)), albums:(al.data||[]).map(DZ.mAlbum)}; },
   async search(q){ const e=encodeURIComponent(q);
-    const [tr, al, ar] = await Promise.all([dz(`search?q=${e}&limit=40`), dz(`search/album?q=${e}&limit=15`).catch(()=>({data:[]})), dz(`search/artist?q=${e}&limit=10`).catch(()=>({data:[]}))]);
+    const [tr, al, ar] = await Promise.all([dz(`search?q=${e}&limit=40`), dz(`search/album?q=${e}&limit=50`).catch(()=>({data:[]})), dz(`search/artist?q=${e}&limit=10`).catch(()=>({data:[]}))]);
     return {tracks:(tr.data||[]).map(t=>DZ.track(t)), albums:(al.data||[]).map(DZ.mAlbum), artists:(ar.data||[]).map(DZ.mArtist)}; },
   async album(id){ const a = await dz('album/'+id);
-    return {...DZ.mAlbum(a), cover:a.cover_big||a.cover_medium, artistId:'dz:'+a.artist?.id, tracks:(a.tracks?.data||[]).map(t=>DZ.track(t,a))}; },
+    // o catálogo manda só 25 faixas aqui; o resto vem em páginas de 100 (até 2000)
+    let tr = a.tracks?.data || [];
+    const total = a.nb_tracks || tr.length;
+    if(total > tr.length){
+      const pages = [];
+      for(let idx = 0; idx < Math.min(total, 2000); idx += 100) pages.push(dz(`album/${id}/tracks?limit=100&index=${idx}`).then(p=>p.data||[]).catch(()=>[]));
+      const all = (await Promise.all(pages)).flat();
+      if(all.length >= tr.length) tr = all;
+    }
+    return {...DZ.mAlbum(a), cover:a.cover_big||a.cover_medium, artistId:'dz:'+a.artist?.id, tracks:tr.map(t=>DZ.track(t,a))}; },
   async artist(id){ const [a, top, albs] = await Promise.all([dz('artist/'+id), dz(`artist/${id}/top?limit=25`), dz(`artist/${id}/albums?limit=50`).catch(()=>({data:[]}))]);
     return {...DZ.mArtist(a), pic:a.picture_big||a.picture_medium, tracks:(top.data||[]).map(t=>DZ.track(t)), albums:(albs.data||[]).map(x=>DZ.mAlbum({...x, artist:{name:a.name}}))}; }
 };
 /* ---- provedor iTunes (reserva) ---- */
 const IT = {
-  track: t => ({ id:'it'+t.trackId, title:t.trackName, artist:t.artistName||'', dur:Math.round((t.trackTimeMillis||0)/1000),
+  track: t => ({ disk:t.discNumber||1, pos:t.trackNumber||0, id:'it'+t.trackId, title:t.trackName, artist:t.artistName||'', dur:Math.round((t.trackTimeMillis||0)/1000),
     cover:big(t.artworkUrl100).replace('600x600','300x300'), coverBig:big(t.artworkUrl100), album:t.collectionName||'', preview:t.previewUrl||'' }),
-  mAlbum: a => ({id:'it:'+a.collectionId, title:a.collectionName, artist:a.artistName||'', year:(a.releaseDate||'').slice(0,4), cover:big(a.artworkUrl100), type:/colet[aâ]nea|greatest hits|best of|grandes sucessos|the essential|as melhores|o melhor de|20 super|focus|ao vivo e as melhores|hits/i.test(a.collectionName)?'compile':(/single/i.test(a.collectionName)||a.trackCount<=3?'single':'album')}),
+  mAlbum: a => ({id:'it:'+a.collectionId, title:a.collectionName, artist:a.artistName||'', year:(a.releaseDate||'').slice(0,4), cover:big(a.artworkUrl100), n:a.trackCount||0, type:/colet[aâ]nea|greatest hits|best of|grandes sucessos|the essential|as melhores|o melhor de|20 super|focus|ao vivo e as melhores|hits/i.test(a.collectionName)?'compile':(/single/i.test(a.collectionName)||a.trackCount<=3?'single':'album')}),
   mArtist: a => ({id:'it:'+a.artistId, name:a.artistName, pic:'', fans:0}),
   async home(){ const d = await it('search?term=top+hits+brasil&media=music&entity=song&limit=30'); return {tracks:(d.results||[]).map(IT.track), albums:[]}; },
   async search(q){ const e=encodeURIComponent(q);
@@ -1017,7 +1044,7 @@ const IT = {
     const albums = (al.results||[]).map(IT.mAlbum);
     const artists = (ar.results||[]).map(a=>({...IT.mArtist(a), pic: albums.find(x=>x.artist===a.artistName)?.cover || ''}));
     return {tracks:(tr.results||[]).map(IT.track), albums, artists}; },
-  async album(id){ const d = await it(`lookup?id=${id}&entity=song`); const r = d.results||[]; const a = r.find(x=>x.wrapperType==='collection')||{};
+  async album(id){ const d = await it(`lookup?id=${id}&entity=song&limit=200`); const r = d.results||[]; const a = r.find(x=>x.wrapperType==='collection')||{};
     return {...IT.mAlbum(a), artistId:'it:'+a.artistId, tracks:r.filter(x=>x.wrapperType==='track').map(IT.track)}; },
   async artist(id){ const [s, al] = await Promise.all([it(`lookup?id=${id}&entity=song&limit=25`), it(`lookup?id=${id}&entity=album&limit=50`).catch(()=>({results:[]}))]);
     const a = (s.results||[])[0]||{}; const albums = (al.results||[]).filter(x=>x.wrapperType==='collection').map(IT.mAlbum);
@@ -1076,17 +1103,22 @@ const lists = {};
 let listSeq = 0;
 function trackRows(tracks, numbered=false, plId=null){
   const lid = 'L'+(++listSeq); lists[lid] = tracks;
+  const multiDisk = numbered && new Set(tracks.map(t=>t.disk||1)).size > 1;
+  let lastDisk = null;
   return (tracks.length > 1 ? `<div class="selentry"><button class="selgo" data-l="${lid}">☑ Selecionar pra baixar</button></div>` : '') +
-    `<div class="songs" data-l="${lid}">` + tracks.map((t,i)=>`
+    `<div class="songs" data-l="${lid}">` + tracks.map((t,i)=>{
+      let sep = '';
+      if(multiDisk && t.disk !== lastDisk){ lastDisk = t.disk; sep = `<div class="dischd" data-d="${t.disk}">💿 Disco ${t.disk}</div>`; }
+      return sep + `
     <div class="song" data-l="${lid}" data-i="${i}" data-id="${esc(t.id)}"${plId?` data-pl="${plId}"`:''}>
-      ${numbered ? `<div class="num">${i+1}</div>` : `<div class="art" style="background-image:url('${esc(t.cover)}')"></div>`}
+      ${numbered ? `<div class="num">${multiDisk && t.pos ? t.pos : i+1}</div>` : `<div class="art" style="background-image:url('${esc(t.cover)}')"></div>`}
       <div class="tx"><div class="t">${esc(t.title)}${isFav(t)?' <span class="hfav">♥</span>':''}</div><div class="a">${esc(t.artist)}${t.dur?' · '+fmtT(t.dur):''}</div></div>
       <button class="addpl" title="Adicionar à playlist / fila">＋</button>
       ${plId ? '<button class="rmpl" title="Tirar da playlist">✕</button>' : ''}
       <button class="dl" title="Baixar">⬇</button>
-    </div>`).join('') + `</div>`;
+    </div>`; }).join('') + `</div>`;
 }
-const tileAlbum = a => `<button class="tile" onclick="openAlbum('${a.id}')"><div class="img" style="background-image:url('${esc(a.cover)}')">${a.type==='compile'?'<span class="fmt col">COLETÂNEA</span>':''}</div><div class="t">${esc(a.title)}</div><div class="a">${esc(a.artist)}${a.year?' · '+a.year:''}</div></button>`;
+const tileAlbum = a => `<button class="tile" onclick="openAlbum('${a.id}')"><div class="img" style="background-image:url('${esc(a.cover)}')">${a.type==='compile'?'<span class="fmt col">COLETÂNEA</span>':''}${a.n>=20?`<span class="ntr ${a.n>=80?'mega':''}">${a.n} músicas</span>`:''}</div><div class="t">${esc(a.title)}</div><div class="a">${esc(a.artist)}${a.year?' · '+a.year:''}</div></button>`;
 const tileArtist = a => `<button class="tile art" onclick="openArtist('${a.id}')"><div class="img" style="background-image:url('${esc(a.pic)}')${a.pic?'':';display:grid;place-items:center;font-size:40px'}">${a.pic?'':'🎤'}</div><div class="t">${esc(a.name)}</div><div class="a">${a.kind&&a.kind!=='unknown'?KIND_LABEL[a.kind]:(a.fans?Intl.NumberFormat('pt-BR',{notation:'compact'}).format(a.fans)+' fãs':'Artista')}</div></button>`;
 
 document.addEventListener('click', e => {
@@ -1103,12 +1135,45 @@ document.addEventListener('click', e => {
 async function viewHome(){
   window._lastQ = '';
   const {tracks, albums} = await catalog('home');
-  $('view').innerHTML =
+  $('view').innerHTML = recentQHTML() +
     (albums.length ? `<h3 class="sec">💿 Álbuns em alta</h3><div class="row">${albums.map(tileAlbum).join('')}</div>` : '') +
     `<h3 class="sec">🔥 Músicas em alta <button onclick="playAllFrom(this)">▶ Tocar tudo</button></h3>` + trackRows(tracks);
   markPlaying();
 }
 let viewTok = 0;
+/* ===== COLETÂNEAS GIGANTES (40, 50, 100+ músicas no mesmo disco) ===== */
+async function megaAlbums(terms, min=40){
+  const res = await Promise.all(terms.map(q => dz(`search/album?q=${encodeURIComponent(q)}&limit=50`).then(d=>d.data||[]).catch(()=>[])));
+  const seen = new Set();
+  return res.flat().filter(a => (a.nb_tracks||0) >= min && !seen.has(a.id) && seen.add(a.id))
+            .sort((a,b) => (b.nb_tracks||0) - (a.nb_tracks||0)).map(a => ({...DZ.mAlbum(a), type: a.record_type==='compile' ? 'compile' : a.record_type}));
+}
+const megaRow = (title, al, sub='') => al.length ? `<div class="sect"><h3 class="sec">${title} <span style="font-size:12px;color:var(--mut);font-weight:400">${al.length}</span></h3>${sub?`<p class="sub">${sub}</p>`:''}<div class="row">${al.map(tileAlbum).join('')}</div></div>` : '';
+/* pesquisas recentes */
+function addRecentQ(q){ let r = store.get('recentQ', []); r = [q, ...r.filter(x=>x.toLowerCase()!==q.toLowerCase())].slice(0, 10); store.set('recentQ', r); }
+function recentQHTML(){
+  const r = store.get('recentQ', []); if(!r.length) return '';
+  return `<div class="rq"><span class="rqt">🕘 Recentes</span>${r.map(q=>`<button class="chip rqc" onclick="searchFor(this.dataset.q)" data-q="${esc(q)}">${esc(q)}</button>`).join('')}<button class="chip rqx" onclick="store.set('recentQ',[]);this.parentElement.remove()">limpar</button></div>`;
+}
+window.searchFor = q => { $('sq').value = q; document.querySelectorAll('#genres .chip').forEach(x=>x.classList.remove('on')); go(()=>viewSearch(q)); window.scrollTo({top:0,behavior:'smooth'}); };
+/* carregar mais músicas na busca */
+window.moreTracks = async btn => {
+  const lid = btn.dataset.l, q = btn.dataset.q; let idx = +btn.dataset.i;
+  btn.disabled = true; btn.innerHTML = '<span class="spin" style="width:14px;height:14px"></span> carregando…';
+  try{
+    const d = await dz(`search?q=${encodeURIComponent(q)}&limit=40&index=${idx}`);
+    const novas = (d.data||[]).map(t=>DZ.track(t)).filter(t => !lists[lid].some(x=>x.id===t.id));
+    const list = lists[lid], box = document.querySelector(`.songs[data-l="${lid}"]`);
+    const start = list.length; list.push(...novas);
+    const tmp = document.createElement('div'); tmp.innerHTML = trackRows(novas);
+    const rows = tmp.querySelector('.songs').children;
+    [...rows].forEach((r, k) => { r.dataset.l = lid; r.dataset.i = start + k; box.append(r); });
+    idx += 40; btn.dataset.i = idx;
+    if(!d.next || !novas.length){ btn.remove(); return; }
+    btn.disabled = false; btn.textContent = `Carregar mais músicas (${list.length} de ${d.total||'?'})`;
+    markPlaying();
+  }catch{ btn.disabled = false; btn.textContent = 'Tentar de novo'; }
+};
 /* ===== vitrine das MÚSICAS GAÚCHAS ===== */
 const GAUCHO_ARTISTAS = ['Teixeirinha','Os Serranos','Os Monarcas','Baitaca','Tchê Garotos','César Oliveira & Rogério Melo','Porca Véia','Mano Lima','Garotos de Ouro',
   'Tchê Barbaridade','Grupo Rodeio','Grupo Minuano','Luiz Marenco','Joca Martins','Gildo de Freitas','Renato Borghetti','Shana Müller','Pedro Ortaça','Os Mirins','Elton Saldanha','Os Bertussi','Vitor Ramil'];
@@ -1135,6 +1200,9 @@ async function viewGaucho(){
       <div class="hbtns"><button class="play" onclick="playAllFrom(this)">▶ Tocar gauchescas</button><button class="dlall" onclick="shuffleFrom(this)">🔀 Aleatório</button></div></div></div>`;
   html += `<h3 class="sec">🪗 Clássicos e sucessos</h3>` + trackRows(musicas.slice(0,15));
   if(artistas.length) html += `<div class="sect"><h3 class="sec">🤠 Ícones do Rio Grande</h3><div class="row">${artistas.map(tileArtist).join('')}</div></div>`;
+  const megaG = await megaAlbums(['100% gaúcho','sucessos gaúchos','música gaúcha coletânea','tchê sucessos','nativismo coletânea','gaúchos de ouro'], 25).catch(()=>[]);
+  if(tok!==viewTok) return;
+  html += megaRow('📦 Coletâneas gaúchas', megaG.map(a=>{ seen.add(a.id); return a; }));
   GAUCHO_ESTILOS.forEach(([t], i) => {
     const al = (estilos[i].data||[]).map(DZ.mAlbum).filter(a=>!seen.has(a.id) && seen.add(a.id));
     if(al.length) html += `<div class="sect"><h3 class="sec">${t}</h3><div class="row">${al.map(tileAlbum).join('')}</div></div>`;
@@ -1146,7 +1214,11 @@ async function viewGaucho(){
 async function viewCompilations(){
   const tok = ++viewTok;
   const temas = [['🇧🇷 Grandes Sucessos','grandes sucessos'],['⭐ As Melhores','as melhores'],['📚 Coletâneas','coletânea'],['💃 Flashback','flashback'],['🎤 Sertanejo','sertanejo sucessos'],['🔥 Funk','funk as melhores'],['🌎 Greatest Hits','greatest hits'],['🙏 Gospel','gospel as melhores']];
-  const res = await Promise.all(temas.map(([,q]) => catalog('search', q).catch(()=>({albums:[]}))));
+  const [res, mega, megaBR] = await Promise.all([
+    Promise.all(temas.map(([,q]) => catalog('search', q).catch(()=>({albums:[]})))),
+    megaAlbums(['100 sucessos','100 grandes sucessos','as 100 mais','100 maiores','100 músicas','100 hits'], 80),
+    megaAlbums(['50 sucessos','sucessos inesquecíveis','coletânea','as melhores de todos os tempos','grandes sucessos','flashback'], 40)
+  ]);
   if(tok!==viewTok) return;
   const seen = new Set();
   let html = '';
@@ -1154,7 +1226,8 @@ async function viewCompilations(){
     const al = (res[i].albums||[]).filter(a=>!seen.has(a.id) && seen.add(a.id));
     if(al.length) html += `<div class="sect"><h3 class="sec">${t}</h3><div class="row">${al.map(a=>tileAlbum({...a, type:'compile'})).join('')}</div></div>`;
   });
-  $('view').innerHTML = backBtn() + `<p class="sub" style="margin-top:14px">Toca numa coletânea pra ouvir ou baixar o disco inteiro. Pra coletânea de um cantor específico, pesquisa o nome dele — aparece a seção 📚 Coletâneas.</p>` + (html || '<div class="ph">Não consegui carregar as coletâneas agora.</div>');
+  html = megaRow('📦 Mega coletâneas · 100 músicas', mega) + megaRow('💽 Coletâneas grandes · 40+ músicas', megaBR.filter(a=>!mega.some(m=>m.id===a.id))) + html;
+  $('view').innerHTML = backBtn() + `<p class="sub" style="margin-top:14px">Toca numa coletânea pra ouvir ou baixar o disco inteiro. Pra coletânea de um cantor específico, pesquisa o nome dele — aparece a seção 📦 Coletâneas gigantes.</p>` + (html || '<div class="ph">Não consegui carregar as coletâneas agora.</div>');
   try{
     const d = await mb(`release?inc=release-groups&query=${encodeURIComponent('secondarytype:compilation AND country:BR AND (format:CD OR format:Vinyl OR format:DVD*)')}&limit=100`);
     if(tok!==viewTok) return;
@@ -1164,18 +1237,21 @@ async function viewCompilations(){
   }catch{}
 }
 async function viewSearch(q){
-  const tok = ++viewTok; window._lastQ = q;
+  const tok = ++viewTok; window._lastQ = q; addRecentQ(q);
   const {tracks, albums, artists} = await catalog('search', q);
+  const megaP = megaAlbums([q, q+' coletânea', q+' sucessos', q+' 100'], 40);
   const mbArt = mb(`artist?query=${encodeURIComponent(q)}&limit=25`).catch(()=>null);
   const mbRel = mb(`release?inc=release-groups&query=${encodeURIComponent('release:"'+q+'" OR artist:"'+q+'"')}&limit=100`).catch(()=>null);
   const digAlb = albums.filter(a=>a.type!=='compile'), digCol = albums.filter(a=>a.type==='compile');
   $('view').innerHTML = backBtn() +
     `<div id="artBox">${artists.length ? `<div class="sect"><h3 class="sec">🎤 Artistas</h3><div class="row">${artists.map(tileArtist).join('')}</div></div>` : ''}</div>` +
     `<div id="physBox"><div class="ph"><span class="spin" style="width:12px;height:12px"></span> procurando LPs, CDs, DVDs e coletâneas…</div></div>` +
+    `<div id="megaBox"></div>` +
     `<div id="colBox">${colHTML(digCol)}</div>` +
     (digAlb.length ? `<div class="sect"><h3 class="sec">🎧 Álbuns digitais</h3><div class="row">${digAlb.map(tileAlbum).join('')}</div></div>` : '') +
-    (tracks.length ? `<h3 class="sec">🎵 Músicas <button onclick="playAllFrom(this)">▶ Tocar tudo</button></h3>` + trackRows(tracks) : '');
+    (tracks.length ? `<h3 class="sec">🎵 Músicas <button onclick="playAllFrom(this)">▶ Tocar tudo</button></h3>` + trackRows(tracks) + (tracks.length>=40 && store.get('prov','dz')==='dz' ? `<button class="more" data-q="${esc(q)}" data-i="40" data-l="L${listSeq}" onclick="moreTracks(this)">Carregar mais músicas</button>` : '') : '');
   markPlaying();
+  megaP.then(al => { if(tok===viewTok && $('megaBox')) $('megaBox').innerHTML = megaRow('📦 Coletâneas gigantes', al, 'Discos com 40, 50, 100 ou mais músicas'); });
   // separa cantor x conjunto
   mbArt.then(d => {
     if(tok!==viewTok || !d || !artists.length) return;
@@ -1201,9 +1277,18 @@ async function viewAlbum(id){
       <p><a href="#" onclick="openArtist('${a.artistId}');return false" style="color:#fff;text-decoration:none;font-weight:600">${esc(a.artist)}</a>
       ${a.year?' · '+a.year:''} · ${a.tracks.length} faixas · ${Math.round(total/60)} min</p>
       <div class="hbtns"><button class="play" onclick="playAllFrom(this)">▶ Ouvir disco</button><button class="dlall" onclick="shuffleFrom(this)">🔀 Aleatório</button><button class="dlall" onclick="addAllToPl(this)">＋ Playlist</button>${saveBtnDisc({id:a.id, kind:'album', title:a.title, artist:a.artist, cover:a.cover, year:a.year, type:a.type})}<button class="dlall" onclick="downloadAll(this)">⬇ Baixar disco</button></div></div>
-    </div>` + trackRows(a.tracks, true);
+    </div>` + (a.tracks.length > 25 ? `<div class="infilter"><span>🔍</span><input type="search" placeholder="Procurar entre as ${a.tracks.length} músicas deste disco…" oninput="filterList(this)"><b class="ifn"></b></div>` : '') + trackRows(a.tracks, true);
   markPlaying();
 }
+/* filtra as faixas de um disco grande */
+window.filterList = inp => {
+  let n = inp.parentElement.nextElementSibling; while(n && !n.classList.contains('songs')) n = n.nextElementSibling;
+  if(!n) return;
+  const q = nrm(inp.value); let vis = 0;
+  n.querySelectorAll('.song').forEach(r => { const ok = !q || nrm(r.querySelector('.t').textContent + ' ' + r.querySelector('.a').textContent).includes(q); r.style.display = ok ? '' : 'none'; if(ok) vis++; });
+  n.querySelectorAll('.dischd').forEach(d => { d.style.display = q ? 'none' : ''; });
+  inp.parentElement.querySelector('.ifn').textContent = q ? `${vis} encontrada${vis===1?'':'s'}` : '';
+};
 async function viewArtist(id){
   const tok = ++viewTok;
   const a = await catalog('artist', id);
@@ -1824,9 +1909,10 @@ function subForSel(tracks){
   return safeName(sec ? `${sec} ${dt}` : `Seleção ${dt}`);
 }
 $('selAll').onclick = () => {
-  if(!sel) return; const tot = (lists[sel.lid]||[]).length;
-  const all = sel.set.size === tot;
-  for(let i=0;i<tot;i++){ if(all ? sel.set.has(i) : !sel.set.has(i)) toggleSel(i); }
+  if(!sel) return;
+  const vis = [...(listEl(sel.lid)?.querySelectorAll('.song') || [])].filter(r => r.style.display !== 'none').map(r => +r.dataset.i);
+  const all = vis.every(i => sel.set.has(i));
+  vis.forEach(i => { if(all ? sel.set.has(i) : !sel.set.has(i)) toggleSel(i); });
 };
 $('selX').onclick = endSel;
 $('selPl').onclick = () => { const l = selTracks(); if(l.length){ openAddPl(l, `${l.length} músicas selecionadas`); } };

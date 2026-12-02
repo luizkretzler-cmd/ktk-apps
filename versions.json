@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "2.5",
+      "version": "2.6",
       "file": "kttube/kttube.html",
-      "sha256": "b094462ab06a6e3234ce0c4cd7f8634ab2a2f4d046d05cc1d0f1679621174f6d",
-      "bytes": 169098,
-      "date": "2026-12-01",
-      "notes": ""
+      "sha256": "55101128f6fa3714c61982c75edc0be136e06fc0aff7583f3c07841739df20bc",
+      "bytes": 176586,
+      "date": "2026-12-02",
+      "notes": "Discos completos (antes cortava em 25 faixas), separação por CD, coletâneas gigantes de 100 músicas, procurar dentro do disco, carregar mais músicas, pesquisas recentes, coletâneas gaúchas"
     },
     "ktchef": {
       "name": "KtChef",
