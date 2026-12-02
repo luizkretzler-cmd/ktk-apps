@@ -21,12 +21,12 @@
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "2.1",
+      "version": "2.2",
       "file": "ktchef/ktchef.html",
-      "sha256": "075f79910599491dd7a742e7d180651e8cc8558333b3342ca4947350294e21e9",
-      "bytes": 5040142,
-      "date": "2026-12-01",
-      "notes": ""
+      "sha256": "7913fa62b3dbda54e9784e7dea3bc5279eb0400084287a24ae6a2b2b4844e033",
+      "bytes": 5138758,
+      "date": "2026-12-02",
+      "notes": "396 receitas (+82 novas em todas as categorias); novo: O que tem na geladeira?, Cardápio da semana com lista de compras, anotações/estrelas/já fiz, vistas recentemente, leitura em voz alta no passo a passo e filtros na busca"
     }
   }
 }
