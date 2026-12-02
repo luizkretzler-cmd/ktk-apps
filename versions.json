@@ -21,12 +21,12 @@
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "2.2",
+      "version": "2.3",
       "file": "ktchef/ktchef.html",
-      "sha256": "7913fa62b3dbda54e9784e7dea3bc5279eb0400084287a24ae6a2b2b4844e033",
-      "bytes": 5138758,
+      "sha256": "ec0b76a10847e5aa1f319c098cbdc38441c3330ad1842a2e388d77cc7b60c68a",
+      "bytes": 5153699,
       "date": "2026-12-02",
-      "notes": "396 receitas (+82 novas em todas as categorias); novo: O que tem na geladeira?, Cardápio da semana com lista de compras, anotações/estrelas/já fiz, vistas recentemente, leitura em voz alta no passo a passo e filtros na busca"
+      "notes": "Nova categoria Licores Caseiros: 20 receitas (butiá, folha de figo, jabuticaba, pitanga, limoncello, café, chocolate cremoso e mais) + dicas de segurança e esterilização"
     }
   }
 }
