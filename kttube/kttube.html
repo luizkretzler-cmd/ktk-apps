@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="2.8">
+<meta name="ktk-version" content="2.9">
 <!--ktk-boot--><script>
 /* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
    No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
@@ -812,6 +812,22 @@
   html.tv .vgrid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
   html.tv .selentry,html.tv #fldBtn{display:none}
   html.tv #player{max-width:1500px}
+
+  /* ===================== v2.9 — Brasil primeiro e bem antigas ===================== */
+  .ghero{border-radius:22px;padding:22px;margin:14px 0 4px;background:linear-gradient(120deg,rgba(0,156,59,.32),rgba(255,223,0,.18) 55%,rgba(0,39,118,.3)),var(--card);border:1px solid var(--line)}
+  .ghero small{color:#ffe14d;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;font-size:11px}
+  .ghero h2{font-size:30px;font-weight:900;letter-spacing:-1px;margin-top:4px}
+  .intl-sep{margin:34px 0 0;padding:10px 14px;border-radius:12px;background:var(--card);border:1px dashed var(--line);color:var(--mut);font-weight:800;font-size:13px;letter-spacing:1px;text-transform:uppercase}
+  .antigas-hero{position:relative;overflow:hidden;border-radius:24px;padding:26px 22px;margin:14px 0 6px;border:1px solid rgba(255,214,140,.25);
+    background:radial-gradient(400px 200px at 90% 120%,rgba(255,190,90,.25),transparent),linear-gradient(135deg,#2a1d10,#16110b 60%,#0d0a07)}
+  .antigas-hero::after{content:"📻";position:absolute;right:14px;top:10px;font-size:90px;opacity:.16;filter:sepia(1)}
+  .antigas-hero small{color:#ffcf7a;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;font-size:11px}
+  .antigas-hero h2{font-family:"Righteous",Georgia,serif;font-size:34px;color:#ffe9c2;margin:6px 0;letter-spacing:.5px}
+  .antigas-hero p{color:#e8dcc8;font-size:14px;max-width:520px}
+  .ia-ok{margin-top:14px;font-size:13px;color:#cfe9d6;background:rgba(47,210,122,.1);border:1px solid rgba(47,210,122,.35);padding:10px 12px;border-radius:12px;max-width:560px}
+  #iafw{margin:14px 0 4px}.iachips{margin:0}
+  .iachips .chip.on{background:linear-gradient(135deg,#ffb347,#c46a00);border-color:transparent;color:#1a0f00}
+  .song[data-id^="ia:"] .art{filter:sepia(.35) saturate(1.1)}
 </style>
 </head>
 <body>
@@ -826,7 +842,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v2.8</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v2.9</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px"><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -896,7 +912,7 @@
 
   <h4><span>Downloads</span><button id="clr">limpar</button></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v2.8 · By KtK</div>
+  <div class="foot">KtTube v2.9 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -1040,7 +1056,7 @@
 </div>
 
 <script>
-const VERSION = '2.8';
+const VERSION = '2.9';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -1083,9 +1099,24 @@ function jsonp(url, cbParam='callback', ms=10000){
     document.head.append(s);
   });
 }
-async function dz(path){
+/* o Deezer aceita ~50 consultas a cada 5s: aqui elas entram numa fila com ritmo */
+const _dzT = []; const _dzMem = {};
+async function dzSlot(){
+  for(;;){
+    const now = Date.now(); while(_dzT.length && now - _dzT[0] > 5300) _dzT.shift();
+    if(_dzT.length < 42){ _dzT.push(now); return; }
+    await new Promise(r => setTimeout(r, 5300 - (now - _dzT[0]) + 30));
+  }
+}
+async function dz(path, tries=0){
+  if(_dzMem[path] && Date.now() - _dzMem[path].t < 600000) return _dzMem[path].d;   // 10 min de memória
+  await dzSlot();
   const d = await jsonp('https://api.deezer.com/' + path + (path.includes('?')?'&':'?') + 'output=jsonp');
-  if(d && d.error) throw new Error(d.error.message||'erro deezer');
+  if(d && d.error){
+    if((d.error.code === 4 || /quota/i.test(d.error.message||'')) && tries < 3){ await new Promise(r=>setTimeout(r, 2000 + tries*1500)); return dz(path, tries+1); }
+    throw new Error(d.error.message||'erro deezer');
+  }
+  _dzMem[path] = {t:Date.now(), d};
   return d;
 }
 async function it(params){ return jsonp('https://itunes.apple.com/' + params + '&country=BR'); }
@@ -1098,8 +1129,14 @@ const DZ = {
     cover:A.cover_medium||A.cover_big||'', coverBig:A.cover_xl||A.cover_big||'', album:A.title||'', preview:t.preview||'', disk:t.disk_number||1, pos:t.track_position||0 }; },
   mAlbum: a => ({id:'dz:'+a.id, title:a.title, artist:a.artist?.name||'', year:(a.release_date||'').slice(0,4), cover:a.cover_medium||a.cover_big, type:a.record_type, n:a.nb_tracks||0}),
   mArtist: a => ({id:'dz:'+a.id, name:a.name, pic:a.picture_medium||a.picture_big, fans:a.nb_fan}),
-  async home(){ const [tr, al] = await Promise.all([dz('chart/0/tracks?limit=30'), dz('chart/0/albums?limit=15').catch(()=>({data:[]}))]);
-    return {tracks:(tr.data||[]).map(t=>DZ.track(t)), albums:(al.data||[]).map(DZ.mAlbum)}; },
+  async home(){
+    // "Top Brazil | Deezer Charts" (oficial); se falhar, ranking geral
+    let tr = await dz('playlist/1111141961/tracks?limit=60').catch(()=>null);
+    if(!tr?.data?.length) tr = await dz('chart/0/tracks?limit=30');
+    const tracks = (tr.data||[]).map(t=>DZ.track(t));
+    const seen = new Set(), albums = [];
+    (tr.data||[]).forEach(t => { const a = t.album; if(a && !seen.has(a.id)){ seen.add(a.id); albums.push(DZ.mAlbum({...a, artist:t.artist})); } });
+    return {tracks: tracks.slice(0,40), albums: albums.slice(0,20)}; },
   async search(q){ const e=encodeURIComponent(q);
     const [tr, al, ar] = await Promise.all([dz(`search?q=${e}&limit=40`), dz(`search/album?q=${e}&limit=50`).catch(()=>({data:[]})), dz(`search/artist?q=${e}&limit=10`).catch(()=>({data:[]}))]);
     return {tracks:(tr.data||[]).map(t=>DZ.track(t)), albums:(al.data||[]).map(DZ.mAlbum), artists:(ar.data||[]).map(DZ.mArtist)}; },
@@ -1149,7 +1186,7 @@ async function catalog(method, ...args){
   throw new Error(lastErr);
 }
 
-const GENRES = ['🔥 Em alta','🧉 Gaúchas','📚 Coletâneas','Funk','Sertanejo','Pagode','Trap','Rap','MPB','Rock','Pop','Eletrônica','Gospel','Forró','Piseiro','Samba','Reggae','Phonk','Lo-fi','Anos 80','Anos 90'];
+const GENRES = ['🔥 Em alta','📻 Bem antigas','🧉 Gaúchas','📚 Coletâneas','Flashback','Românticas','Funk','Sertanejo','Pagode','Trap','Rap','MPB','Rock','Pop','Eletrônica','Gospel','Forró','Piseiro','Samba','Reggae','Phonk','Lo-fi','Anos 80','Anos 90'];
 $('genres').innerHTML = GENRES.map(g=>`<button type="button" class="chip">${g}</button>`).join('');
 $('genres').onclick = e => {
   const c = e.target.closest('.chip'); if(!c) return;
@@ -1158,7 +1195,8 @@ $('genres').onclick = e => {
   if(g.includes('Em alta')){ $('sq').value=''; go(viewHome); }
   else if(g.includes('Coletâneas')){ $('sq').value=''; go(viewCompilations); }
   else if(g.includes('Gaúchas')){ $('sq').value=''; go(viewGaucho); }
-  else { $('sq').value = g; go(()=>viewSearch(g)); }
+  else if(g.includes('antigas')){ $('sq').value=''; go(viewAntigas); }
+  else { $('sq').value = ''; go(()=>viewGenre(g)); }
 };
 $('sForm').onsubmit = e => {
   e.preventDefault(); const q = $('sq').value.trim(); if(!q) return;
@@ -1221,17 +1259,187 @@ async function viewHome(){
   window._lastQ = '';
   const {tracks, albums} = await catalog('home');
   $('view').innerHTML = recentQHTML() +
-    (albums.length ? `<h3 class="sec">💿 Álbuns em alta</h3><div class="row">${albums.map(tileAlbum).join('')}</div>` : '') +
-    `<h3 class="sec">🔥 Músicas em alta <button onclick="playAllFrom(this)">▶ Tocar tudo</button></h3>` + trackRows(tracks);
+    (albums.length ? `<h3 class="sec">💿 Discos em alta no Brasil</h3><div class="row">${albums.map(tileAlbum).join('')}</div>` : '') +
+    `<h3 class="sec">🇧🇷 Top Brasil <button onclick="playAllFrom(this)">▶ Tocar tudo</button></h3>` + trackRows(tracks);
   markPlaying();
 }
 let viewTok = 0;
+/* ===== BEM ANTIGAS: discos de 78 rotações do Internet Archive (preservação, tocam e baixam inteiros) ===== */
+const IA_BR_ARTISTAS = ['Carmen Miranda','Aurora Miranda','Francisco Alves','Orlando Silva','Noel Rosa','Silvio Caldas','Aracy de Almeida','Pixinguinha','Luiz Gonzaga','Dalva de Oliveira',
+  'Nelson Gonçalves','Vicente Celestino','Mario Reis','Ary Barroso','Dorival Caymmi','Jararaca e Ratinho','Emilinha Borba','Linda Batista','Dircinha Batista','Ademilde Fonseca',
+  'Jacob do Bandolim','Bando da Lua','Anjos do Inferno','Quatro Ases e Um Coringa','Severino Araujo','Benedito Lacerda','Ataulfo Alves','Herivelto Martins','Trio de Ouro','Lupicinio Rodrigues',
+  'Jackson do Pandeiro','Cyro Monteiro','Moreira da Silva','Augusto Calheiros','Elizeth Cardoso','Isaura Garcia','Os Cariocas','Waldir Azevedo','Abel Ferreira','Radamés Gnattali','Ernesto Nazareth','Chiquinha Gonzaga'];
+const IA_BR_Q = `NOT creator:(Dietrich OR Madriguera OR "Xavier Cugat") AND (language:(portuguese OR por) OR subject:(brazil OR brazilian OR samba OR choro OR baiao OR "baião" OR marcha OR maxixe OR modinha OR frevo OR "samba-canção" OR batucada OR embolada) OR creator:(${IA_BR_ARTISTAS.map(a=>'"'+a+'"').join(' OR ')}))`;
+const IA_FILTROS = [
+  ['🇧🇷 Todas brasileiras', IA_BR_Q],
+  ['🥁 Samba', '(subject:(samba OR batucada OR "samba-canção") OR title:(samba))'],
+  ['🎶 Choro', '(subject:(choro OR chorinho) OR creator:("Pixinguinha" OR "Jacob do Bandolim" OR "Waldir Azevedo" OR "Benedito Lacerda" OR "Abel Ferreira"))'],
+  ['🎉 Marchinhas', '(subject:(marcha OR marchinha OR carnaval OR carnival) OR title:(marcha))'],
+  ['🪗 Baião e forró', '(subject:(baiao OR "baião" OR xote OR forro OR "forró" OR embolada) OR creator:("Luiz Gonzaga" OR "Jackson do Pandeiro"))'],
+  ['🎻 Valsas e serestas', '(subject:(valsa OR waltz OR seresta OR modinha) AND language:(portuguese OR por))'],
+  ['🌎 Tango e bolero', '(subject:(tango OR bolero) OR genre:(tango OR bolero))'],
+  ['🎺 Jazz e big band', '(subject:(jazz OR "big band" OR swing) OR genre:(jazz OR swing))'],
+  ['🎙️ Clássicos americanos', '(subject:("popular music") AND year:[1920 TO 1955])']
+];
+const iaTitle = s => { s = String(s||'').trim(); if(s === s.toUpperCase()) s = s.toLowerCase().replace(/(^|[\s(\-"'])\p{L}/gu, m => m.toUpperCase()); return s; };
+const iaArtist = c => { const a = Array.isArray(c) ? c : (c ? [c] : []); return a.slice(0,2).join(', ') || 'Artista desconhecido'; };
+const iaTrack = d => ({ id:'ia:'+d.identifier, src:'ia', ia:d.identifier, title:iaTitle(d.title), artist:iaArtist(d.creator), dur:0,
+  cover:`https://archive.org/services/img/${d.identifier}`, coverBig:`https://archive.org/services/img/${d.identifier}`, album:`78 rotações${d.year?' · '+d.year:''}`, preview:'', year:d.year||'' });
+async function iaSearch(query, page=1, rows=100, sort='downloads desc'){
+  const u = 'https://archive.org/advancedsearch.php?' + new URLSearchParams([['q', `collection:78rpm AND mediatype:audio AND ${query}`],['fl[]','identifier'],['fl[]','title'],['fl[]','creator'],['fl[]','year'],['rows',rows],['page',page],['output','json'],['sort[]',sort]]);
+  const d = await getJSON(u, 15000);
+  return {total: d.response?.numFound||0, tracks: brFirst((d.response?.docs||[]).map(iaTrack))};
+}
+/* pega o MP3 da gravação */
+async function iaResolve(t){
+  const m = await getJSON(`https://archive.org/metadata/${encodeURIComponent(t.ia)}`, 12000);
+  const fs = (m.files||[]).filter(f => /\.mp3$/i.test(f.name));
+  const f = fs.find(f => /vbr/i.test(f.format||'') && !/_restored|_cut/i.test(f.name)) || fs[0];
+  if(!f) throw new Error('sem mp3');
+  const len = String(f.length||''); t.dur = len.includes(':') ? len.split(':').reduce((a,b)=>a*60+(+b),0) : Math.round(+len||0);
+  return {url:`https://archive.org/download/${encodeURIComponent(t.ia)}/${encodeURIComponent(f.name)}`, ext:'mp3', inst:'ia', yt:null};
+}
+let antigasFiltro = 0;
+async function viewAntigas(){
+  const tok = ++viewTok; window._lastQ = '';
+  const [fname, fq] = IA_FILTROS[antigasFiltro];
+  const dzS = p => dz(p).catch(()=>({data:[]}));
+  const RADIO = ['Francisco Alves','Orlando Silva','Carmen Miranda','Noel Rosa','Silvio Caldas','Aracy de Almeida','Dalva de Oliveira','Nelson Gonçalves','Vicente Celestino','Ângela Maria',
+    'Cauby Peixoto','Luiz Gonzaga','Jackson do Pandeiro','Elizeth Cardoso','Altemar Dutra','Inezita Barroso','Tonico e Tinoco','Cascatinha e Inhana','Pixinguinha','Jacob do Bandolim',
+    'Emilinha Borba','Marlene','Lupicínio Rodrigues','Ataulfo Alves','Trio de Ouro','Anjos do Inferno','Jamelão','Ciro Monteiro','Agnaldo Rayol','Teixeirinha'];
+  const [ia, arts, colecoes] = await Promise.all([
+    iaSearch(fq, 1, 100).catch(()=>null),
+    Promise.all(RADIO.map(n => dzS(`search/artist?q=${encodeURIComponent(n)}&limit=1`).then(d=>d.data?.[0]))),
+    megaAlbums(['era do rádio','sambas antigos','serestas','marchinhas de carnaval','anos 40','anos 50 brasil','boleros inesquecíveis','choro clássico','velha guarda'], 15).catch(()=>[])
+  ]);
+  if(tok!==viewTok) return;
+  let html = `<div class="antigas-hero"><div><small>Era do rádio · 78 rotações · 1900–1960</small><h2>📻 Bem antigas</h2>
+    <p>Sambas, choros, marchinhas, serestas e as vozes que fizeram a música brasileira.</p>
+    <div class="ia-ok">🟢 As gravações de <b>78 rotações</b> são do acervo de preservação do Internet Archive: <b>tocam inteiras e dá pra baixar</b>.</div></div></div>`;
+  html += `<div class="scrollwrap" id="iafw"><button type="button" class="sarrow l">‹</button><div class="chips iachips">${IA_FILTROS.map(([t],i)=>`<button class="chip ${i===antigasFiltro?'on':''}" onclick="antigasFiltro=${i};go(viewAntigas,false)">${t}</button>`).join('')}</div><button type="button" class="sarrow r">›</button></div>`;
+  if(ia && ia.tracks.length){
+    html += `<h3 class="sec">📀 ${fname} — 78 rotações <span style="font-size:12px;color:var(--mut);font-weight:400">${ia.total} gravações</span> <button onclick="playAllFrom(this)">▶ Tocar tudo</button></h3>` + trackRows(ia.tracks) +
+      (ia.total > 100 ? `<button class="more" data-p="2" onclick="moreAntigas(this)">Carregar mais 100 (${ia.tracks.length} de ${ia.total})</button>` : '');
+  } else html += `<div class="ph">Não consegui falar com o acervo de 78 rotações agora. Tenta de novo em instantes.</div>`;
+  const artistas = arts.filter(Boolean).map(a=>({...DZ.mArtist(a), kind:'unknown'}));
+  if(artistas.length) html += `<div class="sect"><h3 class="sec">🎙️ Vozes da era do rádio</h3><p class="sub">Discografia no catálogo (remasterizações)</p><div class="row">${artistas.map(tileArtist).join('')}</div></div>`;
+  html += megaRow('📚 Coletâneas das antigas', colecoes);
+  $('view').innerHTML = backBtn() + html;
+  scroller($('iafw'), $('iafw').querySelector('.chips'));
+  markPlaying();
+}
+window.moreAntigas = async btn => {
+  const p = +btn.dataset.p; const [, fq] = IA_FILTROS[antigasFiltro];
+  btn.disabled = true; btn.innerHTML = '<span class="spin" style="width:14px;height:14px"></span> carregando…';
+  try{
+    const r = await iaSearch(fq, p, 100);
+    let box = btn.previousElementSibling; while(box && !box.classList.contains('songs')) box = box.previousElementSibling;
+    const lid = box.dataset.l, list = lists[lid], start = list.length;
+    const novas = r.tracks.filter(t => !list.some(x=>x.id===t.id)); list.push(...novas);
+    const tmp = document.createElement('div'); tmp.innerHTML = trackRows(novas);
+    [...tmp.querySelector('.songs')?.children || []].forEach((el,k) => { el.dataset.l = lid; el.dataset.i = start+k; box.append(el); });
+    btn.dataset.p = p + 1;
+    if(list.length >= r.total || !novas.length){ btn.remove(); return; }
+    btn.disabled = false; btn.textContent = `Carregar mais 100 (${list.length} de ${r.total})`; markPlaying();
+  }catch{ btn.disabled = false; btn.textContent = 'Tentar de novo'; }
+};
+/* ===== PRIORIDADE BRASILEIRA ===== */
+const PT_WORDS = /\b(de|do|da|dos|das|e|o|os|as|em|no|na|com|pra|para|meu|minha|você|voce|amor|saudade|coração|sucessos|nacional|brasil|brasileir\w*|coletânea|melhores|ao vivo|ao|forró|samba|pagode|sertanej\w*|gaúch\w*|modão|seresta|marchinha\w*|anos)\b/i;
+const EN_WORDS = /\b(the|of|and|hits|greatest|love|best|songs|collection|my|your|baby|you)\b/i;
+const BR_NOMES = /(miranda|francisco alves|orlando silva|noel rosa|pixinguinha|gonzaga|dalva|caymmi|ary barroso|waldir azevedo|jacob do bandolim|jackson do pandeiro|aracy|emilinha|linda batista|ataulfo|herivelto|lupic|vagalumes|cariocas|ases|anjos do inferno|bando da lua|ademilde|severino ara|benedito lacerda)/i;
+const brScore = x => { const s = `${x.title||''} ${x.artist||''}`; let n = 0; if(/[ãõç]/i.test(s)) n += 3; if(/[áéíóúâêô]/i.test(s)) n += 1; if(PT_WORDS.test(s)) n += 2; if(EN_WORDS.test(s)) n -= 2; if(BR_NOMES.test(s)) n += 4; return n; };
+const brFirst = arr => arr.map((x,i)=>[x,i,brScore(x)]).sort((a,b) => ((b[2]>=2)-(a[2]>=2)) || ((b[2]>=4)-(a[2]>=4)) || a[1]-b[1]).map(p=>p[0]);
+/* cada gênero: o que buscar no Brasil e lá fora */
+const GENRE_MAP = {
+  'Funk':['funk brasileiro','funk'], 'Sertanejo':['sertanejo'], 'Pagode':['pagode'], 'Samba':['samba'], 'MPB':['mpb'], 'Forró':['forró'], 'Piseiro':['piseiro'],
+  'Gospel':['gospel brasileiro','gospel'], 'Trap':['trap nacional','trap'], 'Rap':['rap nacional','hip hop'], 'Rock':['rock nacional','rock'], 'Pop':['pop nacional','pop'],
+  'Eletrônica':['eletrônica brasileira','electronic'], 'Reggae':['reggae nacional','reggae'], 'Phonk':['phonk brasileiro','phonk'], 'Lo-fi':['lofi brasileiro','lofi'],
+  'Anos 80':['anos 80 nacional','80s hits'], 'Anos 90':['anos 90 nacional','90s hits'], 'Anos 2000':['anos 2000 nacional','2000s hits'], 'Anos 70':['anos 70 nacional','70s hits'], 'Anos 60':['jovem guarda','60s hits'],
+  'Flashback':['flashback nacional','flashback internacional'], 'Românticas':['românticas nacionais','love songs'], 'Axé':['axé'], 'Brega':['brega'], 'Arrocha':['arrocha'],
+  'Bossa Nova':['bossa nova'], 'Rap Nacional':['rap nacional'], 'Rock Nacional':['rock nacional'], 'Reggae Nacional':['reggae nacional'], 'Hip-Hop':['rap nacional','hip hop'],
+  'House':['house brasileiro','house music'], 'Techno':['techno brasil','techno'], 'Indie':['indie brasileiro','indie'], 'Metal':['metal nacional','metal'], 'Punk':['punk nacional','punk rock'],
+  'Jazz':['jazz brasileiro','jazz'], 'Blues':['blues brasileiro','blues'], 'Soul':['soul brasileiro','soul'], 'Country':['sertanejo raiz','country'], 'Reggaeton':['reggaeton brasil','reggaeton'],
+  'Latina':['música latina','latin hits'], 'R&B':['r&b nacional','r&b'], 'Clássica':['música clássica brasileira','classical'], 'K-Pop':['k-pop'], 'Afrobeats':['afrobeat brasil','afrobeats'], 'Drill':['drill nacional','drill']
+};
+const GENRE_ARTISTAS = {
+  'Rock':['Legião Urbana','Titãs','Os Paralamas do Sucesso','Barão Vermelho','Capital Inicial','Skank','Charlie Brown Jr.','Raimundos','Engenheiros do Hawaii','Ira!','Kid Abelha','Pitty','CPM 22','Detonautas','Los Hermanos','Jota Quest','Biquini Cavadão','Ultraje a Rigor','Mamonas Assassinas','Cazuza','Rita Lee','Raul Seixas'],
+  'Flashback':['Kid Abelha','Lulu Santos','Marina Lima','RPM','Rita Lee','Tim Maia','Ritchie','Roupa Nova','Fábio Jr.','Sandra de Sá','Biquini Cavadão','Leandro e Leonardo','Gilberto Gil','Djavan','Caetano Veloso','Ed Motta','Paralamas do Sucesso','Legião Urbana','Ultraje a Rigor','Cidade Negra','Skank'],
+  'Anos 80':['RPM','Kid Abelha','Ritchie','Lulu Santos','Marina Lima','Ultraje a Rigor','Titãs','Legião Urbana','Barão Vermelho','Paralamas do Sucesso','Roupa Nova','Rita Lee','Tim Maia','Sandra de Sá','Metrô','Absyntho','Dr. Silvana','Leo Jaime','Biquini Cavadão'],
+  'Anos 90':['Mamonas Assassinas','Raimundos','Skank','Charlie Brown Jr.','É o Tchan','Só Pra Contrariar','Raça Negra','Leandro e Leonardo','Zezé Di Camargo e Luciano','Chitãozinho e Xororó','Daniela Mercury','Cidade Negra','Jota Quest','Netinho','Claudinho e Buchecha','Gabriel o Pensador','Molejo','Exaltasamba','Art Popular','Banda Eva'],
+  'Anos 2000':['Charlie Brown Jr.','CPM 22','NX Zero','Pitty','Detonautas','Los Hermanos','Ivete Sangalo','Calypso','Calcinha Preta','Bruno e Marrone','Jorge e Mateus','Victor e Leo','Exaltasamba','Thiaguinho','Belo','Rouge','KLB','Sandy e Junior','Tihuana','Capital Inicial'],
+  'Anos 70':['Roberto Carlos','Tim Maia','Raul Seixas','Rita Lee','Secos e Molhados','Novos Baianos','Belchior','Elis Regina','Chico Buarque','Gal Costa','Benito di Paula','Odair José','Agnaldo Timóteo','Fábio Jr.','Antônio Marcos','Jorge Ben Jor','Clara Nunes','Martinho da Vila'],
+  'Anos 60':['Roberto Carlos','Erasmo Carlos','Wanderléa','Renato e Seus Blue Caps','Golden Boys','The Fevers','Os Incríveis','Jerry Adriani','Ronnie Von','Wanderley Cardoso','Celly Campello','Elis Regina','Jair Rodrigues','Nara Leão'],
+  'Românticas':['Roberto Carlos','Fábio Jr.','Zezé Di Camargo e Luciano','Leonardo','Daniel','Belo','Raça Negra','Roupa Nova','José Augusto','Wando','Amado Batista','Reginaldo Rossi','Alexandre Pires','Marília Mendonça','Jorge e Mateus','Henrique e Juliano','Djavan','Ana Carolina'],
+  'Rap':['Racionais MC\'s','Sabotage','Emicida','Criolo','Marcelo D2','Gabriel o Pensador','MV Bill','Projota','Rashid','BK','Djonga','Matuê','Filipe Ret','Baco Exu do Blues','Haikaiss','Costa Gold','Hungria','Xamã','L7nnon','Orochi'],
+  'Trap':['Matuê','Teto','Orochi','Veigh','MC Poze do Rodo','Filipe Ret','L7nnon','Kayblack','Wiu','Chefin','Sidoka','Xamã','Major RD','MC Cabelinho','Oruam','Borges','TZ da Coronel','Brandão85'],
+  'Pop':['Anitta','Ludmilla','Luísa Sonza','Pabllo Vittar','Gloria Groove','IZA','Pedro Sampaio','Manu Gavassi','Jão','Vitor Kley','Melim','Lagum','Marina Sena','Duda Beat','Ivete Sangalo','Claudia Leitte','Sandy','Kell Smith'],
+  'Reggae':['Cidade Negra','Natiruts','Tribo de Jah','Planta e Raiz','Maneva','Armandinho','Ponto de Equilíbrio','Edson Gomes','Chimarruts','Mato Seco','Onze:20','Rosa de Saron'],
+  'Eletrônica':['Alok','Vintage Culture','Dubdogz','Cat Dealers','KVSH','Bhaskar','Liu','Chemical Surf','Gabriel Boni','Pedro Sampaio','Mochakk','Anna'],
+  'Funk':['MC Kevin o Chris','Ludmilla','Anitta','MC Livinho','MC Hariel','MC Ryan SP','MC Kevinho','MC Daniel','Pedro Sampaio','MC IG','MC Don Juan','DJ Guuga','MC Pedrinho','Mc Marcinho','Claudinho e Buchecha','MC Poze do Rodo'],
+  'Sertanejo':['Henrique e Juliano','Jorge e Mateus','Marília Mendonça','Gusttavo Lima','Zé Neto e Cristiano','Maiara e Maraisa','Luan Santana','Simone Mendes','Ana Castela','Leonardo','Chitãozinho e Xororó','Zezé Di Camargo e Luciano','Bruno e Marrone','Matheus e Kauan','Israel e Rodolffo','Murilo Huff','Felipe e Rodrigo','Lauana Prado'],
+  'Pagode':['Grupo Menos É Mais','Thiaguinho','Péricles','Sorriso Maroto','Turma do Pagode','Ferrugem','Dilsinho','Belo','Exaltasamba','Raça Negra','Só Pra Contrariar','Pixote','Molejo','Revelação','Grupo Clareou','Mumuzinho','Xande de Pilares','Tiee'],
+  'Samba':['Zeca Pagodinho','Beth Carvalho','Martinho da Vila','Alcione','Arlindo Cruz','Fundo de Quintal','Diogo Nogueira','Jorge Aragão','Cartola','Paulinho da Viola','Clara Nunes','Dona Ivone Lara','Fabiana Cozza','Mart\'nália','Leci Brandão','Bezerra da Silva'],
+  'MPB':['Caetano Veloso','Gilberto Gil','Chico Buarque','Milton Nascimento','Djavan','Elis Regina','Gal Costa','Maria Bethânia','Marisa Monte','Tim Maia','Jorge Ben Jor','Ana Carolina','Seu Jorge','Lenine','Zé Ramalho','Alceu Valença','Tribalistas','Vanessa da Mata'],
+  'Forró':['Luiz Gonzaga','Dominguinhos','Falamansa','Mastruz com Leite','Calcinha Preta','Wesley Safadão','Aviões do Forró','Solange Almeida','Xand Avião','Elba Ramalho','Alceu Valença','Flávio José','Trio Nordestino','Fulô de Mandacaru'],
+  'Piseiro':['João Gomes','Vitor Fernandes','Barões da Pisadinha','Zé Vaqueiro','Tarcísio do Acordeon','Os Barões da Pisadinha','Nattan','Mari Fernandez','Raí Saia Rodada','Japãozin','Heitor Costa','Matheus Fernandes'],
+  'Gospel':['Aline Barros','Fernandinho','Gabriela Rocha','Isadora Pompeo','Anderson Freire','Thalles Roberto','Bruna Karla','Cassiane','Harpa Cristã','Damares','Midian Lima','Kemuel','Thalles','Ministério Zoe','Morada','Eli Soares'],
+  'Axé':['Ivete Sangalo','Daniela Mercury','Chiclete com Banana','Banda Eva','Claudia Leitte','Asa de Águia','Netinho','Timbalada','Olodum','Harmonia do Samba','É o Tchan','Psirico','Léo Santana','Bell Marques','Saulo','Durval Lelys'],
+  'Brega':['Reginaldo Rossi','Amado Batista','Wando','Odair José','Falcão','Banda Calypso','Gaby Amarantos','Pablo','Waldick Soriano','Agnaldo Timóteo','Bartô Galeno','Evaldo Braga'],
+  'Arrocha':['Pablo','Silvanno Salles','Tayrone','Unha Pintada','Nadson o Ferinha','Thiago Aquino','Devinho Novaes','Kanário','Danyel Vieira','Grupo Arrocha'],
+  'Bossa Nova':['João Gilberto','Tom Jobim','Vinicius de Moraes','Nara Leão','Astrud Gilberto','Roberto Menescal','Carlos Lyra','Os Cariocas','Johnny Alf','Leny Andrade','Wanda Sá','Marcos Valle'],
+  'Rock Nacional':null, 'Rap Nacional':null, 'Reggae Nacional':null
+};
+GENRE_ARTISTAS['Rock Nacional'] = GENRE_ARTISTAS['Rock']; GENRE_ARTISTAS['Rap Nacional'] = GENRE_ARTISTAS['Rap']; GENRE_ARTISTAS['Reggae Nacional'] = GENRE_ARTISTAS['Reggae'];
+GENRE_ARTISTAS['Hip-Hop'] = GENRE_ARTISTAS['Rap'];
+const _genCache = {};
+/* as mais tocadas de cada artista, misturadas (rodízio) */
+async function topDeArtistas(nomes, porArtista=5){
+  const key = nomes.join('|') + porArtista; if(_genCache[key]) return _genCache[key];
+  const dzS = p => dz(p).catch(()=>({data:[]}));
+  const mem = store.get('artIds', {});
+  const arts = (await Promise.all(nomes.map(n => mem[n] ? Promise.resolve(mem[n]) : dzS(`search/artist?q=${encodeURIComponent(n)}&limit=1`).then(d => { const a = d.data?.[0]; if(a){ mem[n] = {id:a.id, name:a.name, picture_medium:a.picture_medium, nb_fan:a.nb_fan}; } return a; })))).filter(Boolean);
+  store.set('artIds', mem);
+  const tops = await Promise.all(arts.map(a => dzS(`artist/${a.id}/top?limit=${porArtista}`)));
+  const vistos = new Set(), musicas = [];
+  for(let k=0; k<porArtista; k++) tops.forEach(d => { const t = d.data?.[k]; if(!t) return; const key2 = nrm(t.title_short||t.title)+'|'+nrm(t.artist?.name); if(!vistos.has(key2)){ vistos.add(key2); musicas.push(DZ.track(t)); } });
+  return _genCache[key] = {arts: arts.map(a=>({...DZ.mArtist(a), kind:'unknown'})), musicas};
+}
+async function viewGenre(g){
+  const tok = ++viewTok; window._lastQ = g;
+  const [br, intl] = GENRE_MAP[g] || [g + ' brasil', g];
+  const dzS = p => dz(p).catch(()=>({data:[]}));
+  const e = encodeURIComponent;
+  const lista = GENRE_ARTISTAS[g];
+  const [curado, trBR, alBR, megaBR, trIN, alIN] = await Promise.all([
+    lista ? topDeArtistas(lista, 5).catch(()=>null) : null,
+    lista ? {data:[]} : dzS(`search?q=${e(br)}&limit=50`), dzS(`search/album?q=${e(br)}&limit=40`), megaAlbums([br+' coletânea', br+' sucessos', br+' as melhores'], 25).catch(()=>[]),
+    intl ? dzS(`search?q=${e(intl)}&limit=30`) : {data:[]}, intl ? dzS(`search/album?q=${e(intl)}&limit=25`) : {data:[]}
+  ]);
+  if(tok!==viewTok) return;
+  const tracksBR = curado?.musicas?.length ? curado.musicas : brFirst((trBR.data||[]).map(t=>DZ.track(t)));
+  const albBR = brFirst((alBR.data||[]).map(DZ.mAlbum));
+  const albIN = (alIN.data||[]).map(DZ.mAlbum).filter(a=>!albBR.some(b=>b.id===a.id));
+  const tracksIN = (trIN.data||[]).map(t=>DZ.track(t)).filter(t=>!tracksBR.some(x=>x.id===t.id));
+  let html = `<div class="ghero"><small>${intl ? 'Brasileiras primeiro' : 'Só nacional'}</small><h2>${esc(g)}</h2></div>`;
+  html += `<h3 class="sec">🇧🇷 ${esc(g)} nacional <span style="font-size:12px;color:var(--mut);font-weight:400">${tracksBR.length} músicas</span> <button onclick="playAllFrom(this)">▶ Tocar tudo</button></h3>` + trackRows(tracksBR.slice(0,120));
+  if(curado?.arts?.length) html += `<div class="sect"><h3 class="sec">🎤 Artistas</h3><div class="row">${curado.arts.map(tileArtist).join('')}</div></div>`;
+  html += megaRow('📦 Coletâneas nacionais', brFirst(megaBR));
+  if(albBR.length) html += `<div class="sect"><h3 class="sec">💿 Discos nacionais</h3><div class="row">${albBR.map(tileAlbum).join('')}</div></div>`;
+  if(intl && (tracksIN.length || albIN.length)){
+    html += `<div class="intl-sep">🌎 Internacional</div>`;
+    if(albIN.length) html += `<div class="sect"><h3 class="sec">💿 Discos internacionais</h3><div class="row">${albIN.map(tileAlbum).join('')}</div></div>`;
+    if(tracksIN.length) html += `<h3 class="sec">🌎 ${esc(g)} internacional</h3>` + trackRows(tracksIN.slice(0,25));
+  }
+  $('view').innerHTML = backBtn() + html;
+  markPlaying();
+}
 /* ===== COLETÂNEAS GIGANTES (40, 50, 100+ músicas no mesmo disco) ===== */
 async function megaAlbums(terms, min=40){
   const res = await Promise.all(terms.map(q => dz(`search/album?q=${encodeURIComponent(q)}&limit=50`).then(d=>d.data||[]).catch(()=>[])));
   const seen = new Set();
   return res.flat().filter(a => (a.nb_tracks||0) >= min && !seen.has(a.id) && seen.add(a.id))
-            .sort((a,b) => (b.nb_tracks||0) - (a.nb_tracks||0)).map(a => ({...DZ.mAlbum(a), type: a.record_type==='compile' ? 'compile' : a.record_type}));
+            .map(a => ({...DZ.mAlbum(a), type: a.record_type==='compile' ? 'compile' : a.record_type}))
+            .sort((a,b) => ((brScore(b)>0)-(brScore(a)>0)) || (b.n||0) - (a.n||0));
 }
 const megaRow = (title, al, sub='') => al.length ? `<div class="sect"><h3 class="sec">${title} <span style="font-size:12px;color:var(--mut);font-weight:400">${al.length}</span></h3>${sub?`<p class="sub">${sub}</p>`:''}<div class="row">${al.map(tileAlbum).join('')}</div></div>` : '';
 /* pesquisas recentes */
@@ -1298,17 +1506,17 @@ async function viewGaucho(){
 /* vitrine de coletâneas */
 async function viewCompilations(){
   const tok = ++viewTok;
-  const temas = [['🇧🇷 Grandes Sucessos','grandes sucessos'],['⭐ As Melhores','as melhores'],['📚 Coletâneas','coletânea'],['💃 Flashback','flashback'],['🎤 Sertanejo','sertanejo sucessos'],['🔥 Funk','funk as melhores'],['🌎 Greatest Hits','greatest hits'],['🙏 Gospel','gospel as melhores']];
+  const temas = [['🇧🇷 Grandes Sucessos Nacionais','grandes sucessos nacionais'],['💃 Flashback Nacional','flashback nacional'],['📼 Flashback Anos 80 Nacional','anos 80 nacional'],['💾 Flashback Anos 90 Nacional','anos 90 nacional'],['❤️ Românticas Nacionais','românticas nacionais'],['🎤 Sertanejo','sertanejo sucessos'],['🥁 Pagode e Samba','pagode as melhores'],['🔥 Funk','funk as melhores'],['🎸 Rock Nacional','rock nacional as melhores'],['🙏 Gospel','gospel as melhores'],['⭐ As Melhores','as melhores'],['📚 Coletâneas','coletânea'],['🌎 Flashback Internacional','flashback internacional'],['🌎 Greatest Hits','greatest hits']];
   const [res, mega, megaBR] = await Promise.all([
     Promise.all(temas.map(([,q]) => catalog('search', q).catch(()=>({albums:[]})))),
-    megaAlbums(['100 sucessos','100 grandes sucessos','as 100 mais','100 maiores','100 músicas','100 hits'], 80),
-    megaAlbums(['50 sucessos','sucessos inesquecíveis','coletânea','as melhores de todos os tempos','grandes sucessos','flashback'], 40)
+    megaAlbums(['100 sucessos','100 sucessos nacionais','100 grandes sucessos','as 100 mais','100 maiores','100 músicas brasileiras','100 hits'], 80),
+    megaAlbums(['50 sucessos','sucessos inesquecíveis','coletânea nacional','as melhores de todos os tempos','grandes sucessos','flashback nacional','flashback anos 80','românticas nacionais'], 40)
   ]);
   if(tok!==viewTok) return;
   const seen = new Set();
   let html = '';
   temas.forEach(([t], i) => {
-    const al = (res[i].albums||[]).filter(a=>!seen.has(a.id) && seen.add(a.id));
+    const al = (t.startsWith('🌎') ? (res[i].albums||[]) : brFirst(res[i].albums||[])).filter(a=>!seen.has(a.id) && seen.add(a.id));
     if(al.length) html += `<div class="sect"><h3 class="sec">${t}</h3><div class="row">${al.map(a=>tileAlbum({...a, type:'compile'})).join('')}</div></div>`;
   });
   html = megaRow('📦 Mega coletâneas · 100 músicas', mega) + megaRow('💽 Coletâneas grandes · 40+ músicas', megaBR.filter(a=>!mega.some(m=>m.id===a.id))) + html;
@@ -1325,17 +1533,20 @@ async function viewSearch(q){
   const tok = ++viewTok; window._lastQ = q; addRecentQ(q);
   const {tracks, albums, artists} = await catalog('search', q);
   const megaP = megaAlbums([q, q+' coletânea', q+' sucessos', q+' 100'], 40);
+  const iaP = iaSearch(`(creator:("${q.replace(/"/g,'')}") OR title:("${q.replace(/"/g,'')}"))`, 1, 40).catch(()=>null);
   const mbArt = mb(`artist?query=${encodeURIComponent(q)}&limit=25`).catch(()=>null);
   const mbRel = mb(`release?inc=release-groups&query=${encodeURIComponent('release:"'+q+'" OR artist:"'+q+'"')}&limit=100`).catch(()=>null);
   const digAlb = albums.filter(a=>a.type!=='compile'), digCol = albums.filter(a=>a.type==='compile');
   $('view').innerHTML = backBtn() +
     `<div id="artBox">${artists.length ? `<div class="sect"><h3 class="sec">🎤 Artistas</h3><div class="row">${artists.map(tileArtist).join('')}</div></div>` : ''}</div>` +
     `<div id="physBox"><div class="ph"><span class="spin" style="width:12px;height:12px"></span> procurando LPs, CDs, DVDs e coletâneas…</div></div>` +
+    `<div id="iaBox"></div>` +
     `<div id="megaBox"></div>` +
     `<div id="colBox">${colHTML(digCol)}</div>` +
     (digAlb.length ? `<div class="sect"><h3 class="sec">🎧 Álbuns digitais</h3><div class="row">${digAlb.map(tileAlbum).join('')}</div></div>` : '') +
     (tracks.length ? `<h3 class="sec">🎵 Músicas <button onclick="playAllFrom(this)">▶ Tocar tudo</button></h3>` + trackRows(tracks) + (tracks.length>=40 && store.get('prov','dz')==='dz' ? `<button class="more" data-q="${esc(q)}" data-i="40" data-l="L${listSeq}" onclick="moreTracks(this)">Carregar mais músicas</button>` : '') : '');
   markPlaying();
+  iaP.then(r => { if(tok===viewTok && $('iaBox') && r?.tracks.length){ $('iaBox').innerHTML = `<h3 class="sec">📻 Gravações originais em 78 rotações <span style="font-size:12px;color:#2fd27a;font-weight:700">tocam e baixam completas</span></h3>` + trackRows(r.tracks); markPlaying(); } });
   megaP.then(al => { if(tok===viewTok && $('megaBox')) $('megaBox').innerHTML = megaRow('📦 Coletâneas gigantes', al, 'Discos com 40, 50, 100 ou mais músicas'); });
   // separa cantor x conjunto
   mbArt.then(d => {
@@ -1623,6 +1834,7 @@ async function tryInst(inst, t){
 }
 async function resolveFull(t, skip=new Set(), force=false){
   if(t._full && !skip.has(t._full.inst)) return t._full;
+  if(t.src === 'ia'){ try{ return t._full = await iaResolve(t); }catch{ return null; } }
   if(!force && Date.now() < outageUntil) return null;
   if(t._pending && !skip.size) return t._pending;
   const job = (async () => {
@@ -1878,7 +2090,7 @@ function toast(html){ const t = $('toast'); t.innerHTML = html; t.classList.add(
 /* ================= PLAYLISTS ================= */
 let PL = store.get('playlists', []);
 const savePL = () => store.set('playlists', PL);
-const slim = t => ({id:t.id, title:t.title, artist:t.artist, dur:t.dur, cover:t.cover, coverBig:t.coverBig, album:t.album, preview:t.preview, _yt:t._yt});
+const slim = t => ({id:t.id, title:t.title, artist:t.artist, dur:t.dur, cover:t.cover, coverBig:t.coverBig, album:t.album, preview:t.preview, _yt:t._yt, src:t.src, ia:t.ia});
 function favPl(){ let f = PL.find(p=>p.id==='fav'); if(!f){ f = {id:'fav', name:'Curtidas', tracks:[], created:Date.now()}; PL.unshift(f); savePL(); } return f; }
 const isFav = t => !!PL.find(p=>p.id==='fav')?.tracks.some(x=>x.id===t.id);
 function toggleFav(t){ const f = favPl(); const i = f.tracks.findIndex(x=>x.id===t.id); if(i>=0) f.tracks.splice(i,1); else f.tracks.unshift(slim(t)); f.upd = Date.now(); savePL(); refreshLibIfOpen(); return i<0; }
@@ -2406,7 +2618,7 @@ async function downloadTrack(t, dest){
   const job = addJob(base, '🎵'); job.querySelector('.s2').textContent = 'procurando a música completa…';
   const full = await resolveFull(t, new Set(), true);
   if(!full){ failJob(job, `Não baixou: os servidores da música completa estão fora do ar agora${dest?.name?` (a pasta 📁 ${destLabel(dest)} já está criada)`:''}.`); return; }
-  if(cfg.api){
+  if(cfg.api && t.src !== 'ia'){
     try{
       job.querySelector('.s2').textContent = 'convertendo pra MP3…';
       const d = await cobalt(`https://www.youtube.com/watch?v=${full.yt}`, 'audio');
@@ -2727,6 +2939,7 @@ scroller($('gwrap'), $('genres'));
 
 /* ================= GAVETA DE GÊNEROS ================= */
 const GENRE_GROUPS = [
+  ['📻 Bem antigas', [['Bem antigas','📻'],['Era do Rádio','🎙️'],['Anos 60','🕺']]],
   ['🧉 Gaúchas', [['Músicas Gaúchas','🧉'],['Vanerão','🪗'],['Bugio','🐒'],['Chamamé','🎻'],['Milonga','🌾'],['Nativismo','🐎'],['Rancheira','🤠'],['Missioneira','⛪'],['Xote Gaúcho','💃'],['Tchê Music','🎉']]],
   ['🇧🇷 Brasileiros', [['Funk','🔊'],['Sertanejo','🤠'],['Sertanejo Universitário','🎓'],['Modão','🐂'],['Pagode','🥁'],['Samba','🪘'],['MPB','🎸'],['Bossa Nova','🌊'],
      ['Forró','🪗'],['Piseiro','👢'],['Arrocha','💔'],['Axé','🎉'],['Brega','💋'],['Tecnobrega','💿'],['Rap Nacional','🎤'],['Trap BR','💎'],['Funk Melody','💕'],
@@ -2759,13 +2972,13 @@ function openDrawer(){ $('gq').value=''; renderDrawer(); $('gov').classList.add(
 function closeDrawer(){ $('gov').classList.remove('on'); $('gq').blur(); }
 function pickGenre(g){
   closeDrawer();
+  if(g==='Bem antigas' || g==='Era do Rádio'){ document.querySelectorAll('#genres .chip').forEach(x=>x.classList.toggle('on', x.textContent.includes('antigas'))); $('sq').value=''; document.querySelector('.nav button[data-p=music]').click(); go(viewAntigas); window.scrollTo({top:0,behavior:'smooth'}); return; }
   if(g==='Músicas Gaúchas'){ document.querySelectorAll('#genres .chip').forEach(x=>x.classList.toggle('on', x.textContent.includes('Gaúchas'))); $('sq').value=''; document.querySelector('.nav button[data-p=music]').click(); go(viewGaucho); window.scrollTo({top:0,behavior:'smooth'}); return; }
   const rec = [g, ...store.get('gRecent', []).filter(x=>x!==g)].slice(0,6); store.set('gRecent', rec);
   document.querySelectorAll('#genres .chip').forEach(x=>x.classList.toggle('on', x.textContent===g));
   const on = document.querySelector('#genres .chip.on'); if(on) on.scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'});
-  $('sq').value = g;
   document.querySelector('.nav button[data-p=music]').click();
-  go(()=>viewSearch(g));
+  if(GENRE_MAP[g]){ $('sq').value = ''; go(()=>viewGenre(g)); } else { $('sq').value = g; go(()=>viewSearch(g)); }
   window.scrollTo({top:0, behavior:'smooth'});
 }
 $('gOpen').onclick = openDrawer;
