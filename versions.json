@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "2.8",
+      "version": "2.9",
       "file": "kttube/kttube.html",
-      "sha256": "27a81756f06b8320334399c9361bc0d7ef6e9d53e1d7274a6dff008c58f8e962",
-      "bytes": 201651,
-      "date": "2026-12-02",
-      "notes": "Agora roda na TV Android: banner na tela inicial, navegação pelo controle remoto, teclas de mídia; player de vídeo com play/pause e tela cheia"
+      "sha256": "86933db822f6b4c1c538c5f43ce1c44f7e73f289fccd0801aea0573e9ba46ebe",
+      "bytes": 226973,
+      "date": "2026-12-03",
+      "notes": "Brasil primeiro: Top Brasil na tela inicial, gêneros com artistas brasileiros e internacional por último, coletâneas e flashback nacionais; nova categoria Bem antigas com 838 gravações de 78 rotações que tocam e baixam completas"
     },
     "ktchef": {
       "name": "KtChef",
