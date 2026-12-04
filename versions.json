@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.19",
+      "version": "1.20",
       "file": "cineleve/cineleve.html",
-      "sha256": "0ea3dfc6a7f22a5af999c685caa18854fb5e4a73e1a8b859e253789d84dc2592",
-      "bytes": 193000,
-      "date": "2026-12-02",
-      "notes": "TV: escala automática (sem zoom exagerado nem corte embaixo), controles do player mais compactos e barra de progresso que acende quando está selecionada na tela cheia"
+      "sha256": "e9d31cd1f069276b462a0355b489d730164b413b8696a693313d904ab364b5c9",
+      "bytes": 197023,
+      "date": "2026-12-03",
+      "notes": "Busca ao vivo: os filmes e séries aparecem embaixo da caixa enquanto você digita, com capa, título em português e ano"
     },
     "kttube": {
       "name": "KtTube",

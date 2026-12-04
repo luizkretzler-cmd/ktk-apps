@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.19">
+<meta name="ktk-version" content="1.20">
 <!--ktk-boot--><script>
 /* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
    No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
@@ -721,6 +721,15 @@ html.tv .wpc{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}
 html.tv .wpc .vol{flex:1 1 300px}html.tv .wpc>.actions{margin:0;flex:1 1 100%;gap:8px}
 html.tv .wpc button,html.tv .w3 button,html.tv .w3 .btn,html.tv .w3 select{padding:8px 12px;font-size:14px}
 html.tv .wpc p.muted{margin:0;font-size:13px;flex:1 1 100%}
+
+/* v1.20: busca ao vivo */
+.sh{max-height:min(72vh,560px);overflow-y:auto}
+.sh button.act{background:rgba(var(--ar),.2)}
+.shh{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:10px 12px 4px}
+.shm{align-items:center}
+.shm img,.shm .shi{width:34px;height:50px;object-fit:cover;border-radius:6px;background:#222;flex:none;display:block}
+.sht{display:flex;flex-direction:column;min-width:0}.sht b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sht small{color:var(--muted);font-size:12px}
+.sh .shall{color:rgb(var(--ar));font-weight:600;border-top:1px solid var(--line)!important;border-radius:0 0 9px 9px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -2204,7 +2213,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.19";
+const VERSION = "1.20";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2375,20 +2384,70 @@ $refresh.addEventListener("click", async () => {
   } finally { $refresh.disabled = false; $refresh.classList.remove("spin"); }
 });
 
-/* histórico de buscas */
-const sh = h("div",{className:"sh", hidden:true, role:"listbox", ariaLabel:"Buscas recentes"});
+/* busca ao vivo (resultados enquanto digita) + histórico */
+const sh = h("div",{className:"sh", hidden:true, role:"listbox", ariaLabel:"Sugestões de busca"});
 document.getElementById("search").append(sh);
+const liveCache = new Map();
+let liveSeq = 0, liveT = 0, shAct = -1;
+async function liveSearch(q){
+  const k = q.toLowerCase();
+  if (liveCache.has(k)) return liveCache.get(k);
+  const list = catalogs().filter(x => (x.c.type === "movie" || x.c.type === "series") && extras(x.c).some(e => e.name === "search") && required(x.c).every(n => n === "search")).slice(0, 4);
+  const res = await Promise.all(list.map(x => netJSON(resUrl(x.a, "catalog", x.c.type, x.c.id, {search:q}))
+    .then(r => (r.metas || []).slice(0, 8).map(m => ({...m, type:m.type || x.c.type}))).catch(() => [])));
+  const out = [], seen = new Set();
+  for (let i = 0; i < 8; i++) for (const arr of res){ const m = arr[i]; if (m && m.id && !seen.has(m.type + m.id)){ seen.add(m.type + m.id); out.push(m); } }
+  const r = out.slice(0, 8);
+  liveCache.set(k, r); if (liveCache.size > 80) liveCache.delete(liveCache.keys().next().value);
+  return r;
+}
+const goSearch = t => { sh.hidden = true; searchInput.blur(); const to = link("busca", t); if (location.hash === to) render(); else location.hash = to; };
+function shRow(m){
+  const nm = h("b",{}, m.name || "Sem título"), row = h("button",{type:"button", role:"option", className:"shm", title:m.name || "",
+    onmousedown:e => { e.preventDefault(); sh.hidden = true; searchInput.blur(); location.hash = link("item", m.type, m.id); }},
+    m.poster ? h("img",{src:m.poster, alt:"", loading:"lazy", referrerPolicy:"no-referrer", onerror:e => e.target.replaceWith(h("i",{className:"shi"}))}) : h("i",{className:"shi"}),
+    h("span",{className:"sht"}, nm, h("small",{}, [m.type === "series" ? "Série" : "Filme", yearOf(m) || ""].filter(Boolean).join(" · "))));
+  ptApply(m.id, m.type, nm, row);
+  return row;
+}
+function drawSh(q, items, loading){
+  const hist = store.get("shist", []).filter(t => !q || t.toLowerCase().includes(q.toLowerCase())).slice(0, q ? 3 : 8);
+  const kids = hist.map(t => h("button",{type:"button", role:"option", onmousedown:e => { e.preventDefault(); goSearch(t); }}, h("span",{},"🕘"), t));
+  if (q){
+    if (items.length) kids.push(h("div",{className:"shh"},"Filmes e séries"), ...items.map(shRow));
+    else kids.push(h("div",{className:"shh"}, loading ? "Procurando…" : "Nada encontrado com “" + q + "”"));
+    kids.push(h("button",{type:"button", className:"shall", onmousedown:e => { e.preventDefault(); goSearch(q); }}, "🔎 Ver todos os resultados para “" + q + "”"));
+  } else if (hist.length) kids.push(h("button",{type:"button", className:"cl", onmousedown:e => { e.preventDefault(); store.set("shist", []); sh.hidden = true; }},"Limpar histórico"));
+  shAct = -1;
+  if (!kids.length) return sh.hidden = true;
+  sh.replaceChildren(...kids); sh.hidden = false;
+}
 function showHist(){
-  const q = searchInput.value.trim().toLowerCase(), l = store.get("shist", []).filter(t => !q || t.toLowerCase().includes(q));
-  if (!l.length) return sh.hidden = true;
-  sh.replaceChildren(...l.map(t => h("button",{type:"button", role:"option", onmousedown:e=>{ e.preventDefault(); sh.hidden = true; searchInput.blur();
-      const to = link("busca", t); if (location.hash===to) render(); else location.hash = to; }}, h("span",{},"🕘"), t)),
-    h("button",{type:"button", className:"cl", onmousedown:e=>{ e.preventDefault(); store.set("shist", []); sh.hidden = true; }},"Limpar histórico"));
-  sh.hidden = false;
+  const q = searchInput.value.trim(), my = ++liveSeq;
+  clearTimeout(liveT);
+  if (!q){ drawSh("", [], false); return; }
+  const hit = liveCache.get(q.toLowerCase());
+  if (hit){ drawSh(q, hit, false); return; }
+  drawSh(q, [], true);
+  liveT = setTimeout(async () => {
+    const r = await liveSearch(q);
+    if (my === liveSeq && document.activeElement === searchInput) drawSh(q, r, false);
+  }, 220);
 }
 searchInput.addEventListener("focus", showHist);
 searchInput.addEventListener("input", showHist);
-searchInput.addEventListener("blur", () => { sh.hidden = true; });
+searchInput.addEventListener("blur", () => { sh.hidden = true; clearTimeout(liveT); liveSeq++; });
+searchInput.addEventListener("keydown", e => {
+  if (sh.hidden || (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Enter" && e.key !== "Escape")) return;
+  const opts = [...sh.querySelectorAll("button")];
+  if (e.key === "Escape"){ sh.hidden = true; return; }
+  if (e.key === "Enter"){ if (shAct >= 0 && opts[shAct]){ e.preventDefault(); opts[shAct].dispatchEvent(new MouseEvent("mousedown", {bubbles:true, cancelable:true})); } return; }
+  e.preventDefault();
+  if (e.key === "ArrowDown") shAct = shAct + 1 >= opts.length ? -1 : shAct + 1;
+  else shAct = shAct - 1 < -1 ? opts.length - 1 : shAct - 1;
+  opts.forEach((b, i) => b.classList.toggle("act", i === shAct));
+  if (shAct >= 0) opts[shAct].scrollIntoView({block:"nearest"});
+});
 
 /* atalhos de teclado (computador) */
 addEventListener("keydown", e => {
@@ -2500,6 +2559,9 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
+
 
 
 
