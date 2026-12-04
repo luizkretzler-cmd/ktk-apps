@@ -2,17 +2,20 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="2.9">
+<meta name="ktk-version" content="3.0">
 <!--ktk-boot--><script>
-/* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
-   No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
+/* KtK updater v2 — selo de versão + atualização pelo GitHub.
+   Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
+   (celular, TV e app de PC). No app de PC (app://) o download é feito pelo próprio app de PC:
+   a janela só aciona o atualizador dele. No navegador de PC fica desligado. */
 (function () {
   var APP = "kttube";
   var RAW = "https://raw.githubusercontent.com/luizkretzler-cmd/ktk-apps/main/";
   var K = "ktk-upd-" + APP, DB = "ktk-upd", ST = "html";
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   var UA = navigator.userAgent || "";
-  var ON = location.protocol !== "app:" && (/Android/i.test(UA) || ls("ktk-upd-force") === "1");
+  var PC = location.protocol === "app:";
+  var ON = PC || /Android/i.test(UA) || ls("ktk-upd-force") === "1";
   if (!ON) return;
   var TV = /Android/i.test(UA) && !navigator.maxTouchPoints;
   var meta = document.querySelector('meta[name="ktk-version"]');
@@ -40,7 +43,7 @@
   }
 
   // 1) Já existe uma versão baixada mais nova que a embutida no APK? Troca a página por ela.
-  if (!window.__KTK_INJECTED) {
+  if (!PC && !window.__KTK_INJECTED) {
     var stored = ls(K);
     if (stored && cmp(stored, SELF) > 0) {
       // congela o resto da página embutida (vira texto oculto, nenhum script dela roda)
@@ -62,6 +65,7 @@
     return "left:50%;transform:translateX(-50%)";
   }
   function badge(state, text, mini) {
+    if (PC) return;                       // no PC o selo é do próprio app de PC
     if (!host || !host.isConnected) {
       host = document.createElement("div");
       host.setAttribute("data-ktk", "badge");
@@ -86,34 +90,46 @@
     clearTimeout(badge.t); if (mini) badge.t = setTimeout(function () { box.classList.add("mini"); }, 5000);
   }
 
-  // Na TV: aviso grande navegável pelo controle (OK = atualizar, Voltar/← = depois)
-  function tvPrompt() {
-    if (modal || !TV) return;
+  // Aviso na frente ao abrir (celular, TV e PC). TV: setas + OK; Voltar = depois.
+  var NOMES = { cineleve: "CineLeve", kttube: "KtTube", ktchef: "KtChef" };
+  function prompt() {
+    if (modal || !remote) return;
+    try { if (sessionStorage.getItem(K + "-depois") === remote.version) return; } catch (e) {}
+    var cur = meta ? meta.content : SELF;
     modal = document.createElement("div");
     modal.setAttribute("data-ktk", "modal");
-    modal.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;font:16px system-ui,Roboto,sans-serif;color:#fff";
-    modal.innerHTML = '<div style="background:#15181f;border:1px solid #333a48;border-radius:18px;padding:28px 32px;max-width:560px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)">' +
-      '<div style="font-size:26px;font-weight:700;margin-bottom:8px"></div><div style="opacity:.8;margin-bottom:22px;line-height:1.4"></div>' +
-      '<button data-a="1" style="font:600 18px system-ui;padding:12px 26px;border-radius:12px;border:0;background:#ff8a1f;color:#111;margin:0 8px">Atualizar agora</button>' +
-      '<button data-a="0" style="font:600 18px system-ui;padding:12px 26px;border-radius:12px;border:1px solid #444;background:#222833;color:#fff;margin:0 8px">Depois</button></div>';
+    modal.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font:16px system-ui,Roboto,'Segoe UI',sans-serif;color:#fff;-webkit-tap-highlight-color:transparent";
+    modal.innerHTML = '<div style="background:#15181f;border:1px solid #333a48;border-radius:20px;padding:26px 24px 22px;width:100%;max-width:560px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);box-sizing:border-box">' +
+      '<div style="font-size:42px;line-height:1;margin-bottom:10px">⬆️</div>' +
+      '<div style="font-size:24px;font-weight:800;margin-bottom:4px"></div>' +
+      '<div style="font-size:13px;opacity:.6;margin-bottom:14px"></div>' +
+      '<div style="opacity:.85;margin:0 auto 22px;line-height:1.45;font-size:15px;max-height:38vh;overflow:auto;text-align:left;background:rgba(255,255,255,.04);border-radius:12px;padding:12px 14px"></div>' +
+      '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
+      '<button data-a="1" style="flex:1 1 200px;font:700 17px system-ui,Roboto,sans-serif;padding:14px 22px;border-radius:14px;border:0;background:#ff8a1f;color:#111;cursor:pointer">Atualizar agora</button>' +
+      '<button data-a="0" style="flex:1 1 140px;font:600 17px system-ui,Roboto,sans-serif;padding:14px 22px;border-radius:14px;border:1px solid #444;background:#222833;color:#fff;cursor:pointer">Depois</button></div></div>';
     var d = modal.firstChild.childNodes;
-    d[0].textContent = "Versão " + remote.version + " disponível";
-    d[1].textContent = remote.notes ? remote.notes : "Uma versão nova está pronta pra instalar.";
+    d[1].textContent = (NOMES[APP] || APP) + " " + remote.version + " disponível";
+    d[2].textContent = "Você está na versão " + cur;
+    d[3].textContent = remote.notes ? "Novidades: " + remote.notes : "Uma versão nova está pronta pra instalar.";
     var bs = modal.querySelectorAll("button"), i = 0;
-    function f(n) { i = n; bs[i].focus(); bs[0].style.outline = bs[1].style.outline = "none"; bs[i].style.outline = "3px solid #ffb020"; }
-    function close() { removeEventListener("keydown", kh, true); modal.remove(); modal = null; }
+    function f(n) { i = n; bs[i].focus({ preventScroll: true }); bs[0].style.outline = bs[1].style.outline = "none"; if (TV || PC) bs[i].style.outline = "3px solid #ffb020"; }
+    function close() { removeEventListener("keydown", kh, true); if (modal) modal.remove(); modal = null; }
+    function later() { try { sessionStorage.setItem(K + "-depois", remote.version); } catch (e) {} close(); }
+    function go() { close(); if (PC) { console.log("__KTK_UPDATE__"); } else update(); }
     function kh(e) {
       var k = e.key;
-      if (k === "ArrowLeft" || k === "ArrowRight") f(i ? 0 : 1);
-      else if (k === "Enter" || k === " ") { if (i === 0) { close(); update(); } else close(); }
-      else if (k === "Escape" || k === "Backspace" || k === "GoBack" || k === "BrowserBack") close();
+      if (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === "Tab") f(i ? 0 : 1);
+      else if (k === "Enter" || k === " ") { if (i === 0) go(); else later(); }
+      else if (k === "Escape" || k === "Backspace" || k === "GoBack" || k === "BrowserBack") later();
       else return;
       e.preventDefault(); e.stopImmediatePropagation();
     }
-    bs[0].onclick = function () { close(); update(); }; bs[1].onclick = close;
+    bs[0].onclick = go; bs[1].onclick = later;
+    modal.addEventListener("click", function (e) { if (e.target === modal) later(); });
     addEventListener("keydown", kh, true);
-    document.body.appendChild(modal); f(0);
+    (document.body || document.documentElement).appendChild(modal); f(0);
   }
+  window.ktkFecharAviso = function () { if (modal) { try { sessionStorage.setItem(K + "-depois", remote.version); } catch (e) {} modal.querySelector('[data-a="0"]').click(); return true; } return false; };
 
   function check() {
     if (busy) return; lastCheck = Date.now();
@@ -123,7 +139,7 @@
     }).then(function (all) {
       remote = all && all.apps && all.apps[APP];
       if (!remote) throw 0;
-      if (cmp(remote.version, cur) > 0) { badge("new", "v" + remote.version + " disponível · atualizar", false); tvPrompt(); }
+      if (cmp(remote.version, cur) > 0) { badge("new", "v" + remote.version + " disponível · atualizar", false); prompt(); }
       else badge("ok", "v" + cur + " · atualizado", true);
     }).catch(function () { badge("off", "v" + cur + " · sem conexão", true); });
   }
@@ -828,6 +844,13 @@
   #iafw{margin:14px 0 4px}.iachips{margin:0}
   .iachips .chip.on{background:linear-gradient(135deg,#ffb347,#c46a00);border-color:transparent;color:#1a0f00}
   .song[data-id^="ia:"] .art{filter:sepia(.35) saturate(1.1)}
+
+  /* ===================== v3.0 — PC como servidor ===================== */
+  .pcbadge{display:none;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--mut);font-size:11.5px;font-weight:800;padding:8px 10px;border-radius:99px}
+  .pcbadge.on{background:rgba(47,210,122,.15);border-color:rgba(47,210,122,.5);color:#7dffb5}
+  .pcbadge.on::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#2fd27a;margin-right:6px;box-shadow:0 0 8px #2fd27a;vertical-align:1px}
+  .vdl{background:linear-gradient(135deg,rgba(47,210,122,.18),rgba(47,210,122,.06))!important;border-color:rgba(47,210,122,.4)!important}
+  @media(max-width:520px){ .pcbadge{padding:7px 8px;font-size:10.5px} }
 </style>
 </head>
 <body>
@@ -842,9 +865,9 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v2.9</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v3.0</span><span class="bby">By KtK</span></span></span>
     </a>
-    <div style="display:flex;gap:8px"><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
+    <div style="display:flex;gap:8px;align-items:center"><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
   <div class="nav">
     <button class="on" data-p="music">🎵 Músicas</button>
@@ -912,7 +935,7 @@
 
   <h4><span>Downloads</span><button id="clr">limpar</button></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v2.9 · By KtK</div>
+  <div class="foot">KtTube v3.0 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -1005,7 +1028,7 @@
       <div class="vtx"><b id="vT"></b><div id="vCh"></div></div>
       <div class="vbtns">
         <button class="dlall" id="vPrev">⏮</button><button class="dlall" id="vPP">⏯</button><button class="dlall" id="vNextB">⏭</button><button class="dlall" id="vFull">⛶ Tela cheia</button>
-        <button class="dlall savebtn" id="vSave">♡ Salvar</button><button class="dlall" id="vYT">↗ YouTube</button>
+        <button class="dlall vdl" id="vDlV">⬇ Baixar vídeo</button><button class="dlall vdl" id="vDlA">🎵 Baixar MP3</button><button class="dlall savebtn" id="vSave">♡ Salvar</button><button class="dlall" id="vYT">↗ YouTube</button>
       </div>
     </div>
     <h5 class="shd">A seguir</h5>
@@ -1038,6 +1061,15 @@
 </div>
 <div class="ov" id="ov">
   <div class="sheet">
+    <h3>💻 Seu PC como servidor</h3>
+    <p>Com o programa <b>Servidor KtTube</b> aberto no seu PC, o app <b>toca músicas completas</b>, <b>baixa MP3</b>, <b>baixa vídeos</b> e baixa por link — tudo pela internet da sua casa. Celular/TV no mesmo Wi-Fi do PC.</p>
+    <label>Endereço que aparece na janela do servidor</label>
+    <input id="cfgPc" placeholder="ex: 192.168.0.15:8765" inputmode="url">
+    <div class="btns"><button class="test" id="tPc">Testar PC</button></div>
+    <div class="out" id="oPc"></div>
+    <label style="margin-top:14px">Qualidade dos vídeos baixados</label>
+    <select id="cfgVq" style="width:100%"><option value="360">360p (leve)</option><option value="480">480p</option><option value="720">720p HD</option><option value="1080">1080p Full HD</option><option value="max">Máxima</option></select>
+    <hr>
     <h3>⚙️ Avançado (opcional)</h3>
     <p>O KtTube já funciona sem mexer aqui — ele acha servidores sozinho. Só usa isso se quiser fixar um servidor seu.</p>
     <label>Servidor de músicas próprio (Piped API ou Invidious)</label>
@@ -1056,13 +1088,13 @@
 </div>
 
 <script>
-const VERSION = '2.9';
+const VERSION = '3.0';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
   set(k, v){ try{ localStorage.setItem('kttube_'+k, JSON.stringify(v)); }catch{} }
 };
-let cfg = Object.assign({api:'', key:'', search:''}, store.get('cfg', {}));
+let cfg = Object.assign({api:'', key:'', search:'', pc:'', vq:'720'}, store.get('cfg', {}));
 let history = store.get('hist', []);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtSize = b => !b ? '' : b>1e9 ? (b/1e9).toFixed(2)+' GB' : (b/1e6).toFixed(1)+' MB';
@@ -1835,6 +1867,7 @@ async function tryInst(inst, t){
 async function resolveFull(t, skip=new Set(), force=false){
   if(t._full && !skip.has(t._full.inst)) return t._full;
   if(t.src === 'ia'){ try{ return t._full = await iaResolve(t); }catch{ return null; } }
+  if(pcOK && !skip.has('pc')){ try{ return t._full = await pcResolve(t); }catch{} }
   if(!force && Date.now() < outageUntil) return null;
   if(t._pending && !skip.size) return t._pending;
   const job = (async () => {
@@ -1844,13 +1877,13 @@ async function resolveFull(t, skip=new Set(), force=false){
       // 1º tenta o servidor que funcionou da última vez (rápido); se falhar, dispara todos juntos
       let r = null;
       const g = good && list.find(i=>i.base===good.base);
-      if(g) r = await withTO(tryInst(g, t), 4000).catch(()=>null);
-      if(!r) r = await withTO(anyOf(list.filter(i=>i!==g).map(i=>tryInst(i, t))), 6000);
+      if(g) r = await withTO(tryInst(g, t), 2500).catch(()=>null);
+      if(!r) r = await withTO(anyOf(list.filter(i=>i!==g).map(i=>tryInst(i, t))), 3500);
       t._yt = r.ytId; outageUntil = 0; store.set('outage', 0);
       store.set('goodInst', {base:r.inst.base, kind:r.inst.kind});
       return t._full = {url:r.a.url, ext:r.a.ext, inst:r.inst.base, yt:r.ytId};
     }catch{
-      outageUntil = Date.now() + 60000; store.set('outage', outageUntil);
+      outageUntil = Date.now() + 15000; store.set('outage', outageUntil);
       return null;
     }finally{ t._pending = null; }
   })();
@@ -1918,7 +1951,7 @@ async function playCurrent(skip){
   if(my !== playToken) return;
   if(!full){
     setPP('play');
-    showMsg('sMsg', `❌ Não consegui carregar "<b>${esc(t.title)}</b>" — os servidores da música completa estão fora do ar agora. Tenta de novo em alguns minutos.`, 'err');
+    showMsg('sMsg', `❌ "<b>${esc(t.title)}</b>" indisponível agora — os servidores públicos estão fora. ${cfg.pc ? (pcOK ? '' : '💻 Seu PC está desconectado: abre o Servidor KtTube.') : '💡 Com o <b>Servidor KtTube no PC</b> ligado, toca tudo completo (⚙️).'} <button class="chip" style="margin-left:6px" onclick="outageUntil=0;playCurrent()">↻ Tentar de novo</button>`, 'err');
     toast('❌ Música indisponível no momento');
     return;
   }
@@ -2387,6 +2420,16 @@ function closeVideo(){
 }
 $('vClose').onclick = closeVideo;
 $('vPrev').onclick = () => vGo(-1); $('vNextB').onclick = () => vGo(1);
+function baixarVideo(kind){
+  const v = vQueue[vI]; if(!v) return;
+  if(!pcOK) return semPc(kind==='audio' ? 'baixar a música do vídeo' : 'baixar vídeos');
+  const nome = safeName(v.title) + (kind==='audio' ? '.mp3' : '.mp4');
+  const sub = safeName(v.ch || '');
+  withFolder(`${kind==='audio'?'🎵':'🎬'} ${v.title}`, sub, d => pcDownload({url:`https://www.youtube.com/watch?v=${v.id}`, kind, quality: cfg.vq||'720'}, nome, kind==='audio'?'🎵':'🎬', d));
+  toast(kind==='audio' ? '🎵 Baixando a música do vídeo pelo PC…' : `🎬 Baixando o vídeo (${cfg.vq==='max'?'máxima':(cfg.vq||'720')+'p'}) pelo PC…`);
+}
+$('vDlV').onclick = () => baixarVideo('video');
+$('vDlA').onclick = () => baixarVideo('audio');
 $('vYT').onclick = () => { const v = vQueue[vI]; if(v) window.open(`https://www.youtube.com/watch?v=${v.id}`, '_blank'); };
 $('vSave').onclick = () => {
   const v = vQueue[vI]; if(!v) return; let s = SAVEDV();
@@ -2468,6 +2511,7 @@ if(isTV){
   };
   const focusEl = e => { e.focus({preventScroll:true}); e.scrollIntoView({block:'center', inline:'center', behavior:'smooth'}); };
   addEventListener('keydown', ev => {
+    if(document.querySelector('[data-ktk="modal"]')) return;   // janela de atualização cuida das teclas
     const k = ev.key, t = ev.target, tag = t?.tagName;
     if(/^Media/.test(k)){ ev.preventDefault();
       ktMedia({MediaPlayPause:'playpause',MediaPlay:'play',MediaPause:'pause',MediaTrackNext:'next',MediaTrackPrevious:'prev',MediaFastForward:'ff',MediaRewind:'rew'}[k]||''); return; }
@@ -2600,6 +2644,7 @@ document.querySelector('.nav button[data-p=lib]').addEventListener('click', rend
 
 /* botão "voltar" do celular (APK) */
 window.ktBack = () => {
+  if(window.ktkFecharAviso && ktkFecharAviso()) return 'x';
   if($('vov').classList.contains('on')){ closeVideo(); return 'x'; }
   for(const id of ['pov','zov','fov','ov','qov','gov']){
     const o = $(id); if(o && o.classList.contains('on')){ if(id==='fov') $('fCancel').click(); o.classList.remove('on'); return 'x'; }
@@ -2611,10 +2656,12 @@ window.ktBack = () => {
 };
 
 updModes(); applyVol(); updSleep();
+setTimeout(() => { updPc(); if(cfg.pc) pcCheck(); }, 50);
 
 /* ================= BAIXAR MÚSICA ================= */
 async function downloadTrack(t, dest){
   const base = safeName(`${t.artist} - ${t.title}`);
+  if(pcOK && t.src !== 'ia') return pcDownload({q:`${t.artist} ${t.title}`, dur:t.dur||0, kind:'audio'}, base + '.mp3', '🎵', dest);
   const job = addJob(base, '🎵'); job.querySelector('.s2').textContent = 'procurando a música completa…';
   const full = await resolveFull(t, new Set(), true);
   if(!full){ failJob(job, `Não baixou: os servidores da música completa estão fora do ar agora${dest?.name?` (a pasta 📁 ${destLabel(dest)} já está criada)`:''}.`); return; }
@@ -2651,7 +2698,8 @@ $('form').onsubmit = async e => {
   hideMsg('msg'); $('picker').style.display='none';
   const icon = mode==='audio'?'🎵':'🎬';
   if(MEDIA_EXT.test(url)){ const n = decodeURIComponent(url.split('/').pop().split(/[?#]/)[0])||'arquivo'; return withFolder(icon+' '+n, '', d=>directDownload(url, n, icon, false, d)); }
-  if(!cfg.api) return showMsg('msg','Pra baixar de sites (Insta, TikTok, YouTube…) por link, toca no ⚙️ e coloca um servidor <b>cobalt</b>. Link direto (.mp4, .mp3) já funciona.<br><br>💡 Pra <b>música</b>, usa a aba <b>🎵 Músicas</b>, que não precisa de nada.','info');
+  if(pcOK){ const q = $('q').value; return withFolder(icon+' '+url, '', d => pcDownload({url, kind: mode==='audio'?'audio':'video', quality: q==='max'?'max':q}, mode==='audio'?'audio.mp3':'video.mp4', icon, d)); }
+  if(!cfg.api) return showMsg('msg','💻 Liga o <b>Servidor KtTube</b> no PC e coloca o endereço no ⚙️ — aí baixa de mais de 1000 sites.<br><br>Ou: pra baixar de sites (Insta, TikTok, YouTube…) por link, toca no ⚙️ e coloca um servidor <b>cobalt</b>. Link direto (.mp4, .mp3) já funciona.<br><br>💡 Pra <b>música</b>, usa a aba <b>🎵 Músicas</b>, que não precisa de nada.','info');
   const go=$('go'); go.innerHTML='<span class="spin"></span>'; go.disabled=true;
   try{ const r = await cobalt(url, mode, $('q').value); if(r.status==='tunnel'||r.status==='redirect'||r.status==='picker') withFolder(icon+' '+(r.filename||'arquivo do link'), '', d=>handle(r, icon, d)); else handle(r, icon); }
   catch{ showMsg('msg','❌ O servidor cobalt não respondeu. Troca no ⚙️.'); }
@@ -2681,12 +2729,72 @@ function traduz(c){
   return 'Deu erro ao processar esse link.';
 }
 
+/* ================= SEU PC COMO SERVIDOR ================= */
+let pcOK = false, pcInfo = {};
+const pcAddr = s => { s = (s||'').trim().replace(/\/+$/,''); if(!s) return ''; if(!/^https?:\/\//i.test(s)) s = 'http://' + s; if(!/:\d+$/.test(s.replace(/^https?:\/\//,''))) s += ':8765'; return s; };
+async function pcCheck(avisar=false){
+  const base = pcAddr(cfg.pc);
+  if(!base){ pcOK = false; updPc(); return false; }
+  try{ const d = await getJSON(base + '/api/status', 3500); pcOK = d?.app === 'kttube-pc'; pcInfo = d||{}; }
+  catch{ pcOK = false; }
+  updPc();
+  if(avisar) toast(pcOK ? `💻 PC conectado (${esc(pcInfo.pc||'')}) — músicas completas e downloads liberados` : '⚠️ Não achei o PC. Confere se o servidor está aberto e no mesmo Wi-Fi');
+  if(pcOK){ outageUntil = 0; store.set('outage', 0); }
+  return pcOK;
+}
+function updPc(){ $('pcBadge').classList.toggle('on', pcOK); $('pcBadge').style.display = cfg.pc ? 'inline-block' : 'none'; $('pcBadge').title = pcOK ? `PC conectado: ${pcInfo.pc||''}` : 'PC desconectado'; }
+$('pcBadge').onclick = () => $('cfgBtn').click();
+$('tPc').onclick = async () => {
+  const o = $('oPc'), base = pcAddr($('cfgPc').value); if(!base) return o.textContent = 'Coloca o endereço que aparece na janela do servidor.';
+  o.innerHTML = '<span class="spin"></span> procurando o PC…';
+  try{ const d = await getJSON(base + '/api/status', 5000);
+    o.innerHTML = d?.app==='kttube-pc' ? `<span style="color:var(--ok)">✔ Achei! ${esc(d.pc||'PC')} · servidor v${esc(d.version)} · ${d.ffmpeg?'MP3 ok':'sem ffmpeg'}</span>` : '⚠️ Respondeu, mas não é o servidor do KtTube.'; }
+  catch{ o.innerHTML = '<span style="color:#ff8a98">✖ Não achei. Confere: servidor aberto, mesmo Wi-Fi, firewall liberado (redes privadas).</span>'; }
+};
+setInterval(() => { if(cfg.pc) pcCheck(); }, 45000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden && cfg.pc) pcCheck(); });
+
+/* tocar pelo PC */
+async function pcResolve(t){
+  const base = pcAddr(cfg.pc);
+  const p = t.vid ? `id=${encodeURIComponent(t.vid)}` : `q=${encodeURIComponent(`${t.artist} ${t.title}`)}&dur=${t.dur||0}`;
+  const d = await getJSON(`${base}/api/resolve?${p}`, 30000);
+  if(!d?.key) throw new Error(d?.error || 'pc falhou');
+  return {url:`${base}/api/play?k=${d.key}`, ext: d.ext==='webm'?'webm':'m4a', inst:'pc', yt:d.id};
+}
+/* baixar pelo PC: o PC baixa/converte e depois o app puxa o arquivo pra pasta escolhida */
+async function pcDownload(body, name, icon, dest){
+  const base = pcAddr(cfg.pc);
+  const el = addJob(name, icon); const info = el.querySelector('.s2'), bar = el.querySelector('.bar'), fill = bar.firstElementChild;
+  info.textContent = '💻 pedindo pro PC…';
+  try{
+    const r = await fetch(base + '/api/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}).then(x=>x.json());
+    if(!r.id) throw new Error(r.error || 'o PC recusou');
+    for(;;){
+      await new Promise(res => setTimeout(res, 1000));
+      const p = await getJSON(`${base}/api/progress?id=${r.id}`, 8000);
+      if(p.status === 'pronto'){
+        el.remove();
+        const nome = p.name || name;
+        return directDownload(`${base}/api/file?id=${r.id}`, nome, icon, false, dest);
+      }
+      if(p.status === 'erro') throw new Error(p.error || 'erro no PC');
+      if(p.status === 'baixando'){ bar.classList.remove('ind'); fill.style.width = (p.progress||0) + '%'; info.textContent = `💻 PC baixando ${Math.round(p.progress||0)}%${p.speed?' · '+p.speed:''}${p.eta?' · faltam '+p.eta:''}`; }
+      else info.textContent = { 'procurando':'💻 PC procurando…', 'convertendo':'💻 PC convertendo…', 'na fila':'💻 na fila do PC…' }[p.status] || '💻 ' + p.status;
+    }
+  }catch(e){ failJob(el, 'PC: ' + String(e.message||e).replace(/^ERROR:\s*/,'').slice(0,140)); }
+}
+function semPc(oque){
+  toast(`💻 Pra ${oque}, liga o Servidor KtTube no PC e coloca o endereço no ⚙️`);
+  $('cfgBtn').click(); setTimeout(()=>$('cfgPc').focus(), 300);
+}
+
 /* ================= CONFIG ================= */
-$('cfgBtn').onclick = () => { $('cfgApi').value=cfg.api; $('cfgKey').value=cfg.key; $('cfgSearch').value=cfg.search; $('oApi').textContent=''; $('ov').classList.add('on'); };
+$('cfgBtn').onclick = () => { $('cfgApi').value=cfg.api; $('cfgKey').value=cfg.key; $('cfgSearch').value=cfg.search; $('cfgPc').value=cfg.pc||''; $('cfgVq').value=cfg.vq||'720'; $('oApi').textContent=''; $('oPc').innerHTML = pcOK ? `<span style="color:var(--ok)">✔ Conectado: ${esc(pcInfo.pc||'PC')}</span>` : ''; $('ov').classList.add('on'); };
 $('ov').onclick = e => { if(e.target.id==='ov') $('ov').classList.remove('on'); };
 $('cfgSave').onclick = () => {
-  cfg = {api:$('cfgApi').value.trim(), key:$('cfgKey').value.trim(), search:$('cfgSearch').value.trim()};
-  store.set('cfg', cfg); instCache = null; $('ov').classList.remove('on');
+  cfg = {api:$('cfgApi').value.trim(), key:$('cfgKey').value.trim(), search:$('cfgSearch').value.trim(), pc:pcAddr($('cfgPc').value), vq:$('cfgVq').value};
+  store.set('cfg', cfg); instCache = null; $('ov').classList.remove('on'); pcCheck(true);
 };
 $('tApi').onclick = async () => {
   const o=$('oApi'), a=slash($('cfgApi').value); if(!a) return o.textContent='Coloca um endereço primeiro.';
