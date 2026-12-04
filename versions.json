@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.23",
+      "version": "1.24",
       "file": "cineleve/cineleve.html",
-      "sha256": "c324885bd729506e0e2e8a116444a0d8a6a447d4618980a4d491f4bc34f1d8bc",
-      "bytes": 203982,
+      "sha256": "632b6bff0fe8a422564937eeca0d2a95de6086a534b15fff50acaf9e71297da6",
+      "bytes": 204216,
       "date": "2026-12-04",
-      "notes": "TV: a caixa de busca virou um botão que abre uma tela de busca própria (sem travar o controle), com resultados navegáveis; controle mais rápido"
+      "notes": "TV: na tela cheia os controles do player somem sozinhos depois de 3 s e voltam ao apertar qualquer tecla"
     },
     "kttube": {
       "name": "KtTube",
