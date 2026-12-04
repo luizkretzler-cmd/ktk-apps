@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.23">
+<meta name="ktk-version" content="1.24">
 <!--ktk-boot--><script>
 /* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
    No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
@@ -668,7 +668,7 @@ html.tv main{padding:0 32px}
 html.tv button:focus,html.tv select:focus,html.tv .quick a:focus,html.tv .actions a:focus,html.tv h2 a:focus,html.tv .resbig:focus,html.tv .chip:focus{background:rgb(var(--ar))!important;color:#111!important;border-color:rgb(var(--ar))!important;outline:0!important}
 html.tv input:focus{border-color:rgb(var(--ar))!important;box-shadow:0 0 0 3px rgba(var(--ar),.5)}
 html.tv .poster:focus p:not(.yr){color:rgb(var(--ar))}
-html.tv .vw:focus-within .vov{opacity:1}html.tv .vw:focus-within .vov .vb{pointer-events:auto}
+html.tv .vw:not(.fs):focus-within .vov{opacity:1}html.tv .vw:focus-within .vov .vb{pointer-events:auto}
 html.tv .vov .vb:focus{background:rgb(var(--ar));color:#111;outline:0!important;transform:scale(1.08)}
 html.tv .slide:focus{outline:3px solid rgb(var(--ar))!important;outline-offset:-3px}
 html.tv .pairbox .paircode{font-size:54px}
@@ -710,7 +710,6 @@ html.tv .vw.fs .vbar em{font-style:normal;font-size:12px;opacity:0;padding:3px 8
 .vtrack i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:#fff}
 .vtrack b{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;transition:transform .15s}
 html.tv .vw.fs video:focus{outline:0!important}
-html.tv .vw.fs video:focus ~ .vov{opacity:1}
 html.tv .vw.fs video:focus ~ .vov .vtrack{height:9px;background:rgba(255,255,255,.35);box-shadow:0 0 0 2px rgb(var(--ar)),0 0 18px rgba(var(--ar),.7)}
 html.tv .vw.fs video:focus ~ .vov .vtrack i{background:rgb(var(--ar))}
 html.tv .vw.fs video:focus ~ .vov .vtrack b{background:rgb(var(--ar));transform:scale(1.5);box-shadow:0 0 0 3px #fff}
@@ -1911,7 +1910,12 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
       vb("vsk", "Avançar 10 segundos", SK10(true), () => skip(10))),
     zone(-1), zone(1));
   let wt = 0;
-  function wake(){ ov.classList.add("show"); clearTimeout(wt); if (!v.paused) wt = setTimeout(() => ov.classList.remove("show"), 3200); }
+  function wake(){
+    ov.classList.add("show"); clearTimeout(wt);
+    // some sozinho depois de 3 s tocando (fica se o foco estiver num botão do player, ex.: voltar)
+    if (!v.paused) wt = setTimeout(function hide(){ if (v.paused) return; if (ov.contains(document.activeElement)){ wt = setTimeout(hide, 3200); return; } ov.classList.remove("show"); }, 3200);
+  }
+  vw.addEventListener("focusin", wake);
   const sync = () => { playBtn.innerHTML = v.paused ? playIc : pauseIc; const f = isFs(); if (f && !vw.classList.contains("fs")) setTimeout(() => v.focus({preventScroll:true}), 50); vw.classList.toggle("fs", f); if (IS_TV) v.controls = !f; wake(); };
   /* player pequeno: tocar/clicar no vídeo abre em tela cheia (menos na barra de controles de baixo) */
   v.addEventListener("click", e => { if (isFs()) return; const r = v.getBoundingClientRect(); if (e.clientY > r.bottom - 56) return; e.preventDefault(); enterFs(); });
@@ -2256,7 +2260,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.23";
+const VERSION = "1.24";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2656,6 +2660,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 
