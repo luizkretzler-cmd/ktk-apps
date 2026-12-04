@@ -28,7 +28,7 @@
   function focusEl(e) {
     if (!e) return;
     e.focus({ preventScroll: true });
-    if (inSide(e)) { e.scrollIntoView({ block: "nearest" }); return; }
+    if (inSide(e) || (modal() && modal().contains(e))) { e.scrollIntoView({ block: "nearest" }); return; }
     var r = e.getBoundingClientRect();
     var row = e.closest(".row");
     if (row) {
@@ -99,8 +99,11 @@
     return true;
   }
 
+  var modal = function () { return document.querySelector("[data-tvmodal]"); };
   function pick(dir, cur) {
-    var all = document.querySelectorAll(SEL), cands = [];
+    var md = modal(), root = md || document;
+    if (md && cur && !md.contains(cur)) cur = null; // tela por cima aberta: navega só dentro dela
+    var all = root.querySelectorAll(SEL), cands = [];
     for (var j = 0; j < all.length; j++) {
       var e = all[j]; if (e === cur || inSide(e) || (e.classList.contains("slide") && !e.classList.contains("on"))) continue;
       var r = e.getBoundingClientRect(); if (!rectOk(r)) continue;
@@ -108,7 +111,7 @@
     }
     if (!cur) {
       var best0 = null;
-      cands.forEach(function (c) { var r = c[1]; if (r.top >= 0 && r.top < innerHeight && inMain(c[0]) && (!best0 || r.top < best0[1].top - 4 || (Math.abs(r.top - best0[1].top) <= 4 && r.left < best0[1].left))) best0 = c; });
+      cands.forEach(function (c) { var r = c[1]; if (r.top >= 0 && r.top < innerHeight && (md || inMain(c[0])) && (!best0 || r.top < best0[1].top - 4 || (Math.abs(r.top - best0[1].top) <= 4 && r.left < best0[1].left))) best0 = c; });
       return best0 ? best0[0] : null;
     }
     var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
@@ -135,6 +138,7 @@
     clearTimeout(afTimer);
     var tries = 0, h = location.hash || "#/";
     (function tryIt() {
+      if (modal()) return;
       var a = document.activeElement;
       if (!force && a && a !== document.body && a.isConnected && (inMain(a) || inSide(a) || a.closest("header"))) {
         if (!(inSide(a) && a.tagName === "A")) return; // veio do menu: leva o foco pro conteúdo
@@ -165,6 +169,7 @@
     setTimeout(function () {
       var a = document.activeElement;
       if (a && a !== document.body) return;
+      if (modal()) { var f = modal().querySelector("input,button"); if (f) f.focus(); return; }
       var hs = was.closest && was.closest(".hero-s"), on = hs && hs.isConnected && hs.querySelector(".slide.on");
       if (on) { on.focus({ preventScroll: true }); return; }
       if (inMain(was) || !was.isConnected) autoFocus(true);
@@ -217,6 +222,15 @@
     var now = Date.now(); if (ev.repeat && now - last < 90) return; last = now;
     var cur = document.activeElement;
     if (cur === document.body || cur === document.documentElement || !cur.isConnected) cur = null;
+    var md = modal();
+    if (md) { // busca da TV aberta
+      if (k === "ArrowDown" && cur && cur.tagName === "INPUT" && md.contains(cur)) {
+        var first = md.querySelector(".tvshist button, .tvsi"); if (first) { focusEl(first); return; }
+      }
+      var nm = pick(k, cur && md.contains(cur) ? cur : null);
+      if (nm) focusEl(nm);
+      return;
+    }
 
     if (cur && inSide(cur)) { railMove(cur, k); return; }
     if (!cur) { autoFocus(true); return; }
