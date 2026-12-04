@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "3.0",
+      "version": "3.1",
       "file": "kttube/kttube.html",
-      "sha256": "261ae901c37b8bc4f3c885417053f84528db6a06316a18d8a468c4b14a253ac8",
-      "bytes": 236494,
+      "sha256": "511df4a2c7e94a1cb8bd9c425bf293f37f1e3ee08d11039cc461c0b903812352",
+      "bytes": 239904,
       "date": "2026-12-04",
-      "notes": "Baixe vídeos e a música dos vídeos (MP3) e toque músicas completas com o Servidor KtTube no PC; espera menor em música indisponível; aviso de atualização na frente ao abrir"
+      "notes": "Tela cheia do vídeo corrigida: ocupa a tela toda, deita o celular sozinho, entra ao virar o celular, botão pra sair; Voltar sai da tela cheia"
     },
     "ktchef": {
       "name": "KtChef",
