@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.24",
+      "version": "1.25",
       "file": "cineleve/cineleve.html",
-      "sha256": "632b6bff0fe8a422564937eeca0d2a95de6086a534b15fff50acaf9e71297da6",
-      "bytes": 204216,
+      "sha256": "5f6fc917bef79cc7cc7f5564b18b462156b950500cf7d33026cec1e3cbef8dd8",
+      "bytes": 204952,
       "date": "2026-12-04",
-      "notes": "TV: na tela cheia os controles do player somem sozinhos depois de 3 s e voltam ao apertar qualquer tecla"
+      "notes": "Sagas (filme anterior/próximo) logo embaixo da sinopse; na TV a busca fica só no menu lateral"
     },
     "kttube": {
       "name": "KtTube",
