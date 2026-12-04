@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.24">
+<meta name="ktk-version" content="1.25">
 <!--ktk-boot--><script>
 /* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
    No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
@@ -748,6 +748,16 @@ html.tv #tvsearch:focus{color:#111}
 .tvsi img,.tvsi i{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:12px;background:#222;display:block}
 .tvsi b{font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tvsi small{color:var(--muted);font-size:13px}
 html.tv .tvsi:focus{outline:3px solid rgb(var(--ar))!important;outline-offset:2px;transform:scale(1.05)}html.tv .tvsi:focus b{color:rgb(var(--ar))}
+
+/* v1.25: sagas embaixo da sinopse; na TV a busca fica só no menu lateral */
+html.tv #tvsearch{display:none!important}
+.w1 .saga{margin-top:0}
+@media(min-width:900px){
+  .w1 .sgnav{grid-template-columns:1fr 1fr;gap:8px}
+  .w1 .sgn{padding:8px;gap:8px}.w1 .sgn img,.w1 .sgn .sgi{width:38px;height:57px}.w1 .sga{font-size:24px}
+  .w1 .sgt b{font-size:13px}.w1 .sgt small,.w1 .sgt span{font-size:11px}
+  .w1 .sgs{gap:8px}.w1 .sgp{flex-basis:64px}.w1 .sgp img,.w1 .sgp .sgi{height:94px}
+}
 </style>
 </head>
 <body>
@@ -1608,6 +1618,8 @@ function streams(type, vid, mini, video, vlist){
     h("div",{className:"wL"}, w1, w4),
     h("div",{className:"wR"}, h("div",{className:"w2"}, player), h("div",{className:"w3"}, ctrl, h("div",{className:"actions"}, best, nextBtn, qsel))));
   if (hero){ hero.before(watch); w1.prepend(hero); } else $app.append(watch);
+  const sg = $app.querySelector(":scope > .saga"), anchor = epHead[0] || hero; // sagas logo embaixo da sinopse
+  if (sg){ if (anchor && w1.contains(anchor)) anchor.after(sg); else w1.append(sg); }
   const list = addons.filter(a => supports(a,"stream",type,vid));
   if (!list.length){ status.textContent = "Nenhum addon instalado fornece vídeo para este título. Adicione um addon de streams na aba Addons."; return; }
 
@@ -2260,7 +2272,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.24";
+const VERSION = "1.25";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2533,7 +2545,7 @@ addEventListener("popstate", () => {
   tvsEl.remove(); tvsEl = null;
   const to = tvsGo; tvsGo = null;
   if (to){ if (location.hash === to) render(); else location.hash = to; }
-  else document.getElementById("tvsearch")?.focus();
+  else [...document.querySelectorAll("#side a.sl")].find(a => /Buscar/.test(a.textContent))?.focus();
 });
 function tvSearchOpen(){
   if (tvsEl) return;
@@ -2660,6 +2672,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 
