@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="3.0">
+<meta name="ktk-version" content="3.1">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -851,6 +851,19 @@
   .pcbadge.on::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#2fd27a;margin-right:6px;box-shadow:0 0 8px #2fd27a;vertical-align:1px}
   .vdl{background:linear-gradient(135deg,rgba(47,210,122,.18),rgba(47,210,122,.06))!important;border-color:rgba(47,210,122,.4)!important}
   @media(max-width:520px){ .pcbadge{padding:7px 8px;font-size:10.5px} }
+
+  /* ===================== v3.1 — tela cheia do vídeo ===================== */
+  .vov.vfull{overflow:hidden;background:#000}
+  .vov.vfull .vbox{max-width:none;padding:0;height:100%}
+  .vov.vfull .vhead,.vov.vfull .vinfo,.vov.vfull .shd,.vov.vfull #vNextList{display:none}
+  .vov.vfull .vframe{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;aspect-ratio:auto;border-radius:0;box-shadow:none;z-index:14}
+  .vexit{display:none;position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:3;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.25);color:#fff;padding:10px 14px;border-radius:12px;font-size:13px;font-weight:800;opacity:0;transition:opacity .3s}
+  .vov.vfull .vexit{display:block}
+  .vov.vfull.vfx .vexit{opacity:1}
+  .vfsbtn{position:absolute;right:10px;bottom:56px;z-index:3;width:42px;height:42px;border-radius:12px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:20px;padding:0;opacity:.85}
+  .vov.vfull .vfsbtn{display:none}
+  body.vfullmode #player,body.vfullmode header,body.vfullmode .toast{visibility:hidden}
+  html.tv .vexit{opacity:1}
 </style>
 </head>
 <body>
@@ -865,7 +878,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v3.0</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v3.1</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px;align-items:center"><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -935,7 +948,7 @@
 
   <h4><span>Downloads</span><button id="clr">limpar</button></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v3.0 · By KtK</div>
+  <div class="foot">KtTube v3.1 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -1023,7 +1036,7 @@
 <div class="vov" id="vov">
   <div class="vbox">
     <div class="vhead"><button class="icon" id="vClose" title="Fechar">✕</button><span>🎬 Assistindo</span><span class="vpos" id="vPos"></span></div>
-    <div class="vframe"><div id="vPlayer"></div><div class="verr" id="vErr"></div></div>
+    <div class="vframe"><div id="vPlayer"></div><div class="verr" id="vErr"></div><button class="vexit" id="vExit" title="Sair da tela cheia">✕ Sair da tela cheia</button><button class="vfsbtn" id="vFsBtn" title="Tela cheia">⛶</button></div>
     <div class="vinfo">
       <div class="vtx"><b id="vT"></b><div id="vCh"></div></div>
       <div class="vbtns">
@@ -1088,7 +1101,7 @@
 </div>
 
 <script>
-const VERSION = '3.0';
+const VERSION = '3.1';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -2393,7 +2406,7 @@ async function vLoad(){
     const pv = {autoplay:1, playsinline:1, rel:0, modestbranding:1, fs:1};
     if(/^https?:/.test(location.origin)) pv.origin = location.origin;
     ytPlayer = new YT.Player('vPlayer', {videoId:v.id, host:'https://www.youtube-nocookie.com', playerVars:pv,
-      events:{ onStateChange: e => { if(e.data === 0) vGo(1); }, onError: e => vError(e.data) }});
+      events:{ onReady: () => { const f = document.querySelector('.vframe iframe'); if(f){ f.setAttribute('allowfullscreen',''); f.setAttribute('allow', (f.getAttribute('allow')||'') + '; fullscreen; autoplay; picture-in-picture'); } }, onStateChange: e => { if(e.data === 0) vGo(1); }, onError: e => vError(e.data) }});
   }catch{
     // sem a API: player simples
     $('vPlayer').outerHTML = `<iframe id="vPlayer" src="https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
@@ -2414,6 +2427,7 @@ function playVideo(list, i){
   vLoad();
 }
 function closeVideo(){
+  if(vFullOn) videoFull(false);
   $('vov').classList.remove('on'); document.body.classList.remove('vmode');
   try{ ytPlayer?.stopVideo?.(); }catch{}
   const f = document.querySelector('iframe#vPlayer:not([src*="enablejsapi"])'); if(f && !ytPlayer) f.src = 'about:blank';
@@ -2443,7 +2457,38 @@ audio.addEventListener('play', () => { if($('vov').classList.contains('on')) try
 /* ---- botões extras do vídeo ---- */
 function vToggle(){ try{ if(!ytPlayer?.getPlayerState) return; ytPlayer.getPlayerState()===1 ? ytPlayer.pauseVideo() : ytPlayer.playVideo(); }catch{} }
 $('vPP').onclick = vToggle;
-$('vFull').onclick = () => { const f = document.querySelector('.vframe iframe'); const el = f || $('vPlayer'); (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el); };
+/* ---- tela cheia do vídeo (feita pelo app: funciona no celular, TV, PC e navegador) ---- */
+let vFullOn = false, _vxT = null;
+function vExitShow(){ $('vov').classList.add('vfx'); clearTimeout(_vxT); _vxT = setTimeout(() => $('vov').classList.remove('vfx'), 3000); }
+function videoFull(on = !vFullOn){
+  vFullOn = on;
+  $('vov').classList.toggle('vfull', on);
+  document.body.classList.toggle('vfullmode', on);
+  if(on){
+    vExitShow();
+    const de = document.documentElement;
+    try{ const p = (de.requestFullscreen || de.webkitRequestFullscreen)?.call(de, {navigationUI:'hide'}); p?.catch?.(()=>{}); }catch{}
+    try{ screen.orientation?.lock?.('landscape').catch(()=>{}); }catch{}
+    try{ window.KtAndroid?.telaCheia?.(true); }catch{}
+  } else {
+    try{ if(document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document).catch?.(()=>{}); }catch{}
+    try{ screen.orientation?.unlock?.(); }catch{}
+    try{ window.KtAndroid?.telaCheia?.(false); }catch{}
+  }
+  $('vFull').textContent = on ? '🗗 Sair da tela cheia' : '⛶ Tela cheia';
+}
+$('vFull').onclick = () => videoFull();
+$('vFsBtn').onclick = () => videoFull(true);
+$('vExit').onclick = () => videoFull(false);
+$('vov').addEventListener('pointermove', () => { if(vFullOn) vExitShow(); });
+$('vov').addEventListener('touchstart', () => { if(vFullOn) vExitShow(); }, {passive:true});
+// se o navegador sair da tela cheia sozinho (gesto/Esc), volta o layout normal
+document.addEventListener('fullscreenchange', () => { if(!document.fullscreenElement && vFullOn) videoFull(false); });
+// celular deitado com vídeo aberto = tela cheia automática
+matchMedia('(orientation: landscape)').addEventListener?.('change', e => {
+  if(!$('vov').classList.contains('on') || isTV || matchMedia('(pointer:fine)').matches) return;
+  if(e.matches && !vFullOn) videoFull(true); else if(!e.matches && vFullOn) videoFull(false);
+});
 
 /* ================= MODO TV (controle remoto) =================
    liga sozinho em TV Android; pra forçar: localStorage kttube-tv = '1' (ou '0' pra desligar) */
@@ -2645,7 +2690,7 @@ document.querySelector('.nav button[data-p=lib]').addEventListener('click', rend
 /* botão "voltar" do celular (APK) */
 window.ktBack = () => {
   if(window.ktkFecharAviso && ktkFecharAviso()) return 'x';
-  if($('vov').classList.contains('on')){ closeVideo(); return 'x'; }
+  if($('vov').classList.contains('on')){ if(vFullOn){ videoFull(false); return 'x'; } closeVideo(); return 'x'; }
   for(const id of ['pov','zov','fov','ov','qov','gov']){
     const o = $(id); if(o && o.classList.contains('on')){ if(id==='fov') $('fCancel').click(); o.classList.remove('on'); return 'x'; }
   }
@@ -3097,7 +3142,7 @@ $('gq').onkeydown = e => { if(e.key==='Enter' && $('gq').value.trim()){ const fi
 $('gqClr').onclick = () => { $('gq').value=''; renderDrawer(); $('gq').focus(); };
 $('gbody').onclick = e => { const b = e.target.closest('[data-g]'); if(b) pickGenre(b.dataset.g); };
 document.addEventListener('keydown', e => { if(e.key==='Escape' && $('gov').classList.contains('on')) closeDrawer(); });
-document.addEventListener('keydown', e => { if(e.key==='Escape' && $('vov').classList.contains('on')) closeVideo(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape' && $('vov').classList.contains('on')){ if(vFullOn) videoFull(false); else closeVideo(); } });
 
 /* equalizador: pausa a animação quando a música para */
 audio.addEventListener('play', () => { document.body.classList.remove('paused'); $('plArt').classList.add('eq'); });
