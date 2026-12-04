@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.22">
+<meta name="ktk-version" content="1.23">
 <!--ktk-boot--><script>
 /* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
    No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
@@ -733,6 +733,22 @@ html.tv .wpc p.muted{margin:0;font-size:13px;flex:1 1 100%}
 
 /* v1.22: fontes que falharam */
 .list .item.bad{opacity:.5}.list .item.bad small::after{content:" · falhou";color:#ff7a7a}
+
+/* v1.23: busca própria da TV */
+#tvsearch{display:none}
+html.tv #search{display:none!important}
+html.tv #tvsearch{display:flex;align-items:center;gap:10px;flex:1;max-width:560px;margin:0 auto;padding:10px 18px;border-radius:99px;font-size:15px;color:var(--muted);justify-content:flex-start}
+html.tv #tvsearch:focus{color:#111}
+#tvs{position:fixed;inset:0;z-index:100;background:rgba(8,10,14,.97);overflow-y:auto}
+.tvsb{max-width:1100px;margin:0 auto;padding:28px 36px 60px;display:flex;flex-direction:column;gap:16px}
+.tvsh{display:flex;justify-content:space-between;align-items:center}.tvsh h2{margin:0;font-size:26px}
+.tvsf{display:flex;gap:12px}.tvsf input{flex:1;font-size:20px;padding:14px 18px;border-radius:14px}
+.tvshist{display:flex;flex-wrap:wrap;gap:8px}
+.tvsr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
+.tvsi{display:flex;flex-direction:column;gap:6px;color:inherit;text-decoration:none;border-radius:14px;padding:6px}
+.tvsi img,.tvsi i{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:12px;background:#222;display:block}
+.tvsi b{font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tvsi small{color:var(--muted);font-size:13px}
+html.tv .tvsi:focus{outline:3px solid rgb(var(--ar))!important;outline-offset:2px;transform:scale(1.05)}html.tv .tvsi:focus b{color:rgb(var(--ar))}
 </style>
 </head>
 <body>
@@ -2240,7 +2256,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.22";
+const VERSION = "1.23";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2308,7 +2324,8 @@ function applyPrefs(){
   fx.sync();
 }
 applyPrefs();
-if (IS_TV) addEventListener("resize", () => applyPrefs());
+let lastW = innerWidth;
+if (IS_TV) addEventListener("resize", () => { if (innerWidth !== lastW){ lastW = innerWidth; applyPrefs(); } }); // teclado da tela muda só a altura: ignora
 
 /* ---------- arrastar fileiras com o mouse ---------- */
 (() => {
@@ -2347,7 +2364,7 @@ function buildSide(){
   tg.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>';
   const out = [h("div",{className:"brand"}, h("span",{}, "Cine", h("b",{},"leve")), tg), h("div",{className:"sig"}, h("span",{className:"sg1"}, "CineLeve ", h("b",{}, "v" + VERSION)), h("span",{className:"sg2"}, "by KtK")),
     h("div",{className:"sec"}, h("h3",{},"Menu"),
-      ...(IS_TV ? [h("a",{className:"sl", href:"#/", onclick:e=>{ e.preventDefault(); document.querySelector("#search input")?.focus(); }}, h("span",{className:"ic"},"🔎"), "Buscar")] : []),
+      ...(IS_TV ? [h("a",{className:"sl", href:"#/", onclick:e=>{ e.preventDefault(); tvSearchOpen(); }}, h("span",{className:"ic"},"🔎"), "Buscar")] : []),
       lk("Início","#/","🏠"), ...(IS_TV ? allCats().map(it => lk(it.title.replace(/^Tod[oa]s [oa]s /, ""), catalogHref(it), it.ic)) : []), lk("Biblioteca","#/biblioteca","📚"), lk("Assistir depois","#/biblioteca/later","🕒"), (() => { const a = lk("Me surpreenda","#/","🎲"); a.classList.remove("on"); a.onclick = e => { e.preventDefault(); closeMenu(); surprise(); }; return a; })(), lk("Calendário","#/calendario","📅"), lk("Addons","#/addons","🧩"), lk("Configurações","#/config","⚙️"))];
 
   /* gavetas: começam fechadas (lembra o que o usuário abriu; abre sozinha a que contém a página atual) */
@@ -2499,6 +2516,59 @@ addEventListener("keydown", e => {
 });
 
 
+
+/* ---------- busca da TV: tela própria (o teclado só abre quando você escolhe digitar) ---------- */
+let tvsEl = null, tvsGo = null;
+function tvSearchClose(to){
+  if (!tvsEl) return;
+  tvsGo = to || null;
+  history.back(); // fecha pelo histórico, assim o Voltar do controle também fecha
+}
+addEventListener("popstate", () => {
+  if (!tvsEl) return;
+  tvsEl.remove(); tvsEl = null;
+  const to = tvsGo; tvsGo = null;
+  if (to){ if (location.hash === to) render(); else location.hash = to; }
+  else document.getElementById("tvsearch")?.focus();
+});
+function tvSearchOpen(){
+  if (tvsEl) return;
+  const inp = h("input",{type:"search", placeholder:"Digite o nome do filme ou série", ariaLabel:"Buscar", autocomplete:"off", enterKeyHint:"search"});
+  const res = h("div",{className:"tvsr"}), st = h("p",{className:"muted"},"Resultados aparecem aqui enquanto você digita.");
+  let t = 0, seq = 0;
+  const run = () => {
+    const q = inp.value.trim(), my = ++seq; clearTimeout(t);
+    if (!q){ res.replaceChildren(); st.textContent = "Resultados aparecem aqui enquanto você digita."; return; }
+    st.textContent = "Procurando…";
+    t = setTimeout(async () => {
+      const r = await liveSearch(q); if (my !== seq || !tvsEl) return;
+      st.textContent = r.length ? "" : "Nada encontrado com “" + q + "”";
+      res.replaceChildren(...r.map(m => { const nm = h("b",{}, m.name || ""), a = h("a",{className:"tvsi", href:link("item", m.type, m.id),
+          onclick:e => { e.preventDefault(); tvSearchClose(link("item", m.type, m.id)); }},
+        m.poster ? h("img",{src:m.poster, alt:"", loading:"lazy", referrerPolicy:"no-referrer", onerror:e => e.target.replaceWith(h("i"))}) : h("i"),
+        nm, h("small",{}, [m.type === "series" ? "Série" : "Filme", yearOf(m) || ""].filter(Boolean).join(" · ")));
+        ptApply(m.id, m.type, nm, a); return a; }));
+    }, 450);
+  };
+  inp.addEventListener("input", run);
+  const form = h("form",{className:"tvsf", onsubmit:e => { e.preventDefault(); const q = inp.value.trim(); if (q){ pushHist(q); tvSearchClose(link("busca", q)); } }},
+    inp, h("button",{type:"submit", className:"primary"},"Buscar"));
+  const hist = store.get("shist", []).slice(0, 6);
+  tvsEl = h("div",{id:"tvs", "data-tvmodal":"1", role:"dialog", ariaLabel:"Buscar"},
+    h("div",{className:"tvsb"},
+      h("div",{className:"tvsh"}, h("h2",{},"🔎 Buscar"), h("button",{type:"button", onclick:() => tvSearchClose()},"✕ Fechar")),
+      form,
+      hist.length ? h("div",{className:"tvshist"}, hist.map(q => h("button",{type:"button", className:"chip", onclick:() => tvSearchClose(link("busca", q))}, "🕘 " + q))) : "",
+      st, res));
+  document.body.append(tvsEl);
+  history.pushState({tvs:1}, "");
+  setTimeout(() => inp.focus(), 60);
+}
+if (IS_TV){
+  const b = h("button",{id:"tvsearch", type:"button", onclick:tvSearchOpen}, h("span",{},"🔎"), "Buscar filmes e séries");
+  document.getElementById("search")?.after(b);
+}
+
 /* ---------- calendário (TVMaze) ---------- */
 const TVM = "https://api.tvmaze.com/";
 async function tvmShow(imdb){
@@ -2617,6 +2687,9 @@ addEventListener("hashchange", render);
 
 
 
+
+
+
 <!--ktk-tv--><script>
 /* Navegação por controle remoto (setas) para o Cineleve na TV */
 (function () {
@@ -2648,7 +2721,7 @@ addEventListener("hashchange", render);
   function focusEl(e) {
     if (!e) return;
     e.focus({ preventScroll: true });
-    if (inSide(e)) { e.scrollIntoView({ block: "nearest" }); return; }
+    if (inSide(e) || (modal() && modal().contains(e))) { e.scrollIntoView({ block: "nearest" }); return; }
     var r = e.getBoundingClientRect();
     var row = e.closest(".row");
     if (row) {
@@ -2719,8 +2792,11 @@ addEventListener("hashchange", render);
     return true;
   }
 
+  var modal = function () { return document.querySelector("[data-tvmodal]"); };
   function pick(dir, cur) {
-    var all = document.querySelectorAll(SEL), cands = [];
+    var md = modal(), root = md || document;
+    if (md && cur && !md.contains(cur)) cur = null; // tela por cima aberta: navega só dentro dela
+    var all = root.querySelectorAll(SEL), cands = [];
     for (var j = 0; j < all.length; j++) {
       var e = all[j]; if (e === cur || inSide(e) || (e.classList.contains("slide") && !e.classList.contains("on"))) continue;
       var r = e.getBoundingClientRect(); if (!rectOk(r)) continue;
@@ -2728,7 +2804,7 @@ addEventListener("hashchange", render);
     }
     if (!cur) {
       var best0 = null;
-      cands.forEach(function (c) { var r = c[1]; if (r.top >= 0 && r.top < innerHeight && inMain(c[0]) && (!best0 || r.top < best0[1].top - 4 || (Math.abs(r.top - best0[1].top) <= 4 && r.left < best0[1].left))) best0 = c; });
+      cands.forEach(function (c) { var r = c[1]; if (r.top >= 0 && r.top < innerHeight && (md || inMain(c[0])) && (!best0 || r.top < best0[1].top - 4 || (Math.abs(r.top - best0[1].top) <= 4 && r.left < best0[1].left))) best0 = c; });
       return best0 ? best0[0] : null;
     }
     var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
@@ -2755,6 +2831,7 @@ addEventListener("hashchange", render);
     clearTimeout(afTimer);
     var tries = 0, h = location.hash || "#/";
     (function tryIt() {
+      if (modal()) return;
       var a = document.activeElement;
       if (!force && a && a !== document.body && a.isConnected && (inMain(a) || inSide(a) || a.closest("header"))) {
         if (!(inSide(a) && a.tagName === "A")) return; // veio do menu: leva o foco pro conteúdo
@@ -2785,6 +2862,7 @@ addEventListener("hashchange", render);
     setTimeout(function () {
       var a = document.activeElement;
       if (a && a !== document.body) return;
+      if (modal()) { var f = modal().querySelector("input,button"); if (f) f.focus(); return; }
       var hs = was.closest && was.closest(".hero-s"), on = hs && hs.isConnected && hs.querySelector(".slide.on");
       if (on) { on.focus({ preventScroll: true }); return; }
       if (inMain(was) || !was.isConnected) autoFocus(true);
@@ -2837,6 +2915,15 @@ addEventListener("hashchange", render);
     var now = Date.now(); if (ev.repeat && now - last < 90) return; last = now;
     var cur = document.activeElement;
     if (cur === document.body || cur === document.documentElement || !cur.isConnected) cur = null;
+    var md = modal();
+    if (md) { // busca da TV aberta
+      if (k === "ArrowDown" && cur && cur.tagName === "INPUT" && md.contains(cur)) {
+        var first = md.querySelector(".tvshist button, .tvsi"); if (first) { focusEl(first); return; }
+      }
+      var nm = pick(k, cur && md.contains(cur) ? cur : null);
+      if (nm) focusEl(nm);
+      return;
+    }
 
     if (cur && inSide(cur)) { railMove(cur, k); return; }
     if (!cur) { autoFocus(true); return; }

@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.22",
+      "version": "1.23",
       "file": "cineleve/cineleve.html",
-      "sha256": "2ad9972142d5786ace1343be96dcd6fdeaf5143061f213107e5f85278544ec52",
-      "bytes": 198770,
+      "sha256": "c324885bd729506e0e2e8a116444a0d8a6a447d4618980a4d491f4bc34f1d8bc",
+      "bytes": 203982,
       "date": "2026-12-04",
-      "notes": "Novo: ao abrir um filme/episódio a melhor fonte começa sozinha, e se ela não iniciar ou der erro o app troca para a próxima (dá pra desligar em Configurações → Player)"
+      "notes": "TV: a caixa de busca virou um botão que abre uma tela de busca própria (sem travar o controle), com resultados navegáveis; controle mais rápido"
     },
     "kttube": {
       "name": "KtTube",
