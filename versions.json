@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.20",
+      "version": "1.21",
       "file": "cineleve/cineleve.html",
-      "sha256": "e9d31cd1f069276b462a0355b489d730164b413b8696a693313d904ab364b5c9",
-      "bytes": 197023,
+      "sha256": "ecbf65bc60f3302d4e3c6498e63f950e234b6769cefa29527e38a450850a1a88",
+      "bytes": 197158,
       "date": "2026-12-03",
-      "notes": "Busca ao vivo: os filmes e séries aparecem embaixo da caixa enquanto você digita, com capa, título em português e ano"
+      "notes": "Busca ao vivo com capas e títulos maiores"
     },
     "kttube": {
       "name": "KtTube",

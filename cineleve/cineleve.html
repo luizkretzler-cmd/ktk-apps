@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.20">
+<meta name="ktk-version" content="1.21">
 <!--ktk-boot--><script>
 /* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
    No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
@@ -723,12 +723,12 @@ html.tv .wpc button,html.tv .w3 button,html.tv .w3 .btn,html.tv .w3 select{paddi
 html.tv .wpc p.muted{margin:0;font-size:13px;flex:1 1 100%}
 
 /* v1.20: busca ao vivo */
-.sh{max-height:min(72vh,560px);overflow-y:auto}
+.sh{max-height:min(78vh,680px);overflow-y:auto}
 .sh button.act{background:rgba(var(--ar),.2)}
 .shh{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:10px 12px 4px}
 .shm{align-items:center}
-.shm img,.shm .shi{width:34px;height:50px;object-fit:cover;border-radius:6px;background:#222;flex:none;display:block}
-.sht{display:flex;flex-direction:column;min-width:0}.sht b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sht small{color:var(--muted);font-size:12px}
+.shm{gap:14px!important;padding:8px 12px!important}.shm img,.shm .shi{width:58px;height:86px;object-fit:cover;border-radius:9px;background:#222;flex:none;display:block;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.sht{display:flex;flex-direction:column;min-width:0}.sht{gap:4px}.sht b{font-weight:700;font-size:17px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sht small{color:var(--muted);font-size:14px}
 .sh .shall{color:rgb(var(--ar));font-weight:600;border-top:1px solid var(--line)!important;border-radius:0 0 9px 9px;margin-top:4px}
 </style>
 </head>
@@ -2213,7 +2213,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.20";
+const VERSION = "1.21";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2559,6 +2559,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 
