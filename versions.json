@@ -3,30 +3,30 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.25",
+      "version": "1.26",
       "file": "cineleve/cineleve.html",
-      "sha256": "5f6fc917bef79cc7cc7f5564b18b462156b950500cf7d33026cec1e3cbef8dd8",
-      "bytes": 204952,
+      "sha256": "4577334301646f9c9b1e35edd7fb195a155755289067e60aec3cb51e0dbaf897",
+      "bytes": 206670,
       "date": "2026-12-04",
-      "notes": "Sagas (filme anterior/próximo) logo embaixo da sinopse; na TV a busca fica só no menu lateral"
+      "notes": "Aviso de atualização na frente ao abrir (celular, TV e PC)"
     },
     "kttube": {
       "name": "KtTube",
-      "version": "2.9",
+      "version": "3.0",
       "file": "kttube/kttube.html",
-      "sha256": "86933db822f6b4c1c538c5f43ce1c44f7e73f289fccd0801aea0573e9ba46ebe",
-      "bytes": 226973,
-      "date": "2026-12-03",
-      "notes": "Brasil primeiro: Top Brasil na tela inicial, gêneros com artistas brasileiros e internacional por último, coletâneas e flashback nacionais; nova categoria Bem antigas com 838 gravações de 78 rotações que tocam e baixam completas"
+      "sha256": "261ae901c37b8bc4f3c885417053f84528db6a06316a18d8a468c4b14a253ac8",
+      "bytes": 236494,
+      "date": "2026-12-04",
+      "notes": "Baixe vídeos e a música dos vídeos (MP3) e toque músicas completas com o Servidor KtTube no PC; espera menor em música indisponível; aviso de atualização na frente ao abrir"
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "2.4",
+      "version": "2.5",
       "file": "ktchef/ktchef.html",
-      "sha256": "399ce958f497f2441896f0cbe0d845006968d65232fa1ee0dd85e2d2157c1c2c",
-      "bytes": 5464590,
-      "date": "2026-12-02",
-      "notes": "Nova categoria Sobremesas (34: petit gâteau, tiramisù, cheesecake, panna cotta, sorvetes caseiros, ambrosia...); Doces vira Doces e Docinhos; +60 receitas nas outras categorias; 496 receitas no total"
+      "sha256": "9f0254e475d052125e859f37c489b5e335113e9b13495ef3eaecf8cee906dc64",
+      "bytes": 5466307,
+      "date": "2026-12-04",
+      "notes": "Aviso de atualização na frente ao abrir (celular, TV e PC)"
     }
   }
 }

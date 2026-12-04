@@ -1,12 +1,15 @@
-/* KtK updater v1 — selo de versão + atualização pelo GitHub (só nos APKs Android).
-   No PC (app://) e no navegador de PC fica desligado: lá quem cuida é o app de PC. */
+/* KtK updater v2 — selo de versão + atualização pelo GitHub.
+   Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
+   (celular, TV e app de PC). No app de PC (app://) o download é feito pelo próprio app de PC:
+   a janela só aciona o atualizador dele. No navegador de PC fica desligado. */
 (function () {
   var APP = "__APP__";
   var RAW = "https://raw.githubusercontent.com/luizkretzler-cmd/ktk-apps/main/";
   var K = "ktk-upd-" + APP, DB = "ktk-upd", ST = "html";
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   var UA = navigator.userAgent || "";
-  var ON = location.protocol !== "app:" && (/Android/i.test(UA) || ls("ktk-upd-force") === "1");
+  var PC = location.protocol === "app:";
+  var ON = PC || /Android/i.test(UA) || ls("ktk-upd-force") === "1";
   if (!ON) return;
   var TV = /Android/i.test(UA) && !navigator.maxTouchPoints;
   var meta = document.querySelector('meta[name="ktk-version"]');
@@ -34,7 +37,7 @@
   }
 
   // 1) Já existe uma versão baixada mais nova que a embutida no APK? Troca a página por ela.
-  if (!window.__KTK_INJECTED) {
+  if (!PC && !window.__KTK_INJECTED) {
     var stored = ls(K);
     if (stored && cmp(stored, SELF) > 0) {
       // congela o resto da página embutida (vira texto oculto, nenhum script dela roda)
@@ -56,6 +59,7 @@
     return "left:50%;transform:translateX(-50%)";
   }
   function badge(state, text, mini) {
+    if (PC) return;                       // no PC o selo é do próprio app de PC
     if (!host || !host.isConnected) {
       host = document.createElement("div");
       host.setAttribute("data-ktk", "badge");
@@ -80,34 +84,46 @@
     clearTimeout(badge.t); if (mini) badge.t = setTimeout(function () { box.classList.add("mini"); }, 5000);
   }
 
-  // Na TV: aviso grande navegável pelo controle (OK = atualizar, Voltar/← = depois)
-  function tvPrompt() {
-    if (modal || !TV) return;
+  // Aviso na frente ao abrir (celular, TV e PC). TV: setas + OK; Voltar = depois.
+  var NOMES = { cineleve: "CineLeve", kttube: "KtTube", ktchef: "KtChef" };
+  function prompt() {
+    if (modal || !remote) return;
+    try { if (sessionStorage.getItem(K + "-depois") === remote.version) return; } catch (e) {}
+    var cur = meta ? meta.content : SELF;
     modal = document.createElement("div");
     modal.setAttribute("data-ktk", "modal");
-    modal.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;font:16px system-ui,Roboto,sans-serif;color:#fff";
-    modal.innerHTML = '<div style="background:#15181f;border:1px solid #333a48;border-radius:18px;padding:28px 32px;max-width:560px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)">' +
-      '<div style="font-size:26px;font-weight:700;margin-bottom:8px"></div><div style="opacity:.8;margin-bottom:22px;line-height:1.4"></div>' +
-      '<button data-a="1" style="font:600 18px system-ui;padding:12px 26px;border-radius:12px;border:0;background:#ff8a1f;color:#111;margin:0 8px">Atualizar agora</button>' +
-      '<button data-a="0" style="font:600 18px system-ui;padding:12px 26px;border-radius:12px;border:1px solid #444;background:#222833;color:#fff;margin:0 8px">Depois</button></div>';
+    modal.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font:16px system-ui,Roboto,'Segoe UI',sans-serif;color:#fff;-webkit-tap-highlight-color:transparent";
+    modal.innerHTML = '<div style="background:#15181f;border:1px solid #333a48;border-radius:20px;padding:26px 24px 22px;width:100%;max-width:560px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);box-sizing:border-box">' +
+      '<div style="font-size:42px;line-height:1;margin-bottom:10px">⬆️</div>' +
+      '<div style="font-size:24px;font-weight:800;margin-bottom:4px"></div>' +
+      '<div style="font-size:13px;opacity:.6;margin-bottom:14px"></div>' +
+      '<div style="opacity:.85;margin:0 auto 22px;line-height:1.45;font-size:15px;max-height:38vh;overflow:auto;text-align:left;background:rgba(255,255,255,.04);border-radius:12px;padding:12px 14px"></div>' +
+      '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
+      '<button data-a="1" style="flex:1 1 200px;font:700 17px system-ui,Roboto,sans-serif;padding:14px 22px;border-radius:14px;border:0;background:#ff8a1f;color:#111;cursor:pointer">Atualizar agora</button>' +
+      '<button data-a="0" style="flex:1 1 140px;font:600 17px system-ui,Roboto,sans-serif;padding:14px 22px;border-radius:14px;border:1px solid #444;background:#222833;color:#fff;cursor:pointer">Depois</button></div></div>';
     var d = modal.firstChild.childNodes;
-    d[0].textContent = "Versão " + remote.version + " disponível";
-    d[1].textContent = remote.notes ? remote.notes : "Uma versão nova está pronta pra instalar.";
+    d[1].textContent = (NOMES[APP] || APP) + " " + remote.version + " disponível";
+    d[2].textContent = "Você está na versão " + cur;
+    d[3].textContent = remote.notes ? "Novidades: " + remote.notes : "Uma versão nova está pronta pra instalar.";
     var bs = modal.querySelectorAll("button"), i = 0;
-    function f(n) { i = n; bs[i].focus(); bs[0].style.outline = bs[1].style.outline = "none"; bs[i].style.outline = "3px solid #ffb020"; }
-    function close() { removeEventListener("keydown", kh, true); modal.remove(); modal = null; }
+    function f(n) { i = n; bs[i].focus({ preventScroll: true }); bs[0].style.outline = bs[1].style.outline = "none"; if (TV || PC) bs[i].style.outline = "3px solid #ffb020"; }
+    function close() { removeEventListener("keydown", kh, true); if (modal) modal.remove(); modal = null; }
+    function later() { try { sessionStorage.setItem(K + "-depois", remote.version); } catch (e) {} close(); }
+    function go() { close(); if (PC) { console.log("__KTK_UPDATE__"); } else update(); }
     function kh(e) {
       var k = e.key;
-      if (k === "ArrowLeft" || k === "ArrowRight") f(i ? 0 : 1);
-      else if (k === "Enter" || k === " ") { if (i === 0) { close(); update(); } else close(); }
-      else if (k === "Escape" || k === "Backspace" || k === "GoBack" || k === "BrowserBack") close();
+      if (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === "Tab") f(i ? 0 : 1);
+      else if (k === "Enter" || k === " ") { if (i === 0) go(); else later(); }
+      else if (k === "Escape" || k === "Backspace" || k === "GoBack" || k === "BrowserBack") later();
       else return;
       e.preventDefault(); e.stopImmediatePropagation();
     }
-    bs[0].onclick = function () { close(); update(); }; bs[1].onclick = close;
+    bs[0].onclick = go; bs[1].onclick = later;
+    modal.addEventListener("click", function (e) { if (e.target === modal) later(); });
     addEventListener("keydown", kh, true);
-    document.body.appendChild(modal); f(0);
+    (document.body || document.documentElement).appendChild(modal); f(0);
   }
+  window.ktkFecharAviso = function () { if (modal) { try { sessionStorage.setItem(K + "-depois", remote.version); } catch (e) {} modal.querySelector('[data-a="0"]').click(); return true; } return false; };
 
   function check() {
     if (busy) return; lastCheck = Date.now();
@@ -117,7 +133,7 @@
     }).then(function (all) {
       remote = all && all.apps && all.apps[APP];
       if (!remote) throw 0;
-      if (cmp(remote.version, cur) > 0) { badge("new", "v" + remote.version + " disponível · atualizar", false); tvPrompt(); }
+      if (cmp(remote.version, cur) > 0) { badge("new", "v" + remote.version + " disponível · atualizar", false); prompt(); }
       else badge("ok", "v" + cur + " · atualizado", true);
     }).catch(function () { badge("off", "v" + cur + " · sem conexão", true); });
   }
