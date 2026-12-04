@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.21",
+      "version": "1.22",
       "file": "cineleve/cineleve.html",
-      "sha256": "ecbf65bc60f3302d4e3c6498e63f950e234b6769cefa29527e38a450850a1a88",
-      "bytes": 197158,
-      "date": "2026-12-03",
-      "notes": "Busca ao vivo com capas e títulos maiores"
+      "sha256": "2ad9972142d5786ace1343be96dcd6fdeaf5143061f213107e5f85278544ec52",
+      "bytes": 198770,
+      "date": "2026-12-04",
+      "notes": "Novo: ao abrir um filme/episódio a melhor fonte começa sozinha, e se ela não iniciar ou der erro o app troca para a próxima (dá pra desligar em Configurações → Player)"
     },
     "kttube": {
       "name": "KtTube",
