@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.28">
+<meta name="ktk-version" content="1.29">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1927,7 +1927,9 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   /* duplo toque nas laterais: -10 s / +10 s (toques seguidos acumulam) */
   const zone = dir => {
     const fb = h("div",{className:"vfb"}), z = h("div",{className:"vz " + (dir < 0 ? "l" : "r")}, fb);
-    let last = 0, chain = 0, acc = 0, tm = 0, ft = 0;
+    let last = 0, chain = 0, acc = 0, tm = 0, ft = 0, wasShown = false;
+    // guarda se os controles já estavam visíveis ANTES deste toque (o toque em si já os mostra)
+    z.addEventListener("pointerdown", () => { wasShown = ov.classList.contains("show"); });
     z.addEventListener("pointerup", e => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       if (!isFs()){ enterFs(); return; }
@@ -1936,7 +1938,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
         clearTimeout(tm); acc = now < chain ? acc + 10 : 10; chain = now + 650; last = 0; skip(dir * 10);
         fb.textContent = (dir < 0 ? "⏪ " : "") + acc + " s" + (dir > 0 ? " ⏩" : ""); fb.classList.remove("on"); void fb.offsetWidth; fb.classList.add("on");
         clearTimeout(ft); ft = setTimeout(() => fb.classList.remove("on"), 700); wake();
-      } else { last = now; tm = setTimeout(() => { ov.classList.contains("show") && !v.paused ? ov.classList.remove("show") : wake(); }, 340); }
+      } else { last = now; tm = setTimeout(() => { wasShown && !v.paused ? (clearTimeout(wt), ov.classList.remove("show")) : wake(); }, 340); }
     });
     return z;
   };
@@ -1952,12 +1954,10 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
     ov.classList.add("show"); clearTimeout(wt);
     // some sozinho depois de 3 s tocando (fica se o foco estiver num botão do player, ex.: voltar)
     // fica 6 s na tela (antes 3 s); não some com o foco ou o mouse em cima de um botão do player
-    if (!v.paused) wt = setTimeout(function hide(){ if (v.paused) return; if (ov.contains(document.activeElement) || ovHover){ wt = setTimeout(hide, 2000); return; } ov.classList.remove("show"); }, 6000);
+    if (!v.paused) wt = setTimeout(function hide(){ if (v.paused) return; if ((ov.contains(document.activeElement) && document.activeElement.matches(":focus-visible")) || (HOVER.matches && ov.querySelector(".vb:hover"))){ wt = setTimeout(hide, 2000); return; } ov.classList.remove("show"); }, 6000);
   }
   vw.addEventListener("focusin", wake);
-  let ovHover = false;
-  ov.addEventListener("pointerover", e => { if (e.pointerType === "mouse" && e.target.closest(".vb")) ovHover = true; });
-  ov.addEventListener("pointerout", e => { if (e.pointerType === "mouse" && e.target.closest(".vb")) ovHover = false; });
+  const HOVER = matchMedia("(hover:hover) and (pointer:fine)"); // só mouse de verdade (no celular o :hover gruda no último toque)
   const sync = () => { playBtn.innerHTML = v.paused ? playIc : pauseIc; const f = isFs(); if (f && !vw.classList.contains("fs")) setTimeout(() => v.focus({preventScroll:true}), 50); vw.classList.toggle("fs", f); if (IS_TV) v.controls = !f; wake(); };
   /* player pequeno: tocar/clicar no vídeo abre em tela cheia (menos na barra de controles de baixo) */
   v.addEventListener("click", e => { if (isFs()) return; const r = v.getBoundingClientRect(); if (e.clientY > r.bottom - 56) return; e.preventDefault(); enterFs(); });
@@ -2302,7 +2302,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.28";
+const VERSION = "1.29";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2733,6 +2733,9 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
+
 
 
 
