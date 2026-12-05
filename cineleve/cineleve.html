@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.26">
+<meta name="ktk-version" content="1.27">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -774,6 +774,15 @@ html.tv #tvsearch{display:none!important}
   .w1 .sgt b{font-size:13px}.w1 .sgt small,.w1 .sgt span{font-size:11px}
   .w1 .sgs{gap:8px}.w1 .sgp{flex-basis:64px}.w1 .sgp img,.w1 .sgp .sgi{height:94px}
 }
+
+/* v1.27: botão voltar, TV sem gavetas */
+#backbtn{display:flex;align-items:center;gap:6px;padding:7px 14px 7px 10px;border-radius:99px;font-weight:600;font-size:14px;max-width:230px;flex:0 1 auto;min-width:0}
+#backbtn[hidden]{display:none}
+#backbtn span{font-size:22px;line-height:1;margin-top:-2px}
+#backbtn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+@media(max-width:600px){#backbtn{max-width:120px;padding:6px 10px 6px 8px}#backbtn b{font-size:13px}}
+html.tv #side details,html.tv #side h3{display:none!important}
+html.tv #backbtn{font-size:15px;padding:9px 16px 9px 12px}
 </style>
 </head>
 <body>
@@ -781,6 +790,7 @@ html.tv #tvsearch{display:none!important}
 <header>
   <button id="menu" type="button" aria-label="Abrir/fechar menu" aria-controls="side" title="Menu"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
   <a class="logo" href="#/">Cine<b>leve</b></a>
+  <button id="backbtn" type="button" hidden aria-label="Voltar"><span aria-hidden="true">‹</span><b>Voltar</b></button>
   <form id="search" role="search"><input name="q" type="search" placeholder="Buscar filmes e séries" aria-label="Buscar"></form>
   <button id="refresh" type="button" aria-label="Atualizar" title="Atualizar catálogos e addons"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
   <button id="cfg" type="button" aria-label="Configurações" title="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -963,7 +973,7 @@ async function install(raw){
 /* ---------- componentes ---------- */
 function cover(src, name){
   const box = h("div",{className:"img"}, name || "");
-  if (safeUrl(src)) box.append(h("img",{src:String(src).replace("/poster/small/","/poster/medium/"), alt:"", decoding:"async", loading:"lazy", referrerPolicy:"no-referrer", onerror:e=>e.target.remove()}));
+  if (safeUrl(src)) box.append(h("img",{src:IS_TV ? String(src).replace(/\/poster\/(medium|large)\//, "/poster/small/") : String(src).replace("/poster/small/","/poster/medium/"), alt:"", decoding:"async", loading:"lazy", referrerPolicy:"no-referrer", onerror:e=>e.target.remove()}));
   return box;
 }
 const KEEP = {id:"library", name:"Biblioteca"};
@@ -2288,7 +2298,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.26";
+const VERSION = "1.27";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2672,6 +2682,37 @@ document.getElementById("search").addEventListener("submit", e=>{
   e.target.q.blur();
   const to = link("busca",q); if (location.hash===to) render(); else location.hash = to;
 });
+
+/* ---------- botão Voltar (funciona igual no PC, celular, TV e app de PC) ---------- */
+const navStack = [location.hash || "#/"];
+function routeLabel(hs){
+  const p = (hs || "#/").replace(/^#\/?/, "").split("/").map(x => { try{ return decodeURIComponent(x); }catch{ return x; } });
+  if (!p[0]) return "Início";
+  if (p[0] === "catalogo") return p.filter(Boolean).pop() || "Catálogo";
+  return ({busca:"Busca", biblioteca:"Biblioteca", calendario:"Calendário", addons:"Addons", config:"Configurações", item:"Voltar"})[p[0]] || "Voltar";
+}
+const $back = document.getElementById("backbtn");
+function drawBack(){
+  const h = location.hash || "#/", home = h === "#/" || h === "#";
+  $back.hidden = home;
+  const prev = navStack.length > 1 ? navStack[navStack.length - 2] : "#/";
+  $back.querySelector("b").textContent = routeLabel(prev);
+  $back.title = "Voltar para " + routeLabel(prev);
+}
+function goBack(){
+  if (navStack.length > 1) history.back();
+  else location.hash = "#/";
+}
+window.cineGoBack = goBack;
+$back.addEventListener("click", goBack);
+addEventListener("hashchange", () => {
+  const h = location.hash || "#/";
+  if (navStack.length > 1 && navStack[navStack.length - 2] === h) navStack.pop();
+  else if (navStack[navStack.length - 1] !== h) navStack.push(h);
+  if (navStack.length > 60) navStack.splice(0, navStack.length - 60);
+  drawBack();
+});
+drawBack();
 addEventListener("hashchange", render);
 
 (async function start(){
@@ -2688,6 +2729,11 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
+
+
+
 
 
 
@@ -2885,7 +2931,8 @@ addEventListener("hashchange", render);
       if (!el && /^#\/addons/.test(h)) el = document.querySelector("#app .pairbox button, #app .pairbox input");
       if (!el) el = pick(null, null);
       if (el && inMain(el)) {
-        scrollTo(0, 0); focusEl(el);
+        if (!/^#\/item\//.test(h) && !findKey(mem[h])) { var rr = el.getBoundingClientRect(); if (rr.bottom < 0 || rr.top > innerHeight) scrollTo(0, 0); }
+        focusEl(el);
         if (document.activeElement === el) return;
         var alt = pick(null, null); if (alt) { focusEl(alt); if (document.activeElement === alt) return; }
       }
@@ -2911,6 +2958,7 @@ addEventListener("hashchange", render);
 
   var last = 0;
   addEventListener("keydown", function (ev) {
+    if (document.querySelector('[data-ktk="modal"]')) return; // aviso de atualização aberto: ele cuida das teclas
     var k = ev.key, t = ev.target, tag = t && t.tagName;
     if (/^Media/.test(k)) {
       var mv = document.querySelector("video");
@@ -2944,6 +2992,17 @@ addEventListener("hashchange", render);
       if (k === "ArrowUp" && t.closest(".vmid")) { var tb = vwf.querySelector(".vtop .vb"); if (tb) tb.focus(); return; }
       var nb = bs[i + (k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0)];
       if (nb && nb !== t && (k === "ArrowLeft" || k === "ArrowRight")) nb.focus();
+      return;
+    }
+    // tecla Voltar/Esc do controle (em TVs que mandam isso pra página): fecha o que estiver aberto ou volta uma tela
+    if ((k === "Escape" || k === "GoBack" || k === "BrowserBack" || (k === "Backspace" && tag !== "INPUT" && tag !== "TEXTAREA"))) {
+      ev.preventDefault();
+      var mdl = document.querySelector("[data-tvmodal]");
+      if (mdl) { history.back(); return; }
+      var fsw = document.querySelector(".vw.fs");
+      if (fsw) { var bk = fsw.querySelector(".vback"); if (bk) bk.click(); return; }
+      if (t && inSide(t)) { backToMain(); return; }
+      if (window.cineGoBack) window.cineGoBack();
       return;
     }
     if (tag === "INPUT" && (k === "ArrowLeft" || k === "ArrowRight") && t.value) return;
