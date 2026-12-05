@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.28",
+      "version": "1.29",
       "file": "cineleve/cineleve.html",
-      "sha256": "9e791376403fe246da490b90f0f987706a18c75c0ef5db5e6bea75934ae81701",
-      "bytes": 210140,
+      "sha256": "992e5108bcfe3dc1293a1ab851d6175d15ef07dda7bbc12d681079c37f8d65fe",
+      "bytes": 210313,
       "date": "2026-12-05",
-      "notes": "Player: controles e seta de voltar ficam 6 s na tela (antes 3 s) e não somem com o mouse ou o foco em cima"
+      "notes": "Celular: tocar em qualquer parte do vídeo em tela cheia agora mostra os controles por 6 s (antes, tocando nas laterais, sumiam na hora)"
     },
     "kttube": {
       "name": "KtTube",
