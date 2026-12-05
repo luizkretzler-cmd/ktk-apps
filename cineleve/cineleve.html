@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.27">
+<meta name="ktk-version" content="1.28">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1951,9 +1951,13 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   function wake(){
     ov.classList.add("show"); clearTimeout(wt);
     // some sozinho depois de 3 s tocando (fica se o foco estiver num botão do player, ex.: voltar)
-    if (!v.paused) wt = setTimeout(function hide(){ if (v.paused) return; if (ov.contains(document.activeElement)){ wt = setTimeout(hide, 3200); return; } ov.classList.remove("show"); }, 3200);
+    // fica 6 s na tela (antes 3 s); não some com o foco ou o mouse em cima de um botão do player
+    if (!v.paused) wt = setTimeout(function hide(){ if (v.paused) return; if (ov.contains(document.activeElement) || ovHover){ wt = setTimeout(hide, 2000); return; } ov.classList.remove("show"); }, 6000);
   }
   vw.addEventListener("focusin", wake);
+  let ovHover = false;
+  ov.addEventListener("pointerover", e => { if (e.pointerType === "mouse" && e.target.closest(".vb")) ovHover = true; });
+  ov.addEventListener("pointerout", e => { if (e.pointerType === "mouse" && e.target.closest(".vb")) ovHover = false; });
   const sync = () => { playBtn.innerHTML = v.paused ? playIc : pauseIc; const f = isFs(); if (f && !vw.classList.contains("fs")) setTimeout(() => v.focus({preventScroll:true}), 50); vw.classList.toggle("fs", f); if (IS_TV) v.controls = !f; wake(); };
   /* player pequeno: tocar/clicar no vídeo abre em tela cheia (menos na barra de controles de baixo) */
   v.addEventListener("click", e => { if (isFs()) return; const r = v.getBoundingClientRect(); if (e.clientY > r.bottom - 56) return; e.preventDefault(); enterFs(); });
@@ -2298,7 +2302,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.27";
+const VERSION = "1.28";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2729,6 +2733,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 

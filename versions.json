@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.27",
+      "version": "1.28",
       "file": "cineleve/cineleve.html",
-      "sha256": "887286494ca3ce886ee8adca5d24c116a2add982b5b75e3253c90cedbadf9604",
-      "bytes": 209760,
+      "sha256": "9e791376403fe246da490b90f0f987706a18c75c0ef5db5e6bea75934ae81701",
+      "bytes": 210140,
       "date": "2026-12-05",
-      "notes": "Botão ‹ Voltar no topo (mostra pra onde volta, ex.: ‹ Todos os Filmes) e volta na mesma posição da lista; TV: menu sem gavetas de gênero/ano, capas mais leves e tecla Voltar do controle tratada"
+      "notes": "Player: controles e seta de voltar ficam 6 s na tela (antes 3 s) e não somem com o mouse ou o foco em cima"
     },
     "kttube": {
       "name": "KtTube",
