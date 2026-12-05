@@ -155,7 +155,8 @@
       if (!el && /^#\/addons/.test(h)) el = document.querySelector("#app .pairbox button, #app .pairbox input");
       if (!el) el = pick(null, null);
       if (el && inMain(el)) {
-        scrollTo(0, 0); focusEl(el);
+        if (!/^#\/item\//.test(h) && !findKey(mem[h])) { var rr = el.getBoundingClientRect(); if (rr.bottom < 0 || rr.top > innerHeight) scrollTo(0, 0); }
+        focusEl(el);
         if (document.activeElement === el) return;
         var alt = pick(null, null); if (alt) { focusEl(alt); if (document.activeElement === alt) return; }
       }
@@ -181,6 +182,7 @@
 
   var last = 0;
   addEventListener("keydown", function (ev) {
+    if (document.querySelector('[data-ktk="modal"]')) return; // aviso de atualização aberto: ele cuida das teclas
     var k = ev.key, t = ev.target, tag = t && t.tagName;
     if (/^Media/.test(k)) {
       var mv = document.querySelector("video");
@@ -214,6 +216,17 @@
       if (k === "ArrowUp" && t.closest(".vmid")) { var tb = vwf.querySelector(".vtop .vb"); if (tb) tb.focus(); return; }
       var nb = bs[i + (k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0)];
       if (nb && nb !== t && (k === "ArrowLeft" || k === "ArrowRight")) nb.focus();
+      return;
+    }
+    // tecla Voltar/Esc do controle (em TVs que mandam isso pra página): fecha o que estiver aberto ou volta uma tela
+    if ((k === "Escape" || k === "GoBack" || k === "BrowserBack" || (k === "Backspace" && tag !== "INPUT" && tag !== "TEXTAREA"))) {
+      ev.preventDefault();
+      var mdl = document.querySelector("[data-tvmodal]");
+      if (mdl) { history.back(); return; }
+      var fsw = document.querySelector(".vw.fs");
+      if (fsw) { var bk = fsw.querySelector(".vback"); if (bk) bk.click(); return; }
+      if (t && inSide(t)) { backToMain(); return; }
+      if (window.cineGoBack) window.cineGoBack();
       return;
     }
     if (tag === "INPUT" && (k === "ArrowLeft" || k === "ArrowRight") && t.value) return;

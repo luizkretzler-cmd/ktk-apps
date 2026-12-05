@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.26",
+      "version": "1.27",
       "file": "cineleve/cineleve.html",
-      "sha256": "4577334301646f9c9b1e35edd7fb195a155755289067e60aec3cb51e0dbaf897",
-      "bytes": 206670,
-      "date": "2026-12-04",
-      "notes": "Aviso de atualização na frente ao abrir (celular, TV e PC)"
+      "sha256": "887286494ca3ce886ee8adca5d24c116a2add982b5b75e3253c90cedbadf9604",
+      "bytes": 209760,
+      "date": "2026-12-05",
+      "notes": "Botão ‹ Voltar no topo (mostra pra onde volta, ex.: ‹ Todos os Filmes) e volta na mesma posição da lista; TV: menu sem gavetas de gênero/ano, capas mais leves e tecla Voltar do controle tratada"
     },
     "kttube": {
       "name": "KtTube",
