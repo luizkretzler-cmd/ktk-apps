@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.29",
+      "version": "1.30",
       "file": "cineleve/cineleve.html",
-      "sha256": "992e5108bcfe3dc1293a1ab851d6175d15ef07dda7bbc12d681079c37f8d65fe",
-      "bytes": 210313,
-      "date": "2026-12-05",
-      "notes": "Celular: tocar em qualquer parte do vídeo em tela cheia agora mostra os controles por 6 s (antes, tocando nas laterais, sumiam na hora)"
+      "sha256": "556a41817228e82ae965c7cc5077c796e56cc2e9f6f279a1fb82d1caf91724f7",
+      "bytes": 214286,
+      "date": "2026-12-06",
+      "notes": "Próximo episódio entra direto na tela cheia (sem sair dela); TV: quando os controles somem o foco volta pro vídeo, então ⬅️➡️ avançam/voltam e OK pausa"
     },
     "kttube": {
       "name": "KtTube",

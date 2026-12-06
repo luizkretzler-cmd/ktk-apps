@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.29">
+<meta name="ktk-version" content="1.30">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -783,6 +783,18 @@ html.tv #tvsearch{display:none!important}
 @media(max-width:600px){#backbtn{max-width:120px;padding:6px 10px 6px 8px}#backbtn b{font-size:13px}}
 html.tv #side details,html.tv #side h3{display:none!important}
 html.tv #backbtn{font-size:15px;padding:9px 16px 9px 12px}
+
+/* v1.30: moldura de tela cheia (passa de episódio sem sair) */
+#fshost{display:none}
+#fshost.on:fullscreen,#fshost.on.fake,#fshost:fullscreen{display:block;position:fixed;inset:0;width:100%;height:100%;background:#000;z-index:999}
+#fshost .vw{width:100%;height:100%;border-radius:0;margin:0}
+#fshost .vw video{width:100%;height:100%;max-height:none;object-fit:contain}
+#fshost .vtop{padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 32px max(18px,env(safe-area-inset-left))}
+#fshost .fsload{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.82);color:#fff;font-size:20px;font-weight:600}
+#fshost .fsload .spin{width:28px;height:28px;border:3px solid rgba(255,255,255,.25);border-top-color:rgb(var(--ar));border-radius:50%;animation:fsspin .8s linear infinite}
+@keyframes fsspin{to{transform:rotate(360deg)}}
+#fshost .toast.nxt{position:absolute;z-index:5;bottom:80px;left:50%;transform:translateX(-50%)}
+.vwph{aspect-ratio:16/9;border-radius:16px;background:#000 center/cover}
 </style>
 </head>
 <body>
@@ -1740,15 +1752,30 @@ function nextEp(list, cur){
   return {id:nx.id, label:`T${nx.season ?? 1} E${en(nx) || "?"}`, title:nx.title || nx.name || ""};
 }
 let autoStart = false;
+/* moldura da tela cheia: continua aberta quando o app troca de episódio */
+const FSH = {el:null, keep:false, hist:false, t:0};
+function fsHostEl(){ if (!FSH.el){ FSH.el = h("div",{id:"fshost"}); document.body.append(FSH.el); } return FSH.el; }
+const fsHostOn = () => !!FSH.el && (document.fullscreenElement === FSH.el || document.webkitFullscreenElement === FSH.el || FSH.el.classList.contains("fake"));
+function fsHostClose(){
+  FSH.keep = false; clearTimeout(FSH.t);
+  if (!FSH.el) return;
+  if (FSH.el.classList.contains("fake")){ FSH.el.classList.remove("fake"); document.body.classList.remove("fsfake"); if (FSH.hist){ FSH.hist = false; history.back(); } }
+  else if (document.fullscreenElement === FSH.el) document.exitFullscreen?.(); else if (document.webkitFullscreenElement === FSH.el) document.webkitExitFullscreen?.();
+}
 function autoNext(type, mini, nx){
   let n = 8, t;
   const txt = h("span",{});
   const stop = () => { clearInterval(t); bar.remove(); };
-  const go = () => { stop(); autoStart = true; location.hash = link("item", type, mini.id, nx.id); };
+  const go = () => {
+    stop(); autoStart = true;
+    FSH.keep = fsHostOn(); // estava em tela cheia: o próximo episódio já abre nela
+    if (FSH.keep){ FSH.el.querySelector(".fsload")?.remove(); FSH.el.append(h("div",{className:"fsload"}, h("span",{className:"spin"}), "Carregando " + nx.label + (nx.title ? " · " + nx.title : "") + "…")); clearTimeout(FSH.t); FSH.t = setTimeout(() => { if (FSH.keep){ fsHostClose(); FSH.el?.replaceChildren(); FSH.el?.classList.remove("on"); toast("Não achei fonte pro próximo episódio"); } }, 30000); }
+    location.hash = link("item", type, mini.id, nx.id);
+  };
   const bar = h("div",{className:"toast nxt", role:"status"}, txt,
     h("button",{className:"primary", onclick:go},"Assistir agora"), h("button",{onclick:stop},"Cancelar"));
   const tick = () => { txt.textContent = `Próximo: ${nx.label} em ${n}s`; if (n-- <= 0) go(); };
-  document.body.append(bar); tick(); t = setInterval(tick, 1000);
+  (fsHostOn() ? FSH.el : document.body).append(bar); tick(); t = setInterval(tick, 1000);
   cleanup.push(stop);
 }
 
@@ -1903,19 +1930,24 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   /* camada do player: voltar, ±10 s, play e tela cheia real */
   const SV = (d, extra = "") => `<svg viewBox="0 0 24 24" ${extra}>${d}</svg>`;
   const vb = (cls, label, html, fn) => { const b = h("button",{className:"vb " + cls, type:"button", ariaLabel:label, title:label, onclick:e=>{ e.stopPropagation(); fn(); wake(); }}); b.innerHTML = html; return b; };
-  const vw = h("div",{className:"vw"});
-  const isFs = () => document.fullscreenElement === vw || document.webkitFullscreenElement === vw || vw.classList.contains("fake");
+  const vw = h("div",{className:"vw"}), vph = h("div",{className:"vwph"});
+  const host = fsHostEl();
+  const isFs = () => fsHostOn() && host.contains(vw);
+  const moveIn = () => { if (host.contains(vw)) return; if (vw.parentNode) vw.replaceWith(vph); host.querySelectorAll(".vw").forEach(x => x.remove()); host.prepend(vw); host.classList.add("on"); };
+  const moveOut = () => { if (!host.contains(vw)) return; if (vph.isConnected) vph.replaceWith(vw); else vw.remove(); if (!host.querySelector(".vw")){ host.replaceChildren(); host.classList.remove("on"); } };
   const exitFs = () => {
-    if (vw.classList.contains("fake")){ vw.classList.remove("fake"); document.body.classList.remove("fsfake"); if (fakeHist){ fakeHist = false; history.back(); } sync(); return; }
+    FSH.keep = false;
+    if (host.classList.contains("fake")){ host.classList.remove("fake"); document.body.classList.remove("fsfake"); if (FSH.hist){ FSH.hist = false; history.back(); } moveOut(); sync(); return; }
     if (document.fullscreenElement) document.exitFullscreen?.(); else if (document.webkitFullscreenElement) document.webkitExitFullscreen?.();
   };
-  let fakeHist = false;
-  const fakeOn = () => { vw.classList.add("fake"); document.body.classList.add("fsfake"); if (!fakeHist){ fakeHist = true; history.pushState({cfs:1}, ""); } sync(); };
-  const onPop = () => { if (vw.classList.contains("fake")){ fakeHist = false; vw.classList.remove("fake"); document.body.classList.remove("fsfake"); sync(); } };
-  addEventListener("popstate", onPop); cleanup.push(() => { removeEventListener("popstate", onPop); document.body.classList.remove("fsfake"); });
+  const fakeOn = () => { moveIn(); host.classList.add("fake"); document.body.classList.add("fsfake"); if (!FSH.hist){ FSH.hist = true; history.pushState({cfs:1}, ""); } sync(); };
+  const onPop = () => { if (host.classList.contains("fake") && host.contains(vw) && !FSH.keep){ FSH.hist = false; host.classList.remove("fake"); document.body.classList.remove("fsfake"); moveOut(); sync(); } };
+  addEventListener("popstate", onPop);
+  cleanup.push(() => { removeEventListener("popstate", onPop); if (!FSH.keep) document.body.classList.remove("fsfake"); });
   const enterFs = () => {
-    let r; try{ r = vw.requestFullscreen?.() ?? vw.webkitRequestFullscreen?.(); }catch{ r = null; }
-    if (r?.catch) r.then(() => { if (!isFs()) fakeOn(); }, fakeOn); else if (!r) setTimeout(() => { if (!isFs()) fakeOn(); }, 150);
+    moveIn();
+    let r; try{ r = host.requestFullscreen?.() ?? host.webkitRequestFullscreen?.(); }catch{ r = null; }
+    if (r?.catch) r.then(() => { if (!isFs()) fakeOn(); else sync(); }, fakeOn); else if (!r) setTimeout(() => { if (!isFs()) fakeOn(); else sync(); }, 150);
     if (v.paused) v.play().catch(() => {});
   };
   const toggleFs = () => isFs() ? exitFs() : enterFs();
@@ -1954,18 +1986,25 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
     ov.classList.add("show"); clearTimeout(wt);
     // some sozinho depois de 3 s tocando (fica se o foco estiver num botão do player, ex.: voltar)
     // fica 6 s na tela (antes 3 s); não some com o foco ou o mouse em cima de um botão do player
-    if (!v.paused) wt = setTimeout(function hide(){ if (v.paused) return; if ((ov.contains(document.activeElement) && document.activeElement.matches(":focus-visible")) || (HOVER.matches && ov.querySelector(".vb:hover"))){ wt = setTimeout(hide, 2000); return; } ov.classList.remove("show"); }, 6000);
+    if (!v.paused) wt = setTimeout(function hide(){
+      if (v.paused) return;
+      // TV: ao sumir, o foco volta pro vídeo (aí ⬅️➡️ avançam/voltam e OK pausa)
+      if (IS_TV){ if (ov.contains(document.activeElement)) v.focus({preventScroll:true}); }
+      else if ((ov.contains(document.activeElement) && document.activeElement.matches(":focus-visible")) || (HOVER.matches && ov.querySelector(".vb:hover"))){ wt = setTimeout(hide, 2000); return; }
+      ov.classList.remove("show");
+    }, 6000);
   }
   vw.addEventListener("focusin", wake);
   const HOVER = matchMedia("(hover:hover) and (pointer:fine)"); // só mouse de verdade (no celular o :hover gruda no último toque)
-  const sync = () => { playBtn.innerHTML = v.paused ? playIc : pauseIc; const f = isFs(); if (f && !vw.classList.contains("fs")) setTimeout(() => v.focus({preventScroll:true}), 50); vw.classList.toggle("fs", f); if (IS_TV) v.controls = !f; wake(); };
+  const sync = () => { if (!fsHostOn() && host.contains(vw) && !FSH.keep) moveOut(); playBtn.innerHTML = v.paused ? playIc : pauseIc; const f = isFs(); if (f && !vw.classList.contains("fs")) setTimeout(() => v.focus({preventScroll:true}), 50); vw.classList.toggle("fs", f); if (IS_TV) v.controls = !f; wake(); };
   /* player pequeno: tocar/clicar no vídeo abre em tela cheia (menos na barra de controles de baixo) */
   v.addEventListener("click", e => { if (isFs()) return; const r = v.getBoundingClientRect(); if (e.clientY > r.bottom - 56) return; e.preventDefault(); enterFs(); });
   v.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !isFs()){ e.preventDefault(); e.stopPropagation(); enterFs(); } });
   ["play","pause","playing","ended"].forEach(ev => v.addEventListener(ev, sync));
   ["pointerdown","pointermove","touchstart","keydown"].forEach(ev => vw.addEventListener(ev, wake, {passive:true}));
   document.addEventListener("fullscreenchange", sync); document.addEventListener("webkitfullscreenchange", sync);
-  cleanup.push(() => { clearTimeout(wt); document.removeEventListener("fullscreenchange", sync); document.removeEventListener("webkitfullscreenchange", sync); if (isFs()) exitFs(); });
+  cleanup.push(() => { clearTimeout(wt); document.removeEventListener("fullscreenchange", sync); document.removeEventListener("webkitfullscreenchange", sync);
+    if (isFs()){ if (FSH.keep) v.pause(); else exitFs(); } else if (host.contains(vw)) moveOut(); });
   const tcur = h("span",{},"0:00"), tdur = h("span",{},"--:--"), fill = h("i"), knob = h("b");
   const vbar = h("div",{className:"vbar"}, tcur, h("div",{className:"vtrack"}, fill, knob), tdur, h("em",{},"◀ ▶ 10 s"));
   let lu = 0;
@@ -1975,7 +2014,11 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   ["timeupdate","durationchange","seeked","loadedmetadata"].forEach(ev => v.addEventListener(ev, upd));
   ov.append(vbar);
   vw.append(v, ov, skipBtn); sync();
-  box.append(vw); cbox.append(fixed ? h("p",{className:"muted"},"Neste aparelho, ajuste o volume pelos botões físicos.") : bar.el, note, h("div",{className:"actions"},
+  if (FSH.keep && fsHostOn()){ // veio do episódio anterior em tela cheia: continua nela
+    FSH.keep = false; clearTimeout(FSH.t); box.append(vph);
+    host.querySelectorAll(".vw,.fsload").forEach(x => x.remove()); host.prepend(vw); sync();
+  } else box.append(vw);
+  cbox.append(fixed ? h("p",{className:"muted"},"Neste aparelho, ajuste o volume pelos botões físicos.") : bar.el, note, h("div",{className:"actions"},
     h("button",{onclick:()=>skip(-10)},"⏪ 10s"), h("button",{onclick:()=>skip(10)},"10s ⏩"), h("button",{className:"skip85", onclick:skip85, title:"Pular abertura (+85 s)"},"⏭ +85s"), speed, aud, pip,
     h("button",{onclick:()=>navigator.clipboard?.writeText(s.url).then(()=>toast("Link copiado"),()=>prompt("Copie o link:",s.url)) ?? prompt("Copie o link:",s.url)},"Copiar link"), subs));
   loadSubs(v, subs, s, type, vid, urls);
@@ -2302,7 +2345,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.29";
+const VERSION = "1.30";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2782,6 +2825,9 @@ addEventListener("hashchange", render);
 
 
 
+
+
+
 <!--ktk-tv--><script>
 /* Navegação por controle remoto (setas) para o Cineleve na TV */
 (function () {
@@ -2923,7 +2969,7 @@ addEventListener("hashchange", render);
     clearTimeout(afTimer);
     var tries = 0, h = location.hash || "#/";
     (function tryIt() {
-      if (modal()) return;
+      if (modal() || document.querySelector("#fshost .vw.fs")) return;
       var a = document.activeElement;
       if (!force && a && a !== document.body && a.isConnected && (inMain(a) || inSide(a) || a.closest("header"))) {
         if (!(inSide(a) && a.tagName === "A")) return; // veio do menu: leva o foco pro conteúdo
@@ -2955,6 +3001,7 @@ addEventListener("hashchange", render);
     setTimeout(function () {
       var a = document.activeElement;
       if (a && a !== document.body) return;
+      var fsv = document.querySelector("#fshost .vw.fs video"); if (fsv) { fsv.focus({ preventScroll: true }); return; }
       if (modal()) { var f = modal().querySelector("input,button"); if (f) f.focus(); return; }
       var hs = was.closest && was.closest(".hero-s"), on = hs && hs.isConnected && hs.querySelector(".slide.on");
       if (on) { on.focus({ preventScroll: true }); return; }
@@ -2968,7 +3015,9 @@ addEventListener("hashchange", render);
   var last = 0;
   addEventListener("keydown", function (ev) {
     if (document.querySelector('[data-ktk="modal"]')) return; // aviso de atualização aberto: ele cuida das teclas
-    var k = ev.key, t = ev.target, tag = t && t.tagName;
+    var fsw0 = document.querySelector("#fshost .vw.fs");
+    if (fsw0 && !fsw0.contains(document.activeElement)) { var fv0 = fsw0.querySelector("video"); if (fv0) fv0.focus({ preventScroll: true }); }
+    var k = ev.key, t = document.activeElement || ev.target, tag = t && t.tagName;
     if (/^Media/.test(k)) {
       var mv = document.querySelector("video");
       if (mv) {

@@ -138,7 +138,7 @@
     clearTimeout(afTimer);
     var tries = 0, h = location.hash || "#/";
     (function tryIt() {
-      if (modal()) return;
+      if (modal() || document.querySelector("#fshost .vw.fs")) return;
       var a = document.activeElement;
       if (!force && a && a !== document.body && a.isConnected && (inMain(a) || inSide(a) || a.closest("header"))) {
         if (!(inSide(a) && a.tagName === "A")) return; // veio do menu: leva o foco pro conteúdo
@@ -170,6 +170,7 @@
     setTimeout(function () {
       var a = document.activeElement;
       if (a && a !== document.body) return;
+      var fsv = document.querySelector("#fshost .vw.fs video"); if (fsv) { fsv.focus({ preventScroll: true }); return; }
       if (modal()) { var f = modal().querySelector("input,button"); if (f) f.focus(); return; }
       var hs = was.closest && was.closest(".hero-s"), on = hs && hs.isConnected && hs.querySelector(".slide.on");
       if (on) { on.focus({ preventScroll: true }); return; }
@@ -183,7 +184,9 @@
   var last = 0;
   addEventListener("keydown", function (ev) {
     if (document.querySelector('[data-ktk="modal"]')) return; // aviso de atualização aberto: ele cuida das teclas
-    var k = ev.key, t = ev.target, tag = t && t.tagName;
+    var fsw0 = document.querySelector("#fshost .vw.fs");
+    if (fsw0 && !fsw0.contains(document.activeElement)) { var fv0 = fsw0.querySelector("video"); if (fv0) fv0.focus({ preventScroll: true }); }
+    var k = ev.key, t = document.activeElement || ev.target, tag = t && t.tagName;
     if (/^Media/.test(k)) {
       var mv = document.querySelector("video");
       if (mv) {
