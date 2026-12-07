@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.34">
+<meta name="ktk-version" content="1.35">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1645,6 +1645,7 @@ function qualitySelect(onchange){
     [[0,"Qualidade: automática"],[4,"Qualidade: 4K"],[3,"Qualidade: 1080p"],[2,"Qualidade: 720p"],[1,"Qualidade: 480p"]]
       .map(([v,t]) => h("option",{value:v, selected:v===(Number(store.get("qpref",0))||0)}, t)));
 }
+let SRCPREF = null;
 function streams(type, vid, mini, video, vlist){
   const my = renderId, auto = autoStart || !!store.get("autoplay", 1); autoStart = false;
   let autoT = 0; cleanup.push(() => clearTimeout(autoT));
@@ -1678,6 +1679,12 @@ function streams(type, vid, mini, video, vlist){
 
   const last = store.get("lastsrc", ""), all = [], tried = new Set();
   let started = false, count = 0;
+  /* série: lembra a fonte do último episódio e procura nela primeiro */
+  const pref = video ? store.get("srcpref_" + mini.id, null) : null;
+  const prefA = pref && list.length > 1 ? list.find(a => a.manifest.name === pref.addon) : null;
+  let prefMode = !!prefA, restOn = !prefA, retryRest = false;
+  const sim = t => { if (!pref?.sig?.length) return 0; const a = new Set(srcSig(t)); let n = 0; pref.sig.forEach(x => a.has(x) && n++); return n / Math.max(a.size, pref.sig.length, 1); };
+  const allBtn = h("button",{type:"button", hidden:!prefA, onclick:()=>startRest()},"🔎 Procurar em todos os addons");
   const qp = () => Number(store.get("qpref", 0)) || 0;
   const sc = e => e.base + (qp() ? Math.max(0, 400 - Math.abs(e.q - qp()) * 130) : e.q * 20);
   const qual = t => /2160|4k|uhd/i.test(t) ? 4 : /1080|fhd/i.test(t) ? 3 : /720|\bhd\b/i.test(t) ? 2 : /480|\bsd\b/i.test(t) ? 1 : 0;
@@ -1694,15 +1701,18 @@ function streams(type, vid, mini, video, vlist){
   const pick = e => {
     box.querySelectorAll(".on").forEach(x => x.classList.remove("on")); e.el.classList.add("on");
     tried.add(e); started = true; best.hidden = false;
+    SRCPREF = video ? {vid, id: mini.id, v: {addon: e.key, sig: srcSig(e.label)}} : null;
     play(player, e.s, type, vid, mini, ep, e.key, () => {
       e.el.classList.add("bad");
       const n = all.find(x => x.playable && visible(x) && !tried.has(x));
-      if (n) pick(n); else toast("Não há mais fontes para tentar");
+      if (n) pick(n);
+      else if (!restOn){ retryRest = true; phNote.textContent = "Procurando em outros addons…"; toast("Fonte não tocou — procurando em todos os addons…"); startRest(); }
+      else toast("Não há mais fontes para tentar");
     }, ctrl);
   };
   const playBest = () => { const e = all.find(x => x.playable && visible(x) && !tried.has(x)) || all.find(x => x.playable && visible(x)); if (e) pick(e); };
 
-  const jobs = list.map(async a => {
+  const run = async a => {
     let found = (video?.streams?.length && a === list[0]) ? video.streams : null;
     try{ found = found || (await getJSON(resUrl(a,"stream",type,vid))).streams || []; }catch{ found = []; }
     if (my !== renderId) return;
@@ -1714,26 +1724,51 @@ function streams(type, vid, mini, video, vlist){
       const key = a.manifest.name;
       const info = h("div",{}, label, h("small",{}, a.manifest.name +
         (playable ? "" : external ? " · abre em outro site" : " · não suportado no navegador (ex.: torrent)")));
-      const e = {s, key, playable:!!playable, base:(playable ? 1000 : external ? 500 : 0) + (key === last ? 300 : 0) + (ptbr(label) ? 120 : 0), q:qual(label), el:null};
+      const e = {s, key, label, playable:!!playable, base:(playable ? 1000 : external ? 500 : 0) + (key === last ? 300 : 0) + (ptbr(label) ? 120 : 0) + (prefA && a === prefA ? 300 + Math.round(sim(label) * 500) : 0), q:qual(label), el:null};
       e.el = (!playable && external)
         ? h("a",{className:"item", href:external, target:"_blank", rel:"noopener noreferrer"}, info, h("div",{},"↗"))
         : h("button",{className:"item"+(playable?"":" off"), disabled:!playable, onclick:()=>pick(e)}, info, h("div",{}, playable ? "▶" : "—"));
       all.push(e);
     }
     draw();
-    if (auto && !started){
+    if (auto && !started && !prefMode){
       const e = all.find(x => x.playable && visible(x) && x.key === last);
       if (e) pick(e);
       else if (!autoT && all.some(x => x.playable && visible(x))){ phNote.textContent = "Iniciando a melhor fonte…"; autoT = setTimeout(() => { if (my === renderId && !started) playBest(); }, 2500); }
     }
-  });
-  Promise.all(jobs).then(()=>{
+  };
+  const finish = () => {
     if (my !== renderId) return;
     status.textContent = count ? "" : "Nenhuma fonte encontrada. ";
     if (!count) phNote.textContent = "Nenhuma fonte encontrada";
     if (!count) status.append(h("button",{onclick:()=>render()},"Tentar de novo"));
-    if (auto && !started){ clearTimeout(autoT); playBest(); }
-  });
+    if (retryRest){ retryRest = false; const n = all.find(x => x.playable && visible(x) && !tried.has(x)); if (n) pick(n); else toast("Não há mais fontes para tentar"); }
+    else if (auto && !started){ clearTimeout(autoT); playBest(); }
+  };
+  function startRest(){
+    if (restOn || my !== renderId) return;
+    restOn = true; prefMode = false; allBtn.hidden = true; status.textContent = "Procurando em todos os addons…";
+    Promise.all(list.filter(a => a !== prefA).map(run)).then(finish);
+  }
+  w4.append(h("div",{className:"msg", style:"padding:8px 0"}, allBtn));
+  if (prefA){
+    status.textContent = "Usando a fonte do último episódio (" + prefA.manifest.name + ")…";
+    run(prefA).then(() => {
+      if (my !== renderId || restOn) return;
+      prefMode = false;
+      if (auto && !started){
+        const e = all.find(x => x.playable && visible(x) && x.key === prefA.manifest.name);
+        if (e) pick(e); else startRest();
+      } else if (!count) startRest();
+      if (!restOn) status.textContent = "";
+    });
+  } else Promise.all(list.map(run)).then(finish);
+}
+/* assinatura do nome da fonte, sem número de episódio — p/ achar a "mesma" fonte no próximo ep */
+function srcSig(t){
+  return [...new Set(String(t || "").toLowerCase()
+    .replace(/s\d+\s*e\d+|\d+x\d+|\b(t|ep?|temp|cap)\s*\d+\b|epis[oó]dio\s*\d+/g, " ")
+    .split(/[^a-z0-9à-ú+]+/).filter(w => w && !/^\d+$/.test(w) && w.length > 1))].slice(0, 40);
 }
 
 /* ---------- player ---------- */
@@ -1885,7 +1920,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   let last = 0, dead = false, hls = null;
   const urls = [];
   v.addEventListener("loadedmetadata", ()=>{ const p = store.get(pk,0); if (p>10 && p < v.duration-30) v.currentTime = p; v.playbackRate = store.get("speed", 1); });
-  v.addEventListener("playing", ()=>{ okStart = true; clearTimeout(failT); note.textContent=""; remember(mini, vid, ep); if (key) store.set("lastsrc", key); }, {once:true});
+  v.addEventListener("playing", ()=>{ okStart = true; clearTimeout(failT); note.textContent=""; remember(mini, vid, ep); if (key) store.set("lastsrc", key); if (SRCPREF && SRCPREF.vid === vid) store.set("srcpref_" + SRCPREF.id, SRCPREF.v); }, {once:true});
   v.addEventListener("timeupdate", ()=>{ if (Math.abs(v.currentTime-last)>5){
     last = v.currentTime; store.set(pk,last); store.set("dur_"+vid, v.duration || 0); progress(mini, vid, last, v.duration);
     if (v.duration > 0 && last / v.duration > 0.9) markSeen(vid);
@@ -2141,7 +2176,7 @@ function restoreBackup(txt){
   if (d.watched && typeof d.watched === "object") store.set("watched", {...d.watched, ...store.get("watched", {})});
   for (const [k, v] of Object.entries(d)){
     if (/^(pos_|dur_)/.test(k)){ if (!(Number(store.get(k, 0)) >= Number(v))) store.set(k, v); }
-    else if (/^season_/.test(k) || k === "speed" || k === "lastsrc" || k === "aud_pref" || k === "sub_pref" || k === "theme" || k === "qpref" || k === "filters" || k === "volume" || k === "muted" || k === "light" || k === "autoskip" || k === "pv_on" || k === "autoplay" || k === "autonextsrc" || k === "fz" || k === "ps" || k === "hc" || k === "rmot" || k === "norate" || k === "ptitles" || /^intro_/.test(k)){ if (store.get(k, null) == null) store.set(k, v); }
+    else if (/^(season_|srcpref_)/.test(k) || k === "speed" || k === "lastsrc" || k === "aud_pref" || k === "sub_pref" || k === "theme" || k === "qpref" || k === "filters" || k === "volume" || k === "muted" || k === "light" || k === "autoskip" || k === "pv_on" || k === "autoplay" || k === "autonextsrc" || k === "fz" || k === "ps" || k === "hc" || k === "rmot" || k === "norate" || k === "ptitles" || /^intro_/.test(k)){ if (store.get(k, null) == null) store.set(k, v); }
   }
   addons = store.get("addons", addons);
   avail.clear(); applyPrefs(); applyTheme(store.get("theme","ambar")); applyLight(store.get("light",0));
@@ -2381,7 +2416,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.34";
+const VERSION = "1.35";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2829,6 +2864,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 

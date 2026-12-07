@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.34",
+      "version": "1.35",
       "file": "cineleve/cineleve.html",
-      "sha256": "5ba500db5e0b8f997d850622ee92846f83ee5ddaecdebdba40dec0ee793afdfe",
-      "bytes": 222595,
+      "sha256": "ddebb71762563735e3fdc92e0b2d7332eb4ab23dc1c8a2f7abe5aa88a2394b94",
+      "bytes": 225045,
       "date": "2026-12-07",
-      "notes": "Próximo episódio: o app manda tocar sozinho e, se o aparelho bloquear, aparece '▶ Aperte OK para assistir' (sem sair da tela cheia); na TV a contagem já vem com o foco em 'Assistir agora'"
+      "notes": "Séries: o próximo episódio usa a mesma fonte do anterior e só procura em todos os addons se ela não tocar"
     },
     "kttube": {
       "name": "KtTube",
