@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.30">
+<meta name="ktk-version" content="1.31">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -795,6 +795,17 @@ html.tv #backbtn{font-size:15px;padding:9px 16px 9px 12px}
 @keyframes fsspin{to{transform:rotate(360deg)}}
 #fshost .toast.nxt{position:absolute;z-index:5;bottom:80px;left:50%;transform:translateX(-50%)}
 .vwph{aspect-ratio:16/9;border-radius:16px;background:#000 center/cover}
+
+/* v1.31: relógio no topo, avanço acelerado na TV */
+#clock{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;margin-left:auto;padding:0 6px;color:var(--text);white-space:nowrap;user-select:none}
+#clock b{font-size:18px;font-weight:700;letter-spacing:.02em}#clock span{font-size:11.5px;color:var(--muted)}
+@media(min-width:900px){#refresh{margin-left:0}}
+@media(max-width:600px){#clock span{display:none}#clock b{font-size:15px}}
+#hello{display:none}
+html.tv #hello:not([hidden]){display:block;font-size:19px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+html.tv #clock b{font-size:20px}html.tv #clock span{font-size:12.5px}
+html.tv .vw.fs .vbar.seeking em{opacity:1;font-size:15px;padding:4px 12px;background:rgb(var(--ar));color:#111}
+html.tv .vw.fs .vbar.seeking .vtrack{height:9px}html.tv .vw.fs .vbar.seeking .vtrack i,html.tv .vw.fs .vbar.seeking .vtrack b{background:rgb(var(--ar))}
 </style>
 </head>
 <body>
@@ -804,6 +815,8 @@ html.tv #backbtn{font-size:15px;padding:9px 16px 9px 12px}
   <a class="logo" href="#/">Cine<b>leve</b></a>
   <button id="backbtn" type="button" hidden aria-label="Voltar"><span aria-hidden="true">‹</span><b>Voltar</b></button>
   <form id="search" role="search"><input name="q" type="search" placeholder="Buscar filmes e séries" aria-label="Buscar"></form>
+  <div id="hello" hidden></div>
+  <div id="clock" aria-live="off"><b></b><span></span></div>
   <button id="refresh" type="button" aria-label="Atualizar" title="Atualizar catálogos e addons"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
   <button id="cfg" type="button" aria-label="Configurações" title="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
@@ -822,8 +835,8 @@ html.tv #backbtn{font-size:15px;padding:9px 16px 9px 12px}
 /* Addons que já vêm instalados. Para incluir outro por padrão, adicione o link do manifest aqui. */
 const DEFAULTS = [
   "https://v3-cinemeta.strem.io/manifest.json",          // catálogos e informações de filmes/séries
-  "https://opensubtitles-v3.strem.io/manifest.json",     // legendas (PT-BR priorizado pelo player)
-  "https://watchhub.strem.io/manifest.json"              // mostra em quais serviços o título está disponível
+  "https://opensubtitles-v3.strem.io/manifest.json"      // legendas (PT-BR priorizado pelo player)
+  // WatchHub não vem mais instalado: fica em Addons → Sugeridos, pra instalar manualmente
 ];
 const DEFAULT = DEFAULTS[0];
 async function installDefaults(){
@@ -985,7 +998,7 @@ async function install(raw){
 /* ---------- componentes ---------- */
 function cover(src, name){
   const box = h("div",{className:"img"}, name || "");
-  if (safeUrl(src)) box.append(h("img",{src:IS_TV ? String(src).replace(/\/poster\/(medium|large)\//, "/poster/small/") : String(src).replace("/poster/small/","/poster/medium/"), alt:"", decoding:"async", loading:"lazy", referrerPolicy:"no-referrer", onerror:e=>e.target.remove()}));
+  if (safeUrl(src)) box.append(h("img",{decoding:"async", src:IS_TV ? String(src).replace(/\/poster\/(medium|large)\//, "/poster/small/") : String(src).replace("/poster/small/","/poster/medium/"), alt:"", decoding:"async", loading:"lazy", referrerPolicy:"no-referrer", onerror:e=>e.target.remove()}));
   return box;
 }
 const KEEP = {id:"library", name:"Biblioteca"};
@@ -2008,11 +2021,18 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   const tcur = h("span",{},"0:00"), tdur = h("span",{},"--:--"), fill = h("i"), knob = h("b");
   const vbar = h("div",{className:"vbar"}, tcur, h("div",{className:"vtrack"}, fill, knob), tdur, h("em",{},"◀ ▶ 10 s"));
   let lu = 0;
-  const upd = e => { const now = Date.now(); if (e?.type === "timeupdate" && now - lu < 900) return; lu = now;
+  const upd = e => { if (vbar.classList.contains("seeking")) return; const now = Date.now(); if (e?.type === "timeupdate" && now - lu < 900) return; lu = now;
     const d = v.duration || 0, t = v.currentTime || 0, pc = d ? Math.min(100, t / d * 100) : 0;
     fill.style.width = pc + "%"; knob.style.left = pc + "%"; tcur.textContent = fmt(t); tdur.textContent = d ? fmt(d) : "--:--"; };
   ["timeupdate","durationchange","seeked","loadedmetadata"].forEach(ev => v.addEventListener(ev, upd));
   ov.append(vbar);
+  const hint = vbar.querySelector("em");
+  vw._preview = (t, from) => { // avanço acelerado da TV: mostra pra onde vai antes de pular
+    if (t == null){ vbar.classList.remove("seeking"); hint.textContent = "◀ ▶ 10 s"; lu = 0; upd(); return; }
+    const d = v.duration || 0, pc = d ? Math.min(100, t / d * 100) : 0, dl = t - from;
+    vbar.classList.add("seeking"); fill.style.width = pc + "%"; knob.style.left = pc + "%"; tcur.textContent = fmt(t);
+    hint.textContent = (dl >= 0 ? "⏩ +" : "⏪ −") + fmt(Math.abs(dl)); wake();
+  };
   vw.append(v, ov, skipBtn); sync();
   if (FSH.keep && fsHostOn()){ // veio do episódio anterior em tela cheia: continua nela
     FSH.keep = false; clearTimeout(FSH.t); box.append(vph);
@@ -2345,7 +2365,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.30";
+const VERSION = "1.31";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2374,7 +2394,7 @@ function ptApply(imdb, type, pEl, aEl){
   const put = t => { if (t && t !== pEl.textContent){ pEl.textContent = t; aEl.title = t; } };
   if (tpt.has(imdb)){ put(tpt.get(imdb)); return; }
   tptQ.push(async () => { const t = await ptTitle(imdb, type); if (pEl.isConnected) put(t); });
-  const pump = () => { while (tptRun < 6 && tptQ.length){ tptRun++; tptQ.shift()().finally(() => { tptRun--; pump(); }); } };
+  const pump = () => { while (tptRun < (IS_TV ? 2 : 6) && tptQ.length){ tptRun++; tptQ.shift()().finally(() => { tptRun--; pump(); }); } };
   pump();
 }
 
@@ -2730,6 +2750,22 @@ document.getElementById("search").addEventListener("submit", e=>{
   const to = link("busca",q); if (location.hash===to) render(); else location.hash = to;
 });
 
+
+/* ---------- data e hora no topo ---------- */
+(() => {
+  const el = document.getElementById("clock"); if (!el) return;
+  const hh = el.querySelector("b"), dd = el.querySelector("span");
+  const tick = () => {
+    const d = new Date();
+    hh.textContent = d.toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"});
+    const s = d.toLocaleDateString("pt-BR", {weekday:"short", day:"numeric", month:"short"}).replace(/\./g, "");
+    dd.textContent = s.charAt(0).toUpperCase() + s.slice(1);
+    const hi = document.getElementById("hello"), hr = d.getHours();
+    if (hi) hi.textContent = (hr < 5 ? "Boa noite" : hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite") + "! O que vamos assistir hoje?";
+    setTimeout(tick, 60000 - d.getSeconds() * 1000 - d.getMilliseconds() + 50);
+  };
+  tick();
+})();
 /* ---------- botão Voltar (funciona igual no PC, celular, TV e app de PC) ---------- */
 const navStack = [location.hash || "#/"];
 function routeLabel(hs){
@@ -2742,6 +2778,7 @@ const $back = document.getElementById("backbtn");
 function drawBack(){
   const h = location.hash || "#/", home = h === "#/" || h === "#";
   $back.hidden = home;
+  const hi = document.getElementById("hello"); if (hi) hi.hidden = !home;
   const prev = navStack.length > 1 ? navStack[navStack.length - 2] : "#/";
   $back.querySelector("b").textContent = routeLabel(prev);
   $back.title = "Voltar para " + routeLabel(prev);
@@ -2776,6 +2813,9 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
+
 
 
 
@@ -2946,20 +2986,25 @@ addEventListener("hashchange", render);
       return best0 ? best0[0] : null;
     }
     var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-    var best = null, bs = Infinity;
+    var hits = [];
     cands.forEach(function (c) {
       var e = c[0], r = c[1];
       if (cur.contains(e) || e.contains(cur)) return;
-      // direção pelo centro; distância pelas bordas (alvos grandes, como o destaque, não ficam "longe")
+      // direção pelo centro; distâncias pelas bordas (alvos grandes, como o destaque, não ficam "longe")
       var dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay, p, q;
       var gx = Math.max(0, r.left - ax, ax - r.right), gy = Math.max(0, r.top - ay, ay - r.bottom);
       if (dir === "ArrowRight") { if (dx <= 4 || r.right <= a.right) return; p = Math.max(0, r.left - a.right); q = gy; if (q > Math.max(a.height, r.height) * 0.9) return; }
       else if (dir === "ArrowLeft") { if (dx >= -4 || r.left >= a.left) return; p = Math.max(0, a.left - r.right); q = gy; if (q > Math.max(a.height, r.height) * 0.9) return; }
       else if (dir === "ArrowDown") { if (dy <= 4 || r.bottom <= a.bottom) return; p = Math.max(0, r.top - a.bottom); q = gx; }
       else { if (dy >= -4 || r.top >= a.top) return; p = Math.max(0, a.top - r.bottom); q = gx; }
-      var score = p + q * 2.5;
-      if (score < bs) { bs = score; best = e; }
+      hits.push([e, p, q]);
     });
+    if (!hits.length) return null;
+    // ⬆️⬇️: vai pra linha logo acima/abaixo (mesmo que o botão esteja na outra ponta, ex.: "Remover" de um addon)
+    var minP = Infinity; hits.forEach(function (x) { if (x[1] < minP) minP = x[1]; });
+    var band = (dir === "ArrowDown" || dir === "ArrowUp") ? 48 : 24;
+    var best = null, bs = Infinity;
+    hits.forEach(function (x) { if (x[1] > minP + band) return; var sc = x[2] * 2.5 + x[1]; if (sc < bs) { bs = sc; best = x[0]; } });
     return best;
   }
 
@@ -3012,6 +3057,22 @@ addEventListener("hashchange", render);
   if (document.readyState === "complete") setTimeout(function () { autoFocus(false); }, 600);
   else addEventListener("load", function () { setTimeout(function () { autoFocus(false); }, 600); });
 
+  /* segurar ⬅️➡️ na tela cheia: 10 s, depois 30 s, 1 min, 2 min por passo; o pulo acontece ao soltar */
+  var sk = { to: null, from: 0, n: 0, last: 0, t: 0, v: null };
+  function seekHold(v, dir) {
+    var now = Date.now();
+    if (sk.to == null || sk.v !== v || now - sk.last > 700) { sk.to = v.currentTime; sk.from = v.currentTime; sk.n = 0; sk.v = v; }
+    sk.n++; sk.last = now;
+    var step = sk.n < 4 ? 10 : sk.n < 10 ? 30 : sk.n < 20 ? 60 : 120, d = isFinite(v.duration) && v.duration > 0 ? v.duration : 1e9;
+    sk.to = Math.max(0, Math.min(d - 2, sk.to + dir * step));
+    var vw = v.closest(".vw"); if (vw && vw._preview) vw._preview(sk.to, sk.from);
+    clearTimeout(sk.t);
+    sk.t = setTimeout(function () { var to = sk.to; sk.to = null; if (to != null) v.currentTime = to; if (vw && vw._preview) vw._preview(null); }, 550);
+  }
+  addEventListener("keyup", function (ev) {
+    if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") && sk.to != null) { clearTimeout(sk.t); sk.t = setTimeout(function () { var to = sk.to, v = sk.v; sk.to = null; if (v && to != null) v.currentTime = to; var vw = v && v.closest(".vw"); if (vw && vw._preview) vw._preview(null); }, 350); }
+  }, true);
+
   var last = 0;
   addEventListener("keydown", function (ev) {
     if (document.querySelector('[data-ktk="modal"]')) return; // aviso de atualização aberto: ele cuida das teclas
@@ -3035,7 +3096,7 @@ addEventListener("hashchange", render);
       var fs = !!t.closest(".vw.fs");
       if (!fs && (k === "Enter" || k === " ")) return;
       if (fs) {
-        if (k === "ArrowLeft" || k === "ArrowRight") { t.currentTime += k === "ArrowRight" ? 10 : -10; ev.preventDefault(); return; }
+        if (k === "ArrowLeft" || k === "ArrowRight") { ev.preventDefault(); seekHold(t, k === "ArrowRight" ? 1 : -1); return; }
         if (k === "Enter" || k === " ") { t.paused ? t.play() : t.pause(); ev.preventDefault(); return; }
         if (k === "ArrowUp" || k === "ArrowDown") { ev.preventDefault(); var vw = t.closest(".vw"); var b = vw && vw.querySelector(k === "ArrowUp" ? ".vtop .vb" : ".vmid .vplay"); if (b) b.focus(); return; }
       }
