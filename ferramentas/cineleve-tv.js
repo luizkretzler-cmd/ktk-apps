@@ -123,6 +123,9 @@
       return best0 ? best0[0] : null;
     }
     var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    // ⬆️⬇️ nunca escolhem outro item da MESMA fileira (cartões de alturas diferentes enganavam o cálculo)
+    var curRow = cur.closest && (cur.closest(".row") || cur.closest(".grid"));
+    var sameRow = function (e) { return !!curRow && curRow.classList.contains("row") && curRow.contains(e); };
     var hits = [];
     cands.forEach(function (c) {
       var e = c[0], r = c[1];
@@ -132,8 +135,8 @@
       var gx = Math.max(0, r.left - ax, ax - r.right), gy = Math.max(0, r.top - ay, ay - r.bottom);
       if (dir === "ArrowRight") { if (dx <= 4 || r.right <= a.right) return; p = Math.max(0, r.left - a.right); q = gy; if (q > Math.max(a.height, r.height) * 0.9) return; }
       else if (dir === "ArrowLeft") { if (dx >= -4 || r.left >= a.left) return; p = Math.max(0, a.left - r.right); q = gy; if (q > Math.max(a.height, r.height) * 0.9) return; }
-      else if (dir === "ArrowDown") { if (dy <= 4 || r.bottom <= a.bottom) return; p = Math.max(0, r.top - a.bottom); q = gx; }
-      else { if (dy >= -4 || r.top >= a.top) return; p = Math.max(0, a.top - r.bottom); q = gx; }
+      else if (dir === "ArrowDown") { if (dy <= 4 || r.bottom <= a.bottom || sameRow(e) || r.top < a.bottom - Math.min(a.height, r.height) * 0.5) return; p = Math.max(0, r.top - a.bottom); q = gx; }
+      else { if (dy >= -4 || r.top >= a.top || sameRow(e) || r.bottom > a.top + Math.min(a.height, r.height) * 0.5) return; p = Math.max(0, a.top - r.bottom); q = gx; }
       hits.push([e, p, q]);
     });
     if (!hits.length && (dir === "ArrowLeft" || dir === "ArrowRight")) {

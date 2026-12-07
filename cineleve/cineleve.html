@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.32">
+<meta name="ktk-version" content="1.33">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -2368,7 +2368,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.32";
+const VERSION = "1.33";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2875,6 +2875,8 @@ addEventListener("hashchange", render);
 
 
 
+
+
 <!--ktk-tv--><script>
 /* Navegação por controle remoto (setas) para o Cineleve na TV */
 (function () {
@@ -3001,6 +3003,9 @@ addEventListener("hashchange", render);
       return best0 ? best0[0] : null;
     }
     var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    // ⬆️⬇️ nunca escolhem outro item da MESMA fileira (cartões de alturas diferentes enganavam o cálculo)
+    var curRow = cur.closest && (cur.closest(".row") || cur.closest(".grid"));
+    var sameRow = function (e) { return !!curRow && curRow.classList.contains("row") && curRow.contains(e); };
     var hits = [];
     cands.forEach(function (c) {
       var e = c[0], r = c[1];
@@ -3010,8 +3015,8 @@ addEventListener("hashchange", render);
       var gx = Math.max(0, r.left - ax, ax - r.right), gy = Math.max(0, r.top - ay, ay - r.bottom);
       if (dir === "ArrowRight") { if (dx <= 4 || r.right <= a.right) return; p = Math.max(0, r.left - a.right); q = gy; if (q > Math.max(a.height, r.height) * 0.9) return; }
       else if (dir === "ArrowLeft") { if (dx >= -4 || r.left >= a.left) return; p = Math.max(0, a.left - r.right); q = gy; if (q > Math.max(a.height, r.height) * 0.9) return; }
-      else if (dir === "ArrowDown") { if (dy <= 4 || r.bottom <= a.bottom) return; p = Math.max(0, r.top - a.bottom); q = gx; }
-      else { if (dy >= -4 || r.top >= a.top) return; p = Math.max(0, a.top - r.bottom); q = gx; }
+      else if (dir === "ArrowDown") { if (dy <= 4 || r.bottom <= a.bottom || sameRow(e) || r.top < a.bottom - Math.min(a.height, r.height) * 0.5) return; p = Math.max(0, r.top - a.bottom); q = gx; }
+      else { if (dy >= -4 || r.top >= a.top || sameRow(e) || r.bottom > a.top + Math.min(a.height, r.height) * 0.5) return; p = Math.max(0, a.top - r.bottom); q = gx; }
       hits.push([e, p, q]);
     });
     if (!hits.length && (dir === "ArrowLeft" || dir === "ArrowRight")) {

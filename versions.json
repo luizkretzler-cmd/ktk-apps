@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.32",
+      "version": "1.33",
       "file": "cineleve/cineleve.html",
-      "sha256": "823f10eec4ec36f1bf5ab1bf11d62de86923a8861fc636144c4558a242a1bfc8",
-      "bytes": 220293,
+      "sha256": "24648c2ee37eea4d09154722629818dbb879f67cf13c01e7f400568eadcae8fb",
+      "bytes": 220744,
       "date": "2026-12-07",
-      "notes": "TV: correções nas setas laterais (não fica parado quando não há nada na mesma altura, não pula pra longe, ignora botões escondidos) e o controle não fica preso num player que já saiu da tela cheia"
+      "notes": "TV: ⬇️/⬆️ nas fileiras (como Continuar assistindo) agora sempre vão pra fileira de baixo/cima, em vez de ir pro lado"
     },
     "kttube": {
       "name": "KtTube",
