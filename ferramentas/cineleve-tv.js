@@ -228,8 +228,17 @@
   addEventListener("keydown", function (ev) {
     if (document.querySelector('[data-ktk="modal"]')) return; // aviso de atualização aberto: ele cuida das teclas
     var fsw0 = fsLive();
-    if (fsw0 && !fsw0.contains(document.activeElement)) { var fv0 = fsw0.querySelector("video"); if (fv0) fv0.focus({ preventScroll: true }); }
+    var hostEl = document.getElementById("fshost");
+    if (fsw0 && !(hostEl && hostEl.contains(document.activeElement))) { var fv0 = fsw0.querySelector("video"); if (fv0) fv0.focus({ preventScroll: true }); }
     var k = ev.key, t = document.activeElement || ev.target, tag = t && t.tagName;
+    // tela cheia: botões da contagem do próximo episódio / "Aperte OK" — setas andam entre eles
+    if (fsw0 && hostEl && hostEl.contains(t) && !t.closest(".vw") && KEYS[k]) {
+      ev.preventDefault();
+      var hb = [].slice.call(hostEl.querySelectorAll(".toast button, .fsgo")), hi = hb.indexOf(t);
+      var hn = k === "ArrowRight" ? hb[hi + 1] : k === "ArrowLeft" ? hb[hi - 1] : null;
+      if (hn) hn.focus(); else if (k === "ArrowUp" || k === "ArrowDown") { var hv = fsw0.querySelector("video"); if (hv) hv.focus(); }
+      return;
+    }
     if (/^Media/.test(k)) {
       var mv = document.querySelector("video");
       if (mv) {
