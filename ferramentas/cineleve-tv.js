@@ -115,20 +115,25 @@
       return best0 ? best0[0] : null;
     }
     var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-    var best = null, bs = Infinity;
+    var hits = [];
     cands.forEach(function (c) {
       var e = c[0], r = c[1];
       if (cur.contains(e) || e.contains(cur)) return;
-      // direção pelo centro; distância pelas bordas (alvos grandes, como o destaque, não ficam "longe")
+      // direção pelo centro; distâncias pelas bordas (alvos grandes, como o destaque, não ficam "longe")
       var dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay, p, q;
       var gx = Math.max(0, r.left - ax, ax - r.right), gy = Math.max(0, r.top - ay, ay - r.bottom);
       if (dir === "ArrowRight") { if (dx <= 4 || r.right <= a.right) return; p = Math.max(0, r.left - a.right); q = gy; if (q > Math.max(a.height, r.height) * 0.9) return; }
       else if (dir === "ArrowLeft") { if (dx >= -4 || r.left >= a.left) return; p = Math.max(0, a.left - r.right); q = gy; if (q > Math.max(a.height, r.height) * 0.9) return; }
       else if (dir === "ArrowDown") { if (dy <= 4 || r.bottom <= a.bottom) return; p = Math.max(0, r.top - a.bottom); q = gx; }
       else { if (dy >= -4 || r.top >= a.top) return; p = Math.max(0, a.top - r.bottom); q = gx; }
-      var score = p + q * 2.5;
-      if (score < bs) { bs = score; best = e; }
+      hits.push([e, p, q]);
     });
+    if (!hits.length) return null;
+    // ⬆️⬇️: vai pra linha logo acima/abaixo (mesmo que o botão esteja na outra ponta, ex.: "Remover" de um addon)
+    var minP = Infinity; hits.forEach(function (x) { if (x[1] < minP) minP = x[1]; });
+    var band = (dir === "ArrowDown" || dir === "ArrowUp") ? 48 : 24;
+    var best = null, bs = Infinity;
+    hits.forEach(function (x) { if (x[1] > minP + band) return; var sc = x[2] * 2.5 + x[1]; if (sc < bs) { bs = sc; best = x[0]; } });
     return best;
   }
 
@@ -181,6 +186,22 @@
   if (document.readyState === "complete") setTimeout(function () { autoFocus(false); }, 600);
   else addEventListener("load", function () { setTimeout(function () { autoFocus(false); }, 600); });
 
+  /* segurar ⬅️➡️ na tela cheia: 10 s, depois 30 s, 1 min, 2 min por passo; o pulo acontece ao soltar */
+  var sk = { to: null, from: 0, n: 0, last: 0, t: 0, v: null };
+  function seekHold(v, dir) {
+    var now = Date.now();
+    if (sk.to == null || sk.v !== v || now - sk.last > 700) { sk.to = v.currentTime; sk.from = v.currentTime; sk.n = 0; sk.v = v; }
+    sk.n++; sk.last = now;
+    var step = sk.n < 4 ? 10 : sk.n < 10 ? 30 : sk.n < 20 ? 60 : 120, d = isFinite(v.duration) && v.duration > 0 ? v.duration : 1e9;
+    sk.to = Math.max(0, Math.min(d - 2, sk.to + dir * step));
+    var vw = v.closest(".vw"); if (vw && vw._preview) vw._preview(sk.to, sk.from);
+    clearTimeout(sk.t);
+    sk.t = setTimeout(function () { var to = sk.to; sk.to = null; if (to != null) v.currentTime = to; if (vw && vw._preview) vw._preview(null); }, 550);
+  }
+  addEventListener("keyup", function (ev) {
+    if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") && sk.to != null) { clearTimeout(sk.t); sk.t = setTimeout(function () { var to = sk.to, v = sk.v; sk.to = null; if (v && to != null) v.currentTime = to; var vw = v && v.closest(".vw"); if (vw && vw._preview) vw._preview(null); }, 350); }
+  }, true);
+
   var last = 0;
   addEventListener("keydown", function (ev) {
     if (document.querySelector('[data-ktk="modal"]')) return; // aviso de atualização aberto: ele cuida das teclas
@@ -204,7 +225,7 @@
       var fs = !!t.closest(".vw.fs");
       if (!fs && (k === "Enter" || k === " ")) return;
       if (fs) {
-        if (k === "ArrowLeft" || k === "ArrowRight") { t.currentTime += k === "ArrowRight" ? 10 : -10; ev.preventDefault(); return; }
+        if (k === "ArrowLeft" || k === "ArrowRight") { ev.preventDefault(); seekHold(t, k === "ArrowRight" ? 1 : -1); return; }
         if (k === "Enter" || k === " ") { t.paused ? t.play() : t.pause(); ev.preventDefault(); return; }
         if (k === "ArrowUp" || k === "ArrowDown") { ev.preventDefault(); var vw = t.closest(".vw"); var b = vw && vw.querySelector(k === "ArrowUp" ? ".vtop .vb" : ".vmid .vplay"); if (b) b.focus(); return; }
       }

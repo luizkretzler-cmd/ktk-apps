@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.30",
+      "version": "1.31",
       "file": "cineleve/cineleve.html",
-      "sha256": "556a41817228e82ae965c7cc5077c796e56cc2e9f6f279a1fb82d1caf91724f7",
-      "bytes": 214286,
-      "date": "2026-12-06",
-      "notes": "Próximo episódio entra direto na tela cheia (sem sair dela); TV: quando os controles somem o foco volta pro vídeo, então ⬅️➡️ avançam/voltam e OK pausa"
+      "sha256": "707de7c5255dbdbc92fe05d26a985c9bc9bd33f7e68341d4df7b5ff885653edb",
+      "bytes": 218473,
+      "date": "2026-12-07",
+      "notes": "Data e hora no topo (e saudação na TV); TV: segurar ⬅️➡️ avança cada vez mais rápido com prévia na barra, lista de addons acessível pelo controle, mais leve; WatchHub não é mais instalado sozinho (fica em Sugeridos)"
     },
     "kttube": {
       "name": "KtTube",
