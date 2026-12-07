@@ -85,7 +85,7 @@
   /* ---------- fileiras e destaques ---------- */
   function inRow(cur, dir) {
     var row = cur.closest(".row"); if (!row) return undefined;
-    var items = [].slice.call(row.querySelectorAll("a[href],button:not([disabled])")).filter(function (e) { return !e.closest(".lib") && e.offsetWidth > 6; });
+    var items = [].slice.call(row.querySelectorAll("a[href],button:not([disabled])")).filter(function (e) { return !hiddenBtn(e) && e.offsetWidth > 6; });
     var i = items.indexOf(cur.closest("a[href]") || cur); if (i < 0) return undefined;
     var n = items[i + (dir === "ArrowRight" ? 1 : -1)];
     return n || (dir === "ArrowLeft" ? "rail" : null); // começo da fileira: vai pro menu
@@ -100,12 +100,20 @@
   }
 
   var modal = function () { return document.querySelector("[data-tvmodal]"); };
+  // botões que só aparecem com o mouse em cima (salvar na lista, remover do "Continuar") — o controle pula eles
+  // tela cheia de verdade ativa? (se a TV não avisou a saída, não prende o controle num player escondido)
+  var fsLive = function () {
+    var w = document.querySelector("#fshost .vw.fs"); if (!w) return null;
+    var hs = document.getElementById("fshost");
+    return (document.fullscreenElement === hs || document.webkitFullscreenElement === hs || hs.classList.contains("fake")) ? w : null;
+  };
+  var hiddenBtn = function (e) { return !!(e.closest && e.closest(".lib, .cw .rm")); };
   function pick(dir, cur) {
     var md = modal(), root = md || document;
     if (md && cur && !md.contains(cur)) cur = null; // tela por cima aberta: navega só dentro dela
     var all = root.querySelectorAll(SEL), cands = [];
     for (var j = 0; j < all.length; j++) {
-      var e = all[j]; if (e === cur || inSide(e) || (e.classList.contains("slide") && !e.classList.contains("on"))) continue;
+      var e = all[j]; if (e === cur || inSide(e) || hiddenBtn(e) || (e.classList.contains("slide") && !e.classList.contains("on"))) continue;
       var r = e.getBoundingClientRect(); if (!rectOk(r)) continue;
       cands.push([e, r]);
     }
@@ -128,6 +136,17 @@
       else { if (dy >= -4 || r.top >= a.top) return; p = Math.max(0, a.top - r.bottom); q = gx; }
       hits.push([e, p, q]);
     });
+    if (!hits.length && (dir === "ArrowLeft" || dir === "ArrowRight")) {
+      cands.forEach(function (c) {
+        var e = c[0], r = c[1]; if (cur.contains(e) || e.contains(cur)) return;
+        if (dir === "ArrowRight" ? r.left < a.right - 4 : r.right > a.left + 4) return;
+        var p2 = dir === "ArrowRight" ? r.left - a.right : a.left - r.right, gy2 = Math.max(0, r.top - ay, ay - r.bottom);
+        if (gy2 > innerHeight * 0.45 || inMain(e) !== inMain(cur) || (e.closest(".row") && e.closest(".row") !== cur.closest(".row"))) return; // só perto e na mesma área
+        hits.push([e, Math.max(0, p2), gy2]);
+      });
+      // aqui a distância vertical pesa mais (fica o mais perto possível da mesma altura)
+      hits.forEach(function (x) { var t = x[1]; x[1] = x[2]; x[2] = t; });
+    }
     if (!hits.length) return null;
     // ⬆️⬇️: vai pra linha logo acima/abaixo (mesmo que o botão esteja na outra ponta, ex.: "Remover" de um addon)
     var minP = Infinity; hits.forEach(function (x) { if (x[1] < minP) minP = x[1]; });
@@ -143,7 +162,7 @@
     clearTimeout(afTimer);
     var tries = 0, h = location.hash || "#/";
     (function tryIt() {
-      if (modal() || document.querySelector("#fshost .vw.fs")) return;
+      if (modal() || fsLive()) return;
       var a = document.activeElement;
       if (!force && a && a !== document.body && a.isConnected && (inMain(a) || inSide(a) || a.closest("header"))) {
         if (!(inSide(a) && a.tagName === "A")) return; // veio do menu: leva o foco pro conteúdo
@@ -175,7 +194,7 @@
     setTimeout(function () {
       var a = document.activeElement;
       if (a && a !== document.body) return;
-      var fsv = document.querySelector("#fshost .vw.fs video"); if (fsv) { fsv.focus({ preventScroll: true }); return; }
+      var fsw1 = fsLive(), fsv = fsw1 && fsw1.querySelector("video"); if (fsv) { fsv.focus({ preventScroll: true }); return; }
       if (modal()) { var f = modal().querySelector("input,button"); if (f) f.focus(); return; }
       var hs = was.closest && was.closest(".hero-s"), on = hs && hs.isConnected && hs.querySelector(".slide.on");
       if (on) { on.focus({ preventScroll: true }); return; }
@@ -205,7 +224,7 @@
   var last = 0;
   addEventListener("keydown", function (ev) {
     if (document.querySelector('[data-ktk="modal"]')) return; // aviso de atualização aberto: ele cuida das teclas
-    var fsw0 = document.querySelector("#fshost .vw.fs");
+    var fsw0 = fsLive();
     if (fsw0 && !fsw0.contains(document.activeElement)) { var fv0 = fsw0.querySelector("video"); if (fv0) fv0.focus({ preventScroll: true }); }
     var k = ev.key, t = document.activeElement || ev.target, tag = t && t.tagName;
     if (/^Media/.test(k)) {
