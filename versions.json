@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.33",
+      "version": "1.34",
       "file": "cineleve/cineleve.html",
-      "sha256": "24648c2ee37eea4d09154722629818dbb879f67cf13c01e7f400568eadcae8fb",
-      "bytes": 220744,
+      "sha256": "5ba500db5e0b8f997d850622ee92846f83ee5ddaecdebdba40dec0ee793afdfe",
+      "bytes": 222595,
       "date": "2026-12-07",
-      "notes": "TV: ⬇️/⬆️ nas fileiras (como Continuar assistindo) agora sempre vão pra fileira de baixo/cima, em vez de ir pro lado"
+      "notes": "Próximo episódio: o app manda tocar sozinho e, se o aparelho bloquear, aparece '▶ Aperte OK para assistir' (sem sair da tela cheia); na TV a contagem já vem com o foco em 'Assistir agora'"
     },
     "kttube": {
       "name": "KtTube",
