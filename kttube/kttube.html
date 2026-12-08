@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="3.1">
+<meta name="ktk-version" content="3.3">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -624,6 +624,10 @@
   #player.full .pleft{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;gap:16px 8px;width:100%}
   #player.full .pleft .art{grid-column:1/-1;grid-row:1;justify-self:center;width:min(78vw,380px);height:min(78vw,380px);border-radius:24px;box-shadow:0 30px 80px rgba(0,0,0,.75);cursor:default}
   #player.full .pleft .art:hover{transform:none}
+  #ytaWrap{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .4s}
+  #ytaWrap iframe{width:100%;height:100%;border:0}
+  #player.yt #ytaWrap{opacity:1}
+  #plArt{position:relative}
   #player.full .pleft .art::after{display:none}
   #player.full .tx{grid-row:2;grid-column:2;text-align:center;cursor:default}
   #player.full #plFav{grid-row:2;grid-column:1}#player.full #plAdd{grid-row:2;grid-column:3}
@@ -864,6 +868,15 @@
   .vov.vfull .vfsbtn{display:none}
   body.vfullmode #player,body.vfullmode header,body.vfullmode .toast{visibility:hidden}
   html.tv .vexit{opacity:1}
+
+  /* ===================== v3.2 — link do YouTube ===================== */
+  .ytc{display:flex;gap:16px;align-items:flex-start;margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;animation:fadeUp .3s ease both}
+  .ytc .vth{width:300px;flex-shrink:0;cursor:pointer}
+  .ytc-info{flex:1;min-width:0}.ytc-info .vt{font-size:16px;-webkit-line-clamp:3;margin-top:2px}
+  .ytc-warn{margin-top:12px;font-size:12.5px;line-height:1.5;color:#ffe0a3;background:rgba(255,176,32,.1);border:1px solid rgba(255,176,32,.3);border-radius:10px;padding:9px 11px}
+  .ytc-warn a{color:#ffcf7a;font-weight:800}
+  .ytc-ok{margin-top:12px;font-size:12.5px;color:#7dffb5}
+  @media(max-width:620px){ .ytc{flex-direction:column}.ytc .vth{width:100%} }
 </style>
 </head>
 <body>
@@ -878,7 +891,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v3.1</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v3.3</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px;align-items:center"><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -922,7 +935,7 @@
 
   <section class="page" id="p-link">
     <form class="search" id="form">
-      <input id="url" type="url" inputmode="url" placeholder="Cola o link aqui…" autocomplete="off" required>
+      <input id="url" type="text" inputmode="url" placeholder="Cola o link aqui (YouTube, Insta, TikTok…)" autocomplete="off" autocapitalize="off" spellcheck="false">
       <button type="button" class="paste" id="paste" title="Colar">📋</button>
       <button class="go" id="go">Baixar</button>
     </form>
@@ -944,11 +957,12 @@
     </div>
     <div class="msg" id="msg"></div>
     <div class="picker" id="picker"></div>
+    <div id="ytcard"></div>
   </section>
 
   <h4><span>Downloads</span><button id="clr">limpar</button></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v3.1 · By KtK</div>
+  <div class="foot">KtTube v3.3 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -966,7 +980,7 @@
   <button class="pbtn pcollapse" id="pCollapse" title="Minimizar"></button>
   <div class="pgrid">
     <div class="pleft">
-      <div class="art" id="plArt" title="Abrir player"></div>
+      <div class="art" id="plArt" title="Abrir player"><div id="ytaWrap"><div id="ytaBox"></div></div></div>
       <div class="tx" id="plTx" title="Abrir player"><div class="ptitle"><span id="plT"></span><span class="badge" id="plBadge">PRÉVIA</span></div><div class="partist" id="plA"></div></div>
       <button class="pbtn fav" id="plFav" title="Curtir (L)"></button>
       <button class="pbtn" id="plAdd" title="Adicionar à playlist"></button>
@@ -1101,7 +1115,7 @@
 </div>
 
 <script>
-const VERSION = '3.1';
+const VERSION = '3.3';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -1881,6 +1895,7 @@ async function resolveFull(t, skip=new Set(), force=false){
   if(t._full && !skip.has(t._full.inst)) return t._full;
   if(t.src === 'ia'){ try{ return t._full = await iaResolve(t); }catch{ return null; } }
   if(pcOK && !skip.has('pc')){ try{ return t._full = await pcResolve(t); }catch{} }
+  if(!skip.has('yt')){ try{ return t._full = await ytResolve(t); }catch{} }
   if(!force && Date.now() < outageUntil) return null;
   if(t._pending && !skip.size) return t._pending;
   const job = (async () => {
@@ -1903,8 +1918,32 @@ async function resolveFull(t, skip=new Set(), force=false){
   if(!skip.size) t._pending = job;
   return job;
 }
+/* acha as versões da música no YouTube (só a busca, que continua funcionando) e guarda por 30 dias */
+async function ytResolve(t){
+  const key = 'yt:' + nrm(t.artist) + '|' + nrm(t.title);
+  const memo = store.get('ytIds', {});
+  let ids = memo[key]?.ids;
+  if(!ids || Date.now() - memo[key].t > 30*864e5){
+    const list = (await instances()).filter(i=>i.kind!=='invidious').slice(0, 6);
+    const good = store.get('goodSearch', null);
+    const q = `${t.artist} ${t.title}`;
+    const run = inst => searchOn(inst, q).then(items => { if(!items.length) throw 0; store.set('goodSearch', inst.base); return items; });
+    let items = null;
+    const g = good && list.find(i=>i.base===good);
+    if(g) items = await withTO(run(g), 3000).catch(()=>null);
+    if(!items) items = await withTO(anyOf(list.filter(i=>i!==g).map(run)), 6000);
+    const best = pickBest(items, t);
+    ids = [best, ...items.filter(i=>i!==best)].map(i=>i.id).filter(Boolean).slice(0, 5);
+    if(!ids.length) throw new Error('nada');
+    memo[key] = {t:Date.now(), ids};
+    const ks = Object.keys(memo); if(ks.length > 1500) ks.slice(0, ks.length-1500).forEach(x=>delete memo[x]);
+    store.set('ytIds', memo);
+  }
+  t._yt = ids[0];
+  return {yt:true, ids, inst:'yt'};
+}
 /* já deixa a próxima música engatilhada enquanto a atual toca */
-function prefetchNext(){ const n = queue[qi+1]; if(n && !n._full && Date.now() >= outageUntil) resolveFull(n).catch(()=>{}); }
+function prefetchNext(){ const n = queue[qi+1]; if(n && !n._full) resolveFull(n).catch(()=>{}); }
 
 /* ================= PLAYER ================= */
 const SV = (d, fill=false) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="${fill?'currentColor':'none'}" stroke="${fill?'none':'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -1934,7 +1973,80 @@ const setIc = (id, n) => { $(id).firstElementChild?.tagName==='svg' ? $(id).firs
 ['plPrev:prev','plNext:next','plShuf:shuffle','plAdd:plus','plVolDn:minus','plVolUp:plusS','plQueue:queue','plSleep:moon','plDl:dl','plExp:expand','pCollapse:down','plFav:heart','plPP:play','plMute:vol','plRep:repeat']
   .forEach(s => { const [id,n] = s.split(':'); setIc(id, n); });
 
-const audio = $('audio');
+/* ===== tocar pelo player oficial do YouTube (funciona sem PC) =====
+   Os servidores públicos de áudio foram bloqueados pelo YouTube; o player oficial (embed) continua liberado.
+   Se quem postou bloqueou o embed, tenta a próxima versão da música. */
+const ytA = (() => {
+  const et = new EventTarget(); let p = null, ready = null, ids = [], k = 0, paused = true, vol = 1, muted = false, timer = null, live = false, kick = null;
+  const fire = ty => { const e = new Event(ty); et.dispatchEvent(e); };
+  const tick = on => { clearInterval(timer); if(on) timer = setInterval(() => fire('timeupdate'), 500); };
+  function apply(){ try{ p.setVolume(Math.round(vol*100)); muted ? p.mute() : p.unMute(); }catch{} }
+  function onSt(e){
+    if(!live) return;
+    if(e.data === 1){ clearTimeout(kick); paused = false; tick(true); fire('play'); }
+    else if(e.data === 2){ paused = true; tick(false); fire('timeupdate'); fire('pause'); }
+    else if(e.data === 0){ paused = true; tick(false); fire('ended'); }
+  }
+  function onErr(){
+    if(!live) return;
+    if(++k < ids.length){ try{ p.loadVideoById(ids[k]); }catch{} return; }
+    paused = true; tick(false); fire('error');
+  }
+  function ensure(){
+    if(ready) return ready;
+    return ready = loadYT().then(YT => new Promise((res, rej) => {
+      const pv = {autoplay:1, playsinline:1, rel:0, controls:0, disablekb:1, fs:0, iv_load_policy:3, modestbranding:1};
+      if(/^https?:/.test(location.origin)) pv.origin = location.origin;
+      p = new YT.Player('ytaBox', {width:'100%', height:'100%', host:'https://www.youtube-nocookie.com', playerVars:pv,
+        events:{ onReady: () => { apply(); res(); }, onStateChange: onSt, onError: onErr }});
+      setTimeout(() => rej(new Error('timeout')), 12000);
+    })).catch(e => { ready = null; throw e; });
+  }
+  return {
+    on: (ty, f) => et.addEventListener(ty, f),
+    get active(){ return live; },
+    async load(list){
+      ids = list; k = 0; live = true; paused = true;
+      await ensure();
+      p.loadVideoById(ids[0]);
+      $('player').classList.add('yt');
+      // celular às vezes não deixa começar sozinho: aí mostra o ▶ pra tocar com um toque
+      clearTimeout(kick); kick = setTimeout(() => { if(live && paused) fire('pause'); }, 4000);
+    },
+    stop(){ if(!live) return; live = false; paused = true; tick(false); clearTimeout(kick); $('player').classList.remove('yt'); try{ p?.stopVideo(); }catch{} },
+    play(){ try{ p.playVideo(); }catch{} return Promise.resolve(); },
+    pause(){ try{ p.pauseVideo(); }catch{} },
+    get paused(){ return paused; },
+    get currentTime(){ try{ return p.getCurrentTime() || 0; }catch{ return 0; } },
+    set currentTime(x){ try{ p.seekTo(Math.max(0, x), true); setTimeout(() => fire('timeupdate'), 200); }catch{} },
+    get duration(){ try{ return p.getDuration() || 0; }catch{ return 0; } },
+    get volume(){ return vol; }, set volume(v){ vol = v; apply(); },
+    get muted(){ return muted; }, set muted(m){ muted = m; apply(); }
+  };
+})();
+/* "audio" agora fala com o <audio> normal (PC / Internet Archive) ou com o player do YouTube, sem o resto do app perceber */
+const realAudio = $('audio');
+const EVS = ['play','pause','ended','error','timeupdate'];
+const audio = {
+  get el(){ return ytA.active ? ytA : realAudio; },
+  play(){ return this.el.play(); }, pause(){ this.el.pause(); },
+  get paused(){ return this.el.paused; },
+  get currentTime(){ return this.el.currentTime; }, set currentTime(x){ this.el.currentTime = x; },
+  get duration(){ return this.el.duration; },
+  get volume(){ return realAudio.volume; }, set volume(v){ realAudio.volume = v; ytA.volume = v; },
+  get muted(){ return realAudio.muted; }, set muted(m){ realAudio.muted = m; ytA.muted = m; },
+  set src(u){ ytA.stop(); realAudio.src = u; }, get src(){ return realAudio.src; },
+  removeAttribute(a){ ytA.stop(); realAudio.removeAttribute(a); },
+  getAttribute(a){ return ytA.active ? 'yt' : realAudio.getAttribute(a); },
+  playYt(ids){ realAudio.pause(); realAudio.removeAttribute('src'); return ytA.load(ids); },
+  addEventListener(ty, f){ realAudio.addEventListener(ty, e => { if(!ytA.active) f(e); }); ytA.on(ty, e => { if(ytA.active) f(e); }); }
+};
+EVS.forEach(ty => {
+  const h = {};
+  realAudio.addEventListener(ty, e => { if(!ytA.active && h.f) h.f(e); });
+  ytA.on(ty, e => { if(ytA.active && h.f) h.f(e); });
+  Object.defineProperty(audio, 'on'+ty, {set(f){ h.f = f; }, get(){ return h.f; }});
+});
 let queue = [], qi = -1, playToken = 0, origQueue = null;
 let shuffle = store.get('shuf', false), repeat = store.get('rep', 'off');
 const shuffled = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
@@ -1964,11 +2076,13 @@ async function playCurrent(skip){
   if(my !== playToken) return;
   if(!full){
     setPP('play');
-    showMsg('sMsg', `❌ "<b>${esc(t.title)}</b>" indisponível agora — os servidores públicos estão fora. ${cfg.pc ? (pcOK ? '' : '💻 Seu PC está desconectado: abre o Servidor KtTube.') : '💡 Com o <b>Servidor KtTube no PC</b> ligado, toca tudo completo (⚙️).'} <button class="chip" style="margin-left:6px" onclick="outageUntil=0;playCurrent()">↻ Tentar de novo</button>`, 'err');
+    showMsg('sMsg', `❌ "<b>${esc(t.title)}</b>" não liberou pra tocar aqui (quem postou bloqueou fora do YouTube) e os servidores públicos estão fora. ${cfg.pc ? (pcOK ? '' : '💻 Seu PC está desconectado: abre o Servidor KtTube.') : '💡 Com o <b>Servidor KtTube no PC</b> ligado, toca tudo completo (⚙️).'} <button class="chip" style="margin-left:6px" onclick="outageUntil=0;playCurrent()">↻ Tentar de novo</button>`, 'err');
     toast('❌ Música indisponível no momento');
     return;
   }
-  t._mode='full'; audio.src = full.url;
+  t._mode='full';
+  if(full.yt){ try{ await audio.playYt(full.ids); }catch{ t._full = null; return playCurrent(new Set([...(skip||[]), 'yt'])); } return; }
+  audio.src = full.url;
   try{ await audio.play(); }catch{ setPP('play'); }
 }
 audio.onerror = () => {
@@ -2434,13 +2548,13 @@ function closeVideo(){
 }
 $('vClose').onclick = closeVideo;
 $('vPrev').onclick = () => vGo(-1); $('vNextB').onclick = () => vGo(1);
-function baixarVideo(kind){
+function baixarVideo(kind, qual){
   const v = vQueue[vI]; if(!v) return;
   if(!pcOK) return semPc(kind==='audio' ? 'baixar a música do vídeo' : 'baixar vídeos');
   const nome = safeName(v.title) + (kind==='audio' ? '.mp3' : '.mp4');
   const sub = safeName(v.ch || '');
-  withFolder(`${kind==='audio'?'🎵':'🎬'} ${v.title}`, sub, d => pcDownload({url:`https://www.youtube.com/watch?v=${v.id}`, kind, quality: cfg.vq||'720'}, nome, kind==='audio'?'🎵':'🎬', d));
-  toast(kind==='audio' ? '🎵 Baixando a música do vídeo pelo PC…' : `🎬 Baixando o vídeo (${cfg.vq==='max'?'máxima':(cfg.vq||'720')+'p'}) pelo PC…`);
+  withFolder(`${kind==='audio'?'🎵':'🎬'} ${v.title}`, sub, d => pcDownload({url:`https://www.youtube.com/watch?v=${v.id}`, kind, quality: qual || cfg.vq || '720'}, nome, kind==='audio'?'🎵':'🎬', d));
+  toast(kind==='audio' ? '🎵 Baixando a música do vídeo pelo PC…' : `🎬 Baixando o vídeo (${(qual||cfg.vq)==='max'?'máxima':(qual||cfg.vq||'720')+'p'}) pelo PC…`);
 }
 $('vDlV').onclick = () => baixarVideo('video');
 $('vDlA').onclick = () => baixarVideo('audio');
@@ -2708,8 +2822,8 @@ async function downloadTrack(t, dest){
   const base = safeName(`${t.artist} - ${t.title}`);
   if(pcOK && t.src !== 'ia') return pcDownload({q:`${t.artist} ${t.title}`, dur:t.dur||0, kind:'audio'}, base + '.mp3', '🎵', dest);
   const job = addJob(base, '🎵'); job.querySelector('.s2').textContent = 'procurando a música completa…';
-  const full = await resolveFull(t, new Set(), true);
-  if(!full){ failJob(job, `Não baixou: os servidores da música completa estão fora do ar agora${dest?.name?` (a pasta 📁 ${destLabel(dest)} já está criada)`:''}.`); return; }
+  const full = await resolveFull(t, new Set(['yt']), true);
+  if(!full){ failJob(job, `Não baixou: sem o Servidor KtTube no PC não dá pra baixar do YouTube (tocar funciona)${dest?.name?` (a pasta 📁 ${destLabel(dest)} já está criada)`:''}.`); return; }
   if(cfg.api && t.src !== 'ia'){
     try{
       job.querySelector('.s2').textContent = 'convertendo pra MP3…';
@@ -2729,7 +2843,8 @@ document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   t.classList.add('on'); mode = t.dataset.m; $('qRow').style.display = mode==='audio' ? 'none' : '';
 });
 $('q').value = store.get('q','1080'); $('q').onchange = () => store.set('q',$('q').value);
-$('paste').onclick = async () => { try{ $('url').value=(await navigator.clipboard.readText()).trim(); }catch{} $('url').focus(); };
+$('paste').onclick = async () => { try{ $('url').value=(await navigator.clipboard.readText()).trim(); if($('url').value) return $('go').click(); }catch{} $('url').focus(); };
+$('url').addEventListener('paste', () => setTimeout(() => { if(ytIdDe(pegaLink($('url').value))) $('go').click(); }, 50));
 async function cobalt(url, m, quality){
   const body = {url, downloadMode:m, filenameStyle:'pretty'};
   if(m==='audio'){ body.audioFormat='mp3'; body.audioBitrate='320'; } else body.videoQuality = quality||'1080';
@@ -2737,9 +2852,50 @@ async function cobalt(url, m, quality){
   if(cfg.key) headers.Authorization = 'Api-Key '+cfg.key;
   return (await fetch(slash(cfg.api), {method:'POST', headers, body:JSON.stringify(body)})).json();
 }
+/* tira o link de dentro de qualquer texto e arruma (sem https, com espaço etc.) */
+function pegaLink(txt){
+  txt = (txt||'').trim(); if(!txt) return '';
+  let m = txt.match(/https?:\/\/\S+/i);
+  if(m) return m[0].replace(/[),.;!?]+$/,'');
+  m = txt.match(/(?:www\.|m\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+\/\S*/i);
+  if(m) return 'https://' + m[0].replace(/[),.;!?]+$/,'');
+  return '';
+}
+const ytIdDe = u => (String(u).match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/|\/v\/)([\w-]{11})/) || [])[1] || null;
+async function mostrarYoutube(id, url){
+  const box = $('ytcard'); hideMsg('msg'); $('picker').style.display='none';
+  const v = {id, title:'Vídeo do YouTube', ch:'', dur:0};
+  const card = () => {
+    box.innerHTML = `<div class="ytc">
+      <div class="vth" style="background-image:url('${ythumb(id)}')"><span class="vplay" style="opacity:1;transform:none">▶</span></div>
+      <div class="ytc-info"><div class="vt">${esc(v.title)}</div><div class="va">${esc(v.ch||'YouTube')}</div>
+        <div class="vbtns" style="margin-top:12px">
+          <button class="play" id="ycPlay">▶ Assistir aqui</button>
+          <button class="dlall vdl" id="ycV">⬇ Baixar vídeo</button>
+          <button class="dlall vdl" id="ycA">🎵 Baixar MP3</button>
+        </div>
+        ${pcOK ? `<div class="ytc-ok">💻 PC conectado — vídeo na qualidade escolhida acima</div>`
+               : `<div class="ytc-warn">💻 Pra <b>baixar</b> do YouTube precisa do <b>Servidor KtTube</b> aberto no PC (mesmo Wi-Fi). Assistir funciona direto. <a href="#" id="ycCfg">Configurar ⚙️</a></div>`}
+      </div></div>`;
+    $('ycPlay').onclick = () => playVideo([v], 0);
+    $('ycV').onclick = () => { vQueue=[v]; vI=0; baixarVideo('video', $('q').value); };
+    $('ycA').onclick = () => { vQueue=[v]; vI=0; baixarVideo('audio'); };
+    const c = $('ycCfg'); if(c) c.onclick = ev => { ev.preventDefault(); $('cfgBtn').click(); };
+  };
+  card();
+  // título e canal (serviço aberto, sem chave)
+  try{ const d = await getJSON(`https://noembed.com/embed?url=${encodeURIComponent('https://www.youtube.com/watch?v='+id)}`, 6000);
+    if(d && d.title){ v.title = d.title; v.ch = d.author_name || ''; card(); } }catch{}
+  if(cfg.pc && !pcOK) pcCheck().then(ok => { if(ok) card(); });
+}
 $('form').onsubmit = async e => {
   e.preventDefault();
-  const url = $('url').value.trim(); if(!url) return;
+  $('ytcard').innerHTML = '';
+  const url = pegaLink($('url').value);
+  if(!url){ showMsg('msg', '🤔 Não achei um link aí. Cola o endereço do vídeo (ex: https://youtu.be/…)', 'info'); return; }
+  $('url').value = url;
+  const yid = ytIdDe(url);
+  if(yid) return mostrarYoutube(yid, url);
   hideMsg('msg'); $('picker').style.display='none';
   const icon = mode==='audio'?'🎵':'🎬';
   if(MEDIA_EXT.test(url)){ const n = decodeURIComponent(url.split('/').pop().split(/[?#]/)[0])||'arquivo'; return withFolder(icon+' '+n, '', d=>directDownload(url, n, icon, false, d)); }
@@ -3167,7 +3323,7 @@ if(isApp || matchMedia('(pointer:coarse)').matches || matchMedia('(prefers-reduc
 /* ================= INÍCIO ================= */
 const qs = new URLSearchParams(location.search);
 const shared = qs.get('url') || qs.get('text');
-if(shared){ const m = shared.match(/https?:\/\/\S+/); if(m){ $('url').value=m[0]; document.querySelector('.nav button[data-p=link]').click(); } }
+if(shared){ const l = pegaLink(shared); if(l){ $('url').value = l; document.querySelector('.nav button[data-p=link]').click(); setTimeout(() => $('form').requestSubmit ? $('form').requestSubmit() : $('go').click(), 600); } }
 document.querySelector('#genres .chip').classList.add('on');
 renderHist();
 go(viewHome);

@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "3.1",
+      "version": "3.3",
       "file": "kttube/kttube.html",
-      "sha256": "511df4a2c7e94a1cb8bd9c425bf293f37f1e3ee08d11039cc461c0b903812352",
-      "bytes": 239904,
-      "date": "2026-12-04",
-      "notes": "Tela cheia do vídeo corrigida: ocupa a tela toda, deita o celular sozinho, entra ao virar o celular, botão pra sair; Voltar sai da tela cheia"
+      "sha256": "b8f7d217637508aa5b60fef25428764947455e85cc2c91590fe84b4050d23c63",
+      "bytes": 249776,
+      "date": "2026-12-08",
+      "notes": "Músicas tocam sem PC pelo player oficial do YouTube (pula versões bloqueadas); Por link aceita qualquer link do YouTube com cartão de Assistir/Baixar"
     },
     "ktchef": {
       "name": "KtChef",
