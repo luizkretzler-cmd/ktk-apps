@@ -21,12 +21,12 @@
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "2.5",
+      "version": "2.6",
       "file": "ktchef/ktchef.html",
-      "sha256": "9f0254e475d052125e859f37c489b5e335113e9b13495ef3eaecf8cee906dc64",
-      "bytes": 5466307,
-      "date": "2026-12-04",
-      "notes": "Aviso de atualização na frente ao abrir (celular, TV e PC)"
+      "sha256": "06611ccfee8d0f012d5b3491eb78a23655ea9adef9890fc5489f2879be18a410",
+      "bytes": 5633698,
+      "date": "2026-12-08",
+      "notes": "Nova categoria Sorvetes (24: de pote, picolés e geladinhos, sorbets e fit, taças e caldas) + 42 receitas nas outras categorias + 4 fotos novas; 558 receitas"
     }
   }
 }
