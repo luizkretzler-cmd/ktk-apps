@@ -21,12 +21,12 @@
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "2.6",
+      "version": "2.7",
       "file": "ktchef/ktchef.html",
-      "sha256": "06611ccfee8d0f012d5b3491eb78a23655ea9adef9890fc5489f2879be18a410",
-      "bytes": 5633698,
+      "sha256": "6a4a3159e07b91c3faa773ed28cca4185c5d58c48c91209568da7830de5db738",
+      "bytes": 5744172,
       "date": "2026-12-08",
-      "notes": "Nova categoria Sorvetes (24: de pote, picolés e geladinhos, sorbets e fit, taças e caldas) + 42 receitas nas outras categorias + 4 fotos novas; 558 receitas"
+      "notes": "+12 receitas com lentilha (lentilha de Ano-Novo, mujadara, dal, hambúrguer, almôndegas, kibe, bolinho, bolonhesa, homus, creme e como cozinhar) + 4 fotos de sorvetes; 570 receitas"
     }
   }
 }
