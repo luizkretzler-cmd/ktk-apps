@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="3.5">
+<meta name="ktk-version" content="3.7">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -619,11 +619,14 @@
     #player:not(.full) #plShuf,#player:not(.full) #plRep,#player:not(.full) #plPrev,#player:not(.full) #plAdd,#player:not(.full) .pright{display:none}
     #player:not(.full) .pleft .art{width:46px;height:46px;border-radius:11px}
     #player:not(.full) .ppbig{width:44px;height:44px}
+    #player:not(.full) .pclose2{display:grid}
   }
   /* tela cheia ("tocando agora") */
   #player.full{inset:0;left:0;right:0;bottom:0;top:0;max-width:none;border-radius:0;border:0;padding:56px 22px calc(26px + env(safe-area-inset-bottom));
                display:flex;flex-direction:column;justify-content:center;overflow-y:auto;background:rgba(8,8,14,.88);animation:none}
   #player.full .pbg{opacity:.6;filter:blur(70px) saturate(1.7)}
+  #player .pclose:hover,#player .pclose2:hover,#player .pclose:focus-visible,#player .pclose2:focus-visible{background:#ff4d6d33;color:#ff8a98}
+  #player .pclose2{display:none}
   #player.full .pcollapse{display:grid!important;position:absolute;top:12px;left:50%;transform:translateX(-50%);width:46px;height:46px;background:rgba(255,255,255,.08)}
   #player.full .pcollapse svg{width:26px;height:26px}
   #player.full .pgrid{display:flex;flex-direction:column;gap:22px;max-width:540px;width:100%;margin:0 auto}
@@ -897,7 +900,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v3.5</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v3.7</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px;align-items:center"><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -968,7 +971,7 @@
 
   <h4><span>Downloads</span><button id="clr">limpar</button></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v3.5 · By KtK</div>
+  <div class="foot">KtTube v3.7 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -998,6 +1001,7 @@
         <button class="ppbig" id="plPP" title="Tocar / pausar (espaço)"></button>
         <button class="pbtn" id="plNext" title="Próxima (N)"></button>
         <button class="pbtn mode" id="plRep" title="Repetir (R)"></button>
+        <button class="pbtn pclose2" id="plClose2" title="Fechar o player"></button>
       </div>
       <div class="pseek"><span id="plCur">0:00</span><input type="range" class="kr" id="plSeek" min="0" max="1000" value="0"><span id="plDur">0:00</span></div>
     </div>
@@ -1012,6 +1016,7 @@
       <button class="pbtn" id="plSleep" title="Timer pra dormir"><span class="bdg" id="plSleepB"></span></button>
       <button class="pbtn" id="plDl" title="Baixar"></button>
       <button class="pbtn pexp" id="plExp" title="Tela cheia"></button>
+      <button class="pbtn pclose" id="plClose" title="Fechar o player"></button>
     </div>
   </div>
 </div>
@@ -1121,7 +1126,7 @@
 </div>
 
 <script>
-const VERSION = '3.5';
+const VERSION = '3.7';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -1281,6 +1286,7 @@ async function go(fn, push=true){
     const offline = navigator.onLine === false;
     const sandbox = location.protocol==='blob:' || location.protocol==='about:' || location.protocol==='data:' || window.self!==window.top;
     showMsg('sMsg', offline ? '📵 Você está sem internet.'
+      : /HTTP (5\d\d|429)/.test(e.message) ? `⏳ O site de onde vêm esses discos está sobrecarregado agora. Espera uns segundos e toca de novo.<br><button class="chip" onclick="go(stack[stack.length-1], false)">↻ Tentar de novo</button>`
       : `❌ A busca não conseguiu se conectar.<br>${sandbox ? '👉 Parece que o arquivo está aberto numa <b>pré-visualização</b> (dentro de outro app). Ela bloqueia a internet: <b>baixa o arquivo e abre no Chrome</b>.' : '👉 Se abriu por um app de arquivos ou leitor de HTML, ele pode bloquear a internet: <b>abre pelo Chrome</b>.'}<br><small style="opacity:.6">${esc(e.message)}</small>`);
   }
 }
@@ -1742,7 +1748,15 @@ async function downloadMany(list, d){
 /* ================= MUSICBRAINZ: cantor x conjunto + LPs / CDs / DVDs ================= */
 let mbChain = Promise.resolve();
 function mb(path){
-  const p = mbChain.then(()=>getJSON('https://musicbrainz.org/ws/2/' + path + (path.includes('?')?'&':'?') + 'fmt=json', 12000));
+  // o MusicBrainz responde 503 quando está cheio: espera um pouco e tenta de novo (até 2x), dentro da própria vez na fila
+  const url = 'https://musicbrainz.org/ws/2/' + path + (path.includes('?')?'&':'?') + 'fmt=json';
+  const task = async () => {
+    for(let i = 0; ; i++){
+      try{ return await getJSON(url, 12000); }
+      catch(e){ if(/HTTP (503|502|429)/.test(e.message) && i < 2){ await new Promise(r=>setTimeout(r, 2000 + i*2000)); continue; } throw e; }
+    }
+  };
+  const p = mbChain.then(task);
   mbChain = p.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r, 1100))); // respeita o limite de 1 pedido/seg
   return p;
 }
@@ -2002,10 +2016,11 @@ const IC = {
   dl: SV('<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>'),
   down: SV('<path d="M6 9l6 6 6-6"/>'),
   expand: SV('<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>'),
+  close: SV('<path d="M6 6l12 12M18 6L6 18"/>'),
   shrink: SV('<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/>')
 };
 const setIc = (id, n) => { $(id).firstElementChild?.tagName==='svg' ? $(id).firstElementChild.outerHTML = IC[n] : $(id).insertAdjacentHTML('afterbegin', IC[n]); };
-['plPrev:prev','plNext:next','plShuf:shuffle','plAdd:plus','plVolDn:minus','plVolUp:plusS','plQueue:queue','plSleep:moon','plDl:dl','plExp:expand','pCollapse:down','plFav:heart','plPP:play','plMute:vol','plRep:repeat']
+['plPrev:prev','plNext:next','plShuf:shuffle','plAdd:plus','plVolDn:minus','plVolUp:plusS','plQueue:queue','plSleep:moon','plDl:dl','plExp:expand','pCollapse:down','plFav:heart','plPP:play','plMute:vol','plRep:repeat','plClose:close','plClose2:close']
   .forEach(s => { const [id,n] = s.split(':'); setIc(id, n); });
 
 /* ===== tocar pelo player oficial do YouTube (funciona sem PC) =====
@@ -2203,6 +2218,16 @@ function toggleFull(force){
 }
 $('plArt').onclick = () => toggleFull(); $('plTx').onclick = () => toggleFull();
 $('plExp').onclick = () => toggleFull(); $('pCollapse').onclick = () => toggleFull(false);
+/* fechar o player: para a música e esconde (a fila continua guardada) */
+function closePlayer(){
+  try{ audio.pause(); }catch{}
+  try{ audio.removeAttribute('src'); }catch{}
+  toggleFull(false);
+  $('player').classList.remove('on'); document.body.classList.remove('hasplayer');
+  if('mediaSession' in navigator){ try{ navigator.mediaSession.playbackState = 'none'; }catch{} }
+  setPP('play');
+}
+$('plClose').onclick = $('plClose2').onclick = e => { e.stopPropagation(); closePlayer(); };
 
 /* fila */
 function renderQueue(){
@@ -3020,12 +3045,19 @@ async function pcDownload(body, name, icon, dest){
   const base = pcAddr(pcCfg());
   const el = addJob(name, icon); const info = el.querySelector('.s2'), bar = el.querySelector('.bar'), fill = bar.firstElementChild;
   info.textContent = '💻 pedindo pro PC…';
+  if(dest?.kind === 'pc'){ body = {...body, saveTo:{dir:dest.path, sub:dest.sub||'', name}}; el.querySelector('.s').textContent = icon + ' 📁 ' + destLabel(dest); }
   try{
     const r = await fetch(base + '/api/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}).then(x=>x.json());
     if(!r.id) throw new Error(r.error || 'o PC recusou');
     for(;;){
       await new Promise(res => setTimeout(res, 1000));
       const p = await getJSON(`${base}/api/progress?id=${r.id}`, 8000);
+      if(p.status === 'pronto' && p.saved){
+        bar.classList.remove('ind'); fill.style.width = '100%'; el.classList.add('done');
+        info.textContent = '✔ salvo em 📁 ' + destLabel(dest) + (p.size ? ' · ' + fmtSize(p.size) : '');
+        el.querySelector('.act').innerHTML = `<span title="${esc(p.saved)}" style="opacity:.6;font-size:11px">${esc(p.name||'')}</span>`;
+        addHist(p.name || name, icon); return;
+      }
       if(p.status === 'pronto'){
         el.remove();
         const nome = p.name || name;
@@ -3062,10 +3094,23 @@ const hasFS = !isApp && 'showDirectoryPicker' in window; // Chrome/Edge no PC
 const canFolders = isApp || hasFS;
 let folders = store.get('folders', null);
 if(!folders){ folders = isApp ? [{id:'f_mus',name:'Músicas',kind:'kt'},{id:'f_vid',name:'Vídeos',kind:'kt'}] : []; store.set('folders', folders); }
-folders = folders.filter(f => isApp ? f.kind!=='fs' : f.kind==='fs');
+folders = folders.filter(f => isApp ? (f.kind!=='fs' && f.kind!=='pc') : (f.kind==='fs' || f.kind==='pc'));
 const saveFolders = () => store.set('folders', folders);
 const destLabel = d => d.name + (d.sub ? ' / ' + d.sub : '');
-const fPath = f => f.kind==='kt' ? 'Downloads/KtTube/' + f.name : f.kind==='saf' ? 'Pasta do aparelho' : 'Pasta do computador';
+const fPath = f => f.kind==='kt' ? 'Downloads/KtTube/' + f.name : f.kind==='saf' ? 'Pasta do aparelho' : f.kind==='pc' ? f.path : 'Pasta do computador';
+/* app rodando no mesmo PC do Servidor KtTube: o próprio servidor salva direto na pasta (sem janela de "Salvar como" pra cada música) */
+const pcLocal = () => !isApp && pcOK && !!pcInfo.local;
+function visF(){
+  if(pcLocal()){
+    if(!folders.some(f=>f.kind==='pc') && pcInfo.home){
+      const sep = pcInfo.sep || '\\';
+      folders.push({id:'fpc_mus', name:'Músicas', kind:'pc', path: pcInfo.home + sep + 'Músicas'}, {id:'fpc_vid', name:'Vídeos', kind:'pc', path: pcInfo.home + sep + 'Vídeos'});
+      saveFolders();
+    }
+    return folders.filter(f=>f.kind==='pc');
+  }
+  return isApp ? folders : folders.filter(f=>f.kind==='fs');
+}
 
 /* IndexedDB pra guardar as pastas do PC (handles) */
 function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('kttube',1); r.onupgradeneeded=()=>r.result.createObjectStore('h'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
@@ -3107,7 +3152,8 @@ window.ktProg = (id, got, total, state, msg) => {
 let fState = null;
 function renderFolders(){
   const sel = fState?.sel;
-  $('fList').innerHTML = folders.length ? folders.map(f=>`
+  const vis = visF();
+  $('fList').innerHTML = vis.length ? vis.map(f=>`
     <div class="fitem ${f.id===sel?'on':''}" data-id="${f.id}"><span class="fi">${f.kind==='kt'?'📁':'📂'}</span>
       <div class="fx"><div class="fn">${esc(f.name)}</div><div class="fp">${esc(fPath(f))}</div></div>
       <button class="fdel" data-del="${f.id}" title="Remover da lista">🗑</button></div>`).join('')
@@ -3123,7 +3169,12 @@ $('fList').onclick = e => {
 };
 $('fAdd').onclick = async () => {
   const n = safeName($('fNew').value); if(!$('fNew').value.trim()) return $('fNew').focus();
-  if(hasFS){ // no PC: escolhe onde criar
+  if(pcLocal()){
+    const path = pcInfo.home + (pcInfo.sep||'\\') + n;
+    let f = folders.find(x=>x.kind==='pc' && x.path.toLowerCase()===path.toLowerCase());
+    if(!f){ f = {id:'f'+Date.now(), name:n, kind:'pc', path}; folders.push(f); saveFolders(); }
+    fState.sel = f.id;
+  } else if(hasFS){ // no PC: escolhe onde criar
     try{ const base = await showDirectoryPicker({mode:'readwrite'}); const h = await base.getDirectoryHandle(n, {create:true});
       const f = {id:'f'+Date.now(), name:n, kind:'fs'}; await hPut(f.id, h); folders.push(f); saveFolders(); fState.sel=f.id; }
     catch{ return; }
@@ -3136,6 +3187,16 @@ $('fAdd').onclick = async () => {
 };
 $('fPick').onclick = async () => {
   if(isApp){ try{ KtAndroid.pickFolder(); }catch{} return; }
+  if(pcLocal()){
+    const b = $('fPick'), old = b.textContent; b.textContent = '⏳ escolhe a pasta na janela que abriu no PC…';
+    try{
+      const r = await fetch(pcAddr(pcCfg()) + '/api/pickfolder', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'}).then(x=>x.json());
+      if(r.path){ let f = folders.find(x=>x.kind==='pc' && x.path===r.path);
+        if(!f){ f = {id:'f'+Date.now(), name: r.path.split(/[\\/]/).filter(Boolean).pop() || r.path, kind:'pc', path:r.path}; folders.push(f); saveFolders(); }
+        fState.sel = f.id; renderFolders(); }
+    }catch{ toast('⚠️ Não consegui abrir a janela de pastas do PC'); }
+    b.textContent = old; return;
+  }
   try{ const h = await showDirectoryPicker({mode:'readwrite'}); const f = {id:'f'+Date.now(), name:h.name, kind:'fs'};
     await hPut(f.id, h); folders.push(f); saveFolders(); fState.sel=f.id; renderFolders(); }catch{}
 };
@@ -3148,24 +3209,25 @@ function closeF(result){ $('fov').classList.remove('on'); const s=fState; fState
 $('fCancel').onclick = () => closeF(null);
 $('fov').onclick = e => { if(e.target.id==='fov') closeF(null); };
 $('fOk').onclick = () => {
-  const f = folders.find(x=>x.id===fState.sel);
+  const f = visF().find(x=>x.id===fState.sel);
   if(!f){ alert('Escolhe ou cria uma pasta primeiro.'); return; }
   if(fState.manage){ closeF(null); return; }
   store.set('fSubOn', $('fSub').checked);
   store.set('fAuto', $('fRemember').checked ? f.id : null);
   store.set('fLast', f.id);
   const subTxt = $('fSubName').value.trim();
-  closeF({id:f.id, name:f.name, kind:f.kind, uri:f.uri||'', sub: fState.sub && $('fSub').checked && subTxt ? safeName(subTxt) : ''});
+  closeF({id:f.id, name:f.name, kind:f.kind, uri:f.uri||'', path:f.path||'', sub: fState.sub && $('fSub').checked && subTxt ? safeName(subTxt) : ''});
 };
 /* pergunta a pasta (ou usa a fixa) */
 function askFolder(what, sub, manage=false, batch=false){
-  if(!canFolders) return Promise.resolve(undefined); // navegador do celular: vai pra Downloads
+  if(!canFolders && !pcLocal()) return Promise.resolve(undefined); // navegador do celular: vai pra Downloads
   const auto = store.get('fAuto', null);
-  if(!manage && auto){ const f = folders.find(x=>x.id===auto);
-    if(f) return Promise.resolve({id:f.id, name:f.name, kind:f.kind, uri:f.uri||'', sub: sub && (batch || store.get('fSubOn', true)) ? safeName(sub) : ''}); }
+  if(!manage && auto){ const f = visF().find(x=>x.id===auto);
+    if(f) return Promise.resolve({id:f.id, name:f.name, kind:f.kind, uri:f.uri||'', path:f.path||'', sub: sub && (batch || store.get('fSubOn', true)) ? safeName(sub) : ''}); }
   return new Promise(resolve => {
-    fState = {resolve, sub, manage, sel: store.get('fLast', null) || folders[0]?.id};
-    if(!folders.some(x=>x.id===fState.sel)) fState.sel = folders[0]?.id;
+    const vis = visF();
+    fState = {resolve, sub, manage, sel: store.get('fLast', null) || vis[0]?.id};
+    if(!vis.some(x=>x.id===fState.sel)) fState.sel = vis[0]?.id;
     $('fTitle').textContent = manage ? '📁 Minhas pastas' : '📁 Salvar em qual pasta?';
     $('fWhat').textContent = manage ? 'Cria, escolhe ou remove as pastas onde o KtTube salva.' : what;
     $('fSubRow').style.display = $('fSubBox').style.display = !manage && sub ? '' : 'none';
@@ -3176,6 +3238,7 @@ function askFolder(what, sub, manage=false, batch=false){
     $('fCancel').style.display = manage ? 'none' : '';
     $('fOk').textContent = manage ? 'Pronto' : '⬇ Baixar aqui';
     $('fPick').textContent = isApp ? '📂 Escolher outra pasta do celular (cartão SD, Música…)' : '📂 Escolher pasta do computador';
+    $('fNew').placeholder = pcLocal() ? 'Nova pasta (dentro de Downloads/KtTube)' : $('fNew').placeholder;
     $('fNote').style.display = 'none';
     renderFolders(); $('fov').classList.add('on');
   });
@@ -3188,12 +3251,16 @@ async function withFolder(what, sub, fn, batch=false){
   return fn(d);
 }
 $('fldBtn').onclick = () => {
-  if(!canFolders){ alert('📁 No navegador do celular os arquivos vão direto pra pasta Downloads.\n\nPra escolher e criar pastas, usa o app (APK) do KtTube — ou o Chrome no computador.'); return; }
+  if(!canFolders && !pcLocal()){ alert('📁 No navegador do celular os arquivos vão direto pra pasta Downloads.\n\nPra escolher e criar pastas, usa o app (APK) do KtTube — ou o Chrome no computador.'); return; }
   store.set('fAuto', null); askFolder('', '', true);
 };
 
 /* ================= DOWNLOAD COM PROGRESSO ================= */
 async function directDownload(src, name, icon='⬇', preferOpen=false, dest){
+  if(dest?.kind === 'pc'){
+    if(pcLocal() && !/\/api\/file\?/.test(src)) return pcDownload({url:src, kind: /\.(mp4|webm|mkv|mov)$/i.test(name) ? 'video' : 'audio'}, name, icon, dest);
+    if(!pcLocal()) dest = undefined; // servidor fechou: vai pra Downloads
+  }
   const el = addJob(name, icon);
   const info = el.querySelector('.s2'), bar = el.querySelector('.bar'), fill = bar.firstElementChild;
   if(dest) el.querySelector('.s').textContent = icon + ' 📁 ' + destLabel(dest);
