@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.35",
+      "version": "1.36",
       "file": "cineleve/cineleve.html",
-      "sha256": "ddebb71762563735e3fdc92e0b2d7332eb4ab23dc1c8a2f7abe5aa88a2394b94",
-      "bytes": 225045,
-      "date": "2026-12-07",
-      "notes": "Séries: o próximo episódio usa a mesma fonte do anterior e só procura em todos os addons se ela não tocar"
+      "sha256": "dec2bb1056197cd16659c0c4578ad83e543e6c7ef470c4340bfd15173c298986",
+      "bytes": 226248,
+      "date": "2026-12-09",
+      "notes": "Próximo episódio: se a fonte der erro em tela cheia, troca sozinho para outra (sem travar no 'Aperte OK')"
     },
     "kttube": {
       "name": "KtTube",
