@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="3.4">
+<meta name="ktk-version" content="3.5">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -897,7 +897,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v3.4</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v3.5</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px;align-items:center"><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -968,7 +968,7 @@
 
   <h4><span>Downloads</span><button id="clr">limpar</button></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v3.4 · By KtK</div>
+  <div class="foot">KtTube v3.5 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -1121,7 +1121,7 @@
 </div>
 
 <script>
-const VERSION = '3.4';
+const VERSION = '3.5';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -1734,7 +1734,7 @@ async function downloadMany(list, d){
   await Promise.all([worker(), worker()]);
   if(quiet && semVersao){
     const msg = ok ? `✔ ${ok} baixada${ok>1?'s':''} grátis · ${semVersao} só com o PC ligado` : `💻 Nenhuma dessas tem versão grátis: pra baixar, liga o Servidor KtTube no PC`;
-    toast(msg); showMsg('sMsg', msg + (cfg.pc ? '' : ' <button class="chip" onclick="$(\'cfgBtn\').click()">⚙️ Configurar PC</button>'), ok ? 'info' : 'err');
+    toast(msg); showMsg('sMsg', msg + (pcCfg() ? '' : ' <button class="chip" onclick="$(\'cfgBtn\').click()">⚙️ Configurar PC</button>'), ok ? 'info' : 'err');
   }
 }
 
@@ -2111,7 +2111,7 @@ async function playCurrent(skip){
   if(my !== playToken) return;
   if(!full){
     setPP('play');
-    showMsg('sMsg', `❌ "<b>${esc(t.title)}</b>" não liberou pra tocar aqui (quem postou bloqueou fora do YouTube) e os servidores públicos estão fora. ${cfg.pc ? (pcOK ? '' : '💻 Seu PC está desconectado: abre o Servidor KtTube.') : '💡 Com o <b>Servidor KtTube no PC</b> ligado, toca tudo completo (⚙️).'} <button class="chip" style="margin-left:6px" onclick="outageUntil=0;playCurrent()">↻ Tentar de novo</button>`, 'err');
+    showMsg('sMsg', `❌ "<b>${esc(t.title)}</b>" não liberou pra tocar aqui (quem postou bloqueou fora do YouTube) e os servidores públicos estão fora. ${pcCfg() ? (pcOK ? '' : '💻 Seu PC está desconectado: abre o Servidor KtTube.') : '💡 Com o <b>Servidor KtTube no PC</b> ligado, toca tudo completo (⚙️).'} <button class="chip" style="margin-left:6px" onclick="outageUntil=0;playCurrent()">↻ Tentar de novo</button>`, 'err');
     toast('❌ Música indisponível no momento');
     return;
   }
@@ -2850,7 +2850,7 @@ window.ktBack = () => {
 };
 
 updModes(); applyVol(); updSleep();
-setTimeout(() => { updPc(); if(cfg.pc) pcCheck(); }, 50);
+setTimeout(() => { updPc(); if(pcCfg()) pcCheck(); }, 50);
 
 /* ================= BAIXAR MÚSICA ================= */
 async function downloadTrack(t, dest, quiet=false){
@@ -2867,7 +2867,7 @@ async function downloadTrack(t, dest, quiet=false){
     }
     if(quiet) return false;
     failJob(job, 'Essa não tem versão grátis. Pra baixar, precisa do Servidor KtTube no PC (ouvir funciona sem ele).');
-    if(cfg.pc) toast('💻 Seu PC está desconectado: abre o Servidor KtTube'); else toast('💻 Essa música só baixa com o Servidor KtTube no PC (⚙️)');
+    if(pcCfg()) toast('💻 Seu PC está desconectado: abre o Servidor KtTube'); else toast('💻 Essa música só baixa com o Servidor KtTube no PC (⚙️)');
     return false;
   }
   job = addJob(base, '🎵'); job.querySelector('.s2').textContent = 'procurando a música completa…';
@@ -2936,7 +2936,7 @@ async function mostrarYoutube(id, url){
   // título e canal (serviço aberto, sem chave)
   try{ const d = await getJSON(`https://noembed.com/embed?url=${encodeURIComponent('https://www.youtube.com/watch?v='+id)}`, 6000);
     if(d && d.title){ v.title = d.title; v.ch = d.author_name || ''; card(); } }catch{}
-  if(cfg.pc && !pcOK) pcCheck().then(ok => { if(ok) card(); });
+  if(pcCfg() && !pcOK) pcCheck().then(ok => { if(ok) card(); });
 }
 $('form').onsubmit = async e => {
   e.preventDefault();
@@ -2983,8 +2983,10 @@ function traduz(c){
 /* ================= SEU PC COMO SERVIDOR ================= */
 let pcOK = false, pcInfo = {};
 const pcAddr = s => { s = (s||'').trim().replace(/\/+$/,''); if(!s) return ''; if(!/^https?:\/\//i.test(s)) s = 'http://' + s; if(!/:\d+$/.test(s.replace(/^https?:\/\//,''))) s += ':8765'; return s; };
+/* no PC (app do Windows ou navegador do computador) tenta o servidor local sozinho, sem precisar configurar */
+function pcCfg(){ return cfg.pc || ((!window.KtAndroid && !/Android|iPhone|iPad|Mobi|SmartTV|Tizen|Web0S/i.test(navigator.userAgent)) ? '127.0.0.1:8765' : ''); }
 async function pcCheck(avisar=false){
-  const base = pcAddr(cfg.pc);
+  const base = pcAddr(pcCfg());
   if(!base){ pcOK = false; updPc(); return false; }
   try{ const d = await getJSON(base + '/api/status', 3500); pcOK = d?.app === 'kttube-pc'; pcInfo = d||{}; }
   catch{ pcOK = false; }
@@ -2993,7 +2995,7 @@ async function pcCheck(avisar=false){
   if(pcOK){ outageUntil = 0; store.set('outage', 0); }
   return pcOK;
 }
-function updPc(){ document.body.classList.toggle('pcon', pcOK); $('pcBadge').classList.toggle('on', pcOK); $('pcBadge').style.display = cfg.pc ? 'inline-block' : 'none'; $('pcBadge').title = pcOK ? `PC conectado: ${pcInfo.pc||''}` : 'PC desconectado'; }
+function updPc(){ document.body.classList.toggle('pcon', pcOK); $('pcBadge').classList.toggle('on', pcOK); $('pcBadge').style.display = pcCfg() ? 'inline-block' : 'none'; $('pcBadge').title = pcOK ? `PC conectado: ${pcInfo.pc||''}` : 'PC desconectado'; }
 $('pcBadge').onclick = () => $('cfgBtn').click();
 $('tPc').onclick = async () => {
   const o = $('oPc'), base = pcAddr($('cfgPc').value); if(!base) return o.textContent = 'Coloca o endereço que aparece na janela do servidor.';
@@ -3002,12 +3004,12 @@ $('tPc').onclick = async () => {
     o.innerHTML = d?.app==='kttube-pc' ? `<span style="color:var(--ok)">✔ Achei! ${esc(d.pc||'PC')} · servidor v${esc(d.version)} · ${d.ffmpeg?'MP3 ok':'sem ffmpeg'}</span>` : '⚠️ Respondeu, mas não é o servidor do KtTube.'; }
   catch{ o.innerHTML = '<span style="color:#ff8a98">✖ Não achei. Confere: servidor aberto, mesmo Wi-Fi, firewall liberado (redes privadas).</span>'; }
 };
-setInterval(() => { if(cfg.pc) pcCheck(); }, 45000);
-document.addEventListener('visibilitychange', () => { if(!document.hidden && cfg.pc) pcCheck(); });
+setInterval(() => { if(pcCfg()) pcCheck(); }, 45000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden && pcCfg()) pcCheck(); });
 
 /* tocar pelo PC */
 async function pcResolve(t){
-  const base = pcAddr(cfg.pc);
+  const base = pcAddr(pcCfg());
   const p = t.vid ? `id=${encodeURIComponent(t.vid)}` : `q=${encodeURIComponent(`${t.artist} ${t.title}`)}&dur=${t.dur||0}`;
   const d = await getJSON(`${base}/api/resolve?${p}`, 30000);
   if(!d?.key) throw new Error(d?.error || 'pc falhou');
@@ -3015,7 +3017,7 @@ async function pcResolve(t){
 }
 /* baixar pelo PC: o PC baixa/converte e depois o app puxa o arquivo pra pasta escolhida */
 async function pcDownload(body, name, icon, dest){
-  const base = pcAddr(cfg.pc);
+  const base = pcAddr(pcCfg());
   const el = addJob(name, icon); const info = el.querySelector('.s2'), bar = el.querySelector('.bar'), fill = bar.firstElementChild;
   info.textContent = '💻 pedindo pro PC…';
   try{
@@ -3220,7 +3222,11 @@ async function directDownload(src, name, icon='⬇', preferOpen=false, dest){
     el.classList.add('done'); info.textContent='✔ pronto · '+fmtSize(blob.size);
     el.querySelector('.act').innerHTML = `<a href="${link}" download="${esc(name)}">⬇ Salvar de novo</a>`;
     addHist(name, icon);
-  }catch{ fallbackOpen(el, src, name, icon); }
+  }catch(e){
+    // servidor respondeu com erro (403/502…): o link morreu, abrir no navegador só criaria abas de erro
+    if(/^HTTP \d/.test(e?.message||'') || /videoplayback|\/latest_version\?/.test(src)){ failJob(el, 'O servidor recusou esse download ('+(e?.message||'erro')+'). Liga o Servidor KtTube no PC pra baixar.'); return; }
+    fallbackOpen(el, src, name, icon);
+  }
 }
 function fallbackOpen(el, src, name, icon){
   const bar=el.querySelector('.bar'); bar.classList.remove('ind'); bar.firstElementChild.style.width='100%';

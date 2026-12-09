@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "3.4",
+      "version": "3.5",
       "file": "kttube/kttube.html",
-      "sha256": "2aa2ee9d50496de1c8161e46519926be5ff5565c416ff4f9231e592d05584575",
-      "bytes": 254167,
+      "sha256": "4038b4f3a03ef6981e141f8b5d4d3d2889a88f9bd1e38633cccb1776d62492ee",
+      "bytes": 254786,
       "date": "2026-12-09",
-      "notes": "Baixa grátis do Internet Archive sem PC quando a música existe lá; botão de baixar mostra 'grátis' ou 💻; suporte ao Tailscale pra usar o PC fora de casa"
+      "notes": "No PC acha o Servidor KtTube sozinho; downloads que falham não abrem mais abas de erro"
     },
     "ktchef": {
       "name": "KtChef",
