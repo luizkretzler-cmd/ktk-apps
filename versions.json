@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "3.5",
+      "version": "3.7",
       "file": "kttube/kttube.html",
-      "sha256": "4038b4f3a03ef6981e141f8b5d4d3d2889a88f9bd1e38633cccb1776d62492ee",
-      "bytes": 254786,
+      "sha256": "77fa19c59f9588041b00e1ddb4d127b8104f60ed6b6d31c39b9fbb0908fa623f",
+      "bytes": 259122,
       "date": "2026-12-09",
-      "notes": "No PC acha o Servidor KtTube sozinho; downloads que falham não abrem mais abas de erro"
+      "notes": "Botão de fechar o player; no PC baixa várias músicas direto na mesma pasta pelo Servidor KtTube (sem janela pra cada uma); discos do MusicBrainz tentam de novo quando o site está cheio"
     },
     "ktchef": {
       "name": "KtChef",
