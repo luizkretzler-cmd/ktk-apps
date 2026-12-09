@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "3.3",
+      "version": "3.4",
       "file": "kttube/kttube.html",
-      "sha256": "b8f7d217637508aa5b60fef25428764947455e85cc2c91590fe84b4050d23c63",
-      "bytes": 249776,
-      "date": "2026-12-08",
-      "notes": "Músicas tocam sem PC pelo player oficial do YouTube (pula versões bloqueadas); Por link aceita qualquer link do YouTube com cartão de Assistir/Baixar"
+      "sha256": "2aa2ee9d50496de1c8161e46519926be5ff5565c416ff4f9231e592d05584575",
+      "bytes": 254167,
+      "date": "2026-12-09",
+      "notes": "Baixa grátis do Internet Archive sem PC quando a música existe lá; botão de baixar mostra 'grátis' ou 💻; suporte ao Tailscale pra usar o PC fora de casa"
     },
     "ktchef": {
       "name": "KtChef",

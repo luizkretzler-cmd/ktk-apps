@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="3.3">
+<meta name="ktk-version" content="3.4">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -390,6 +390,12 @@
   .song.playing .t{color:#ff6b86}
   .song .dl{background:transparent;border:1px solid var(--line);border-radius:12px;width:40px;height:40px;color:var(--mut);transition:.2s}
   .song .dl:hover,.song .dl:active{background:var(--grad);border-color:transparent;color:#fff}
+  .song .dl{position:relative}
+  .song .dl.free{border-color:#2fbf71;color:#2fbf71}
+  .song .dl.free::after{content:'grátis';position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font-size:8.5px;font-weight:700;background:#2fbf71;color:#fff;border-radius:6px;padding:0 4px;line-height:13px}
+  body:not(.pcon) .song .dl:not(.free)::after{content:'💻';position:absolute;top:-6px;right:-6px;font-size:11px;background:#1d1d24;border-radius:50%;width:17px;height:17px;display:grid;place-items:center;border:1px solid var(--line)}
+  .song .dl.iafree{border-color:#2fbf71;color:#2fbf71}
+  .song .dl.iafree::after{content:'grátis'!important;top:auto!important;right:auto!important;bottom:-7px;left:50%;transform:translateX(-50%);font-size:8.5px;font-weight:700;background:#2fbf71!important;color:#fff;border-radius:6px!important;padding:0 4px;line-height:13px;width:auto!important;height:auto!important;border:0!important;display:block!important}
   .song .num{font-weight:700}
 
   /* capa grande de álbum / artista */
@@ -891,7 +897,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v3.3</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v3.4</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px;align-items:center"><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -962,7 +968,7 @@
 
   <h4><span>Downloads</span><button id="clr">limpar</button></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v3.3 · By KtK</div>
+  <div class="foot">KtTube v3.4 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -1089,9 +1095,9 @@
 <div class="ov" id="ov">
   <div class="sheet">
     <h3>💻 Seu PC como servidor</h3>
-    <p>Com o programa <b>Servidor KtTube</b> aberto no seu PC, o app <b>toca músicas completas</b>, <b>baixa MP3</b>, <b>baixa vídeos</b> e baixa por link — tudo pela internet da sua casa. Celular/TV no mesmo Wi-Fi do PC.</p>
+    <p>Com o programa <b>Servidor KtTube</b> aberto no seu PC, o app <b>toca músicas completas</b>, <b>baixa MP3</b>, <b>baixa vídeos</b> e baixa por link — tudo pela internet da sua casa. Celular/TV no mesmo Wi-Fi do PC, <b>ou de qualquer lugar com o Tailscale</b> (grátis, explicado no LEIA-ME do servidor: aí você usa o endereço 100.x.x.x).</p>
     <label>Endereço que aparece na janela do servidor</label>
-    <input id="cfgPc" placeholder="ex: 192.168.0.15:8765" inputmode="url">
+    <input id="cfgPc" placeholder="ex: 192.168.0.15:8765 ou 100.x.x.x:8765" inputmode="url">
     <div class="btns"><button class="test" id="tPc">Testar PC</button></div>
     <div class="out" id="oPc"></div>
     <label style="margin-top:14px">Qualidade dos vídeos baixados</label>
@@ -1115,7 +1121,7 @@
 </div>
 
 <script>
-const VERSION = '3.3';
+const VERSION = '3.4';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -1297,7 +1303,7 @@ function trackRows(tracks, numbered=false, plId=null){
       <div class="tx"><div class="t">${esc(t.title)}${isFav(t)?' <span class="hfav">♥</span>':''}</div><div class="a">${esc(t.artist)}${t.dur?' · '+fmtT(t.dur):''}</div></div>
       <button class="addpl" title="Adicionar à playlist / fila">＋</button>
       ${plId ? '<button class="rmpl" title="Tirar da playlist">✕</button>' : ''}
-      <button class="dl" title="Baixar">⬇</button>
+      <button class="dl${t.src==='ia'?' free':''}" title="${t.src==='ia'?'Baixar (grátis, sem PC)':'Baixar'}">⬇</button>
     </div>`; }).join('') + `</div>`;
 }
 const tileAlbum = a => `<button class="tile" onclick="openAlbum('${a.id}')"><div class="img" style="background-image:url('${esc(a.cover)}')">${a.type==='compile'?'<span class="fmt col">COLETÂNEA</span>':''}${a.n>=20?`<span class="ntr ${a.n>=80?'mega':''}">${a.n} músicas</span>`:''}</div><div class="t">${esc(a.title)}</div><div class="a">${esc(a.artist)}${a.year?' · '+a.year:''}</div></button>`;
@@ -1357,6 +1363,30 @@ async function iaResolve(t){
   if(!f) throw new Error('sem mp3');
   const len = String(f.length||''); t.dur = len.includes(':') ? len.split(':').reduce((a,b)=>a*60+(+b),0) : Math.round(+len||0);
   return {url:`https://archive.org/download/${encodeURIComponent(t.ia)}/${encodeURIComponent(f.name)}`, ext:'mp3', inst:'ia', yt:null};
+}
+/* acha a mesma música no Internet Archive (grátis, baixa sem PC). Só aceita se título E artista baterem. */
+async function iaFind(t){
+  if(t.src === 'ia') return t;
+  const key = nrm(t.artist) + '|' + nrm(t.title);
+  const memo = store.get('iaFind', {});
+  if(key in memo && Date.now() - memo[key].t < 30*864e5) return memo[key].d ? iaTrack(memo[key].d) : null;
+  const tit = nrm(String(t.title).replace(/\(.*?\)|\[.*?\]| - .*$/g,''));
+  const artW = nrm(t.artist).split(' ').filter(w=>w.length>2 && !['and','the','dos','das','del','com'].includes(w));
+  if(!tit || !artW.length) return null;
+  let found = null;
+  try{
+    const words = tit.split(' ').filter(w=>w.length>1).slice(0,6).join(' ');
+    const u = 'https://archive.org/advancedsearch.php?' + new URLSearchParams([['q', `collection:78rpm AND mediatype:audio AND title:(${words})`],['fl[]','identifier'],['fl[]','title'],['fl[]','creator'],['fl[]','year'],['rows',50],['output','json']]);
+    const d = await getJSON(u, 10000);
+    found = (d.response?.docs||[]).find(x => {
+      const xt = nrm(iaTitle(x.title)), xc = nrm([].concat(x.creator||[]).join(' '));
+      return (xt === tit || xt.startsWith(tit+' ') || tit.startsWith(xt+' ') || (tit.includes(' ') && (' '+xt+' ').includes(' '+tit+' '))) && artW.some(w => xc.split(' ').includes(w));
+    }) || null;
+  }catch{ return null; } // erro de rede: não guarda, tenta de novo depois
+  memo[key] = {t:Date.now(), d: found && {identifier:found.identifier, title:found.title, creator:found.creator, year:found.year}};
+  const ks = Object.keys(memo); if(ks.length > 3000) ks.slice(0, ks.length-3000).forEach(x=>delete memo[x]);
+  store.set('iaFind', memo);
+  return found ? iaTrack(found) : null;
 }
 let antigasFiltro = 0;
 async function viewAntigas(){
@@ -1698,9 +1728,14 @@ window.downloadAll = btn => {
 /* baixa uma lista, 2 por vez */
 async function downloadMany(list, d){
   toast(`⬇ Baixando ${list.length} música${list.length>1?'s':''}${d?.sub?` em 📁 ${esc(d.sub)}`:''}`);
-  let i = 0;
-  const worker = async () => { while(i < list.length){ const t = list[i++]; try{ await downloadTrack(t, d); }catch{} } };
+  let i = 0, ok = 0, semVersao = 0;
+  const quiet = !pcOK;
+  const worker = async () => { while(i < list.length){ const t = list[i++]; try{ (await downloadTrack(t, d, quiet)) ? ok++ : semVersao++; }catch{ semVersao++; } } };
   await Promise.all([worker(), worker()]);
+  if(quiet && semVersao){
+    const msg = ok ? `✔ ${ok} baixada${ok>1?'s':''} grátis · ${semVersao} só com o PC ligado` : `💻 Nenhuma dessas tem versão grátis: pra baixar, liga o Servidor KtTube no PC`;
+    toast(msg); showMsg('sMsg', msg + (cfg.pc ? '' : ' <button class="chip" onclick="$(\'cfgBtn\').click()">⚙️ Configurar PC</button>'), ok ? 'info' : 'err');
+  }
 }
 
 
@@ -2818,12 +2853,26 @@ updModes(); applyVol(); updSleep();
 setTimeout(() => { updPc(); if(cfg.pc) pcCheck(); }, 50);
 
 /* ================= BAIXAR MÚSICA ================= */
-async function downloadTrack(t, dest){
+async function downloadTrack(t, dest, quiet=false){
   const base = safeName(`${t.artist} - ${t.title}`);
-  if(pcOK && t.src !== 'ia') return pcDownload({q:`${t.artist} ${t.title}`, dur:t.dur||0, kind:'audio'}, base + '.mp3', '🎵', dest);
-  const job = addJob(base, '🎵'); job.querySelector('.s2').textContent = 'procurando a música completa…';
+  if(pcOK && t.src !== 'ia'){ await pcDownload({q:`${t.artist} ${t.title}`, dur:t.dur||0, kind:'audio'}, base + '.mp3', '🎵', dest); return true; }
+  let job = null;
+  if(t.src !== 'ia'){
+    if(!quiet){ job = addJob(base, '🎵'); job.querySelector('.s2').textContent = 'procurando uma versão grátis no Internet Archive…'; }
+    const ia = await iaFind(t);
+    if(ia){
+      document.querySelectorAll(`.song[data-id="${CSS.escape(t.id)}"] .dl`).forEach(b=>b.classList.add('iafree'));
+      job?.remove();
+      try{ const f = await iaResolve(ia); await directDownload(f.url, base + '.mp3', '🎵', false, dest); return true; }catch{ if(quiet) return false; job = addJob(base, '🎵'); failJob(job, 'O Internet Archive não respondeu agora. Tenta de novo daqui a pouco.'); return false; }
+    }
+    if(quiet) return false;
+    failJob(job, 'Essa não tem versão grátis. Pra baixar, precisa do Servidor KtTube no PC (ouvir funciona sem ele).');
+    if(cfg.pc) toast('💻 Seu PC está desconectado: abre o Servidor KtTube'); else toast('💻 Essa música só baixa com o Servidor KtTube no PC (⚙️)');
+    return false;
+  }
+  job = addJob(base, '🎵'); job.querySelector('.s2').textContent = 'procurando a música completa…';
   const full = await resolveFull(t, new Set(['yt']), true);
-  if(!full){ failJob(job, `Não baixou: sem o Servidor KtTube no PC não dá pra baixar do YouTube (tocar funciona)${dest?.name?` (a pasta 📁 ${destLabel(dest)} já está criada)`:''}.`); return; }
+  if(!full){ failJob(job, `Não baixou: o Internet Archive não respondeu agora${dest?.name?` (a pasta 📁 ${destLabel(dest)} já está criada)`:''}.`); return false; }
   if(cfg.api && t.src !== 'ia'){
     try{
       job.querySelector('.s2').textContent = 'convertendo pra MP3…';
@@ -2832,7 +2881,8 @@ async function downloadTrack(t, dest){
     }catch{}
   }
   job.remove();
-  return directDownload(full.url, `${base}.${full.ext}`, '🎵', false, dest);
+  await directDownload(full.url, `${base}.${full.ext}`, '🎵', false, dest);
+  return true;
 }
 
 /* ================= BAIXAR POR LINK (cobalt) ================= */
@@ -2943,7 +2993,7 @@ async function pcCheck(avisar=false){
   if(pcOK){ outageUntil = 0; store.set('outage', 0); }
   return pcOK;
 }
-function updPc(){ $('pcBadge').classList.toggle('on', pcOK); $('pcBadge').style.display = cfg.pc ? 'inline-block' : 'none'; $('pcBadge').title = pcOK ? `PC conectado: ${pcInfo.pc||''}` : 'PC desconectado'; }
+function updPc(){ document.body.classList.toggle('pcon', pcOK); $('pcBadge').classList.toggle('on', pcOK); $('pcBadge').style.display = cfg.pc ? 'inline-block' : 'none'; $('pcBadge').title = pcOK ? `PC conectado: ${pcInfo.pc||''}` : 'PC desconectado'; }
 $('pcBadge').onclick = () => $('cfgBtn').click();
 $('tPc').onclick = async () => {
   const o = $('oPc'), base = pcAddr($('cfgPc').value); if(!base) return o.textContent = 'Coloca o endereço que aparece na janela do servidor.';
