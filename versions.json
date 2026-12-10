@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "3.8",
+      "version": "3.9",
       "file": "kttube/kttube.html",
-      "sha256": "de66aefa31c9713b580b1425498f14c635fc12aea9db1f6e35e27f08beaaf5d8",
-      "bytes": 260776,
+      "sha256": "c0661ebe9dfe0d274509681ef18a9be3eb444ba563ef6979534b07f7b7c73ada",
+      "bytes": 262412,
       "date": "2026-12-10",
-      "notes": "TV: botão Tocando agora e atalhos do controle (Menu, Info, coloridos, 0) pra ir direto ao player; player não encavala mais em telas médias"
+      "notes": "TV: player em tela cheia lado a lado sem travar a música, sem botões de download e sem Por link; fundo do player mais leve"
     },
     "ktchef": {
       "name": "KtChef",
