@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "3.9",
+      "version": "4.0",
       "file": "kttube/kttube.html",
-      "sha256": "c0661ebe9dfe0d274509681ef18a9be3eb444ba563ef6979534b07f7b7c73ada",
-      "bytes": 262412,
+      "sha256": "84b2722da68a1a1653bec00672fab9aa809db895e697d6338503b6461266a45e",
+      "bytes": 263620,
       "date": "2026-12-10",
-      "notes": "TV: player em tela cheia lado a lado sem travar a música, sem botões de download e sem Por link; fundo do player mais leve"
+      "notes": "TV muito mais leve: sem animações contínuas, sem desfoque no player e vídeo do YouTube escondido em qualidade baixa (a música não engasga ao navegar)"
     },
     "ktchef": {
       "name": "KtChef",
