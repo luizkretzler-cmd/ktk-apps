@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="4.0">
+<meta name="ktk-version" content="4.1">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -747,6 +747,7 @@
   /* TV: o vídeo do YouTube fica escondido e pequeno (o YouTube manda qualidade baixa = a TV decodifica bem menos) */
   html.tv #ytaWrap,html.tv #player.yt #ytaWrap{opacity:0!important;border-radius:0;inset:auto;left:0;top:0;width:200px;height:113px}
   html.tv input.kr{transition:none}
+  html.tv,html.tv *{scroll-behavior:auto!important}
   /* TV: animações que ficam rodando sem parar (equalizador da música tocando, brilho do logo) repintam a tela o tempo todo */
   html.tv *,html.tv *::before,html.tv *::after{animation-iteration-count:1!important}
   html.tv .spin,html.tv .bar.ind div{animation-iteration-count:infinite!important}
@@ -944,7 +945,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v4.0</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v4.1</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px;align-items:center"><button class="tvpl" id="tvPl" title="Ir pro player">🎵 Tocando agora</button><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -1015,7 +1016,7 @@
 
   <h4 id="dlHead"><span>Downloads</span><button id="clr">limpar</button></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v4.0 · By KtK</div>
+  <div class="foot">KtTube v4.1 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -1170,7 +1171,7 @@
 </div>
 
 <script>
-const VERSION = '4.0';
+const VERSION = '4.1';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -2731,6 +2732,11 @@ window.ktMedia = k => {   // teclas de mídia do controle (vêm do Android)
 if(isTV){
   document.documentElement.classList.add('tv');
   document.body.classList.add('lite');
+  // na TV nenhuma rolagem é animada (cada quadro da animação repintava a tela e o som engasgava)
+  const semAnim = f => function(a, b){ if(a && typeof a === 'object') a = {...a, behavior:'auto'}; return f.call(this, a, b); };
+  window.scrollTo = semAnim(window.scrollTo); window.scrollBy = semAnim(window.scrollBy);
+  Element.prototype.scrollTo = semAnim(Element.prototype.scrollTo); Element.prototype.scrollBy = semAnim(Element.prototype.scrollBy);
+  Element.prototype.scrollIntoView = semAnim(Element.prototype.scrollIntoView);
   const FOC = 'a[href],button,input,select,[tabindex]:not([tabindex="-1"])';
   // linhas de música, itens da fila, pastas etc. viram "focáveis"
   const makeFocusable = root => root.querySelectorAll('.song,.qitem,.vnx,.fitem,.gcard').forEach(e => { if(!e.hasAttribute('tabindex')) e.tabIndex = 0; });
@@ -2742,17 +2748,19 @@ if(isTV){
     if($('player').classList.contains('full')) return $('player');
     return document.body;
   };
-  const vis = e => {
-    if(e.disabled || e.closest('[hidden]')) return false;
-    if(e.closest('.gov:not(.on),.ov:not(.on),.vov:not(.on)')) return false;
-    if(e.tagName==='IFRAME') return false;
-    const r = e.getBoundingClientRect(); if(r.width < 6 || r.height < 6) return false;
+  // versão leve: na TV cada tecla percorria centenas de elementos calculando estilo, e isso engasgava a música
+  const vis = (e, r = e.getBoundingClientRect()) => {
+    if(r.width < 6 || r.height < 6) return false;
     if(r.right < 0 || r.left > innerWidth) return false;
-    const c = getComputedStyle(e); return c.visibility!=='hidden' && c.display!=='none' && c.opacity!=='0';
+    if(e.disabled || e.tagName==='IFRAME') return false;
+    if(e.checkVisibility) return e.checkVisibility({opacityProperty:true, visibilityProperty:true});
+    const c = getComputedStyle(e); return c.visibility!=='hidden' && c.opacity!=='0';
   };
   const pick = dir => {
     const L = layer(); let cur = document.activeElement;
-    const all = [...L.querySelectorAll(FOC)].filter(vis);
+    // só olha o que está perto da tela (até 1,5 tela pra cima/baixo): bem menos trabalho por tecla
+    const H = innerHeight, all = [];
+    for(const e of L.querySelectorAll(FOC)){ const r = e.getBoundingClientRect(); if(r.bottom < -H*1.5 || r.top > H*2.5) continue; if(vis(e, r)) all.push(e); }
     // se a fileira tiver capas escondidas pra fora da tela, elas contam também (rolagem lateral)
     if(!cur || cur===document.body || !L.contains(cur)){
       const inView = all.filter(e=>{ const r=e.getBoundingClientRect(); return r.top>=0 && r.top<innerHeight && r.left>=0 && r.left<innerWidth; });
@@ -2776,7 +2784,9 @@ if(isTV){
     e.focus({preventScroll:true});
     // dentro do player/janelas não rola a página de fundo (rolar com animação travava a música na TV)
     if(e.closest('#player')) return;
-    e.scrollIntoView({block:'center', inline:'center', behavior: e.closest('.ov,.gov,#vov') ? 'auto' : 'smooth'});
+    // rola de uma vez (sem animação): rolar animado repinta a tela várias vezes e a TV engasgava o som
+    const r = e.getBoundingClientRect();
+    if(r.top < 70 || r.bottom > innerHeight - 120 || r.left < 0 || r.right > innerWidth) e.scrollIntoView({block:'center', inline:'center', behavior:'auto'});
   };
   // ir direto pro player: botão "Tocando agora" lá em cima, ou as teclas Menu / Info / Guia / coloridas / 0 do controle
   let lastFoc = null;
