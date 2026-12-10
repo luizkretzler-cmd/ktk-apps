@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "3.7",
+      "version": "3.8",
       "file": "kttube/kttube.html",
-      "sha256": "77fa19c59f9588041b00e1ddb4d127b8104f60ed6b6d31c39b9fbb0908fa623f",
-      "bytes": 259122,
-      "date": "2026-12-09",
-      "notes": "Botão de fechar o player; no PC baixa várias músicas direto na mesma pasta pelo Servidor KtTube (sem janela pra cada uma); discos do MusicBrainz tentam de novo quando o site está cheio"
+      "sha256": "de66aefa31c9713b580b1425498f14c635fc12aea9db1f6e35e27f08beaaf5d8",
+      "bytes": 260776,
+      "date": "2026-12-10",
+      "notes": "TV: botão Tocando agora e atalhos do controle (Menu, Info, coloridos, 0) pra ir direto ao player; player não encavala mais em telas médias"
     },
     "ktchef": {
       "name": "KtChef",

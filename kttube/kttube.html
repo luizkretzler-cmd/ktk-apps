@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="3.7">
+<meta name="ktk-version" content="3.8">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -597,6 +597,15 @@
   #player .pvol{display:flex;align-items:center;gap:2px;margin-right:6px}
   #plVol{width:96px}
   .pcollapse{display:none!important}
+  @media(min-width:761px) and (max-width:1180px){
+    #player .pgrid{grid-template-columns:minmax(0,1fr) auto auto;gap:12px}
+    #player .pctl{gap:4px}
+    #player .pcenter{width:clamp(240px,34vw,420px)}
+    #plVol{width:60px}
+    #player .pvol{margin-right:2px}
+    #player .pright{gap:0}
+    #player .pright .pbtn{width:34px;height:34px}
+  }
   /* barra de progresso / volume */
   input.kr{-webkit-appearance:none;appearance:none;flex:1;height:5px;border-radius:9px;outline:none;cursor:pointer;
            background:linear-gradient(90deg,#ff2d55,#ff9f0a) 0/var(--p,0%) 100% no-repeat,rgba(255,255,255,.16);transition:height .15s}
@@ -841,6 +850,9 @@
   html.tv .vgrid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
   html.tv .selentry,html.tv #fldBtn{display:none}
   html.tv #player{max-width:1500px}
+  .tvpl{display:none;background:var(--grad);color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:800;font-size:13px}
+  html.tv body.hasplayer .tvpl{display:inline-block}
+  html.tv .tvpl:focus{box-shadow:0 0 0 3px #ffb020}
 
   /* ===================== v2.9 — Brasil primeiro e bem antigas ===================== */
   .ghero{border-radius:22px;padding:22px;margin:14px 0 4px;background:linear-gradient(120deg,rgba(0,156,59,.32),rgba(255,223,0,.18) 55%,rgba(0,39,118,.3)),var(--card);border:1px solid var(--line)}
@@ -900,9 +912,9 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v3.7</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v3.8</span><span class="bby">By KtK</span></span></span>
     </a>
-    <div style="display:flex;gap:8px;align-items:center"><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
+    <div style="display:flex;gap:8px;align-items:center"><button class="tvpl" id="tvPl" title="Ir pro player">🎵 Tocando agora</button><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
   <div class="nav">
     <button class="on" data-p="music">🎵 Músicas</button>
@@ -971,7 +983,7 @@
 
   <h4><span>Downloads</span><button id="clr">limpar</button></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v3.7 · By KtK</div>
+  <div class="foot">KtTube v3.8 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -1126,7 +1138,7 @@
 </div>
 
 <script>
-const VERSION = '3.7';
+const VERSION = '3.8';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -2217,7 +2229,7 @@ function toggleFull(force){
   setIc('plExp', on ? 'shrink' : 'expand');
 }
 $('plArt').onclick = () => toggleFull(); $('plTx').onclick = () => toggleFull();
-$('plExp').onclick = () => toggleFull(); $('pCollapse').onclick = () => toggleFull(false);
+$('plExp').onclick = () => toggleFull(); $('pCollapse').onclick = () => { toggleFull(false); window.tvLeavePlayer?.(); };
 /* fechar o player: para a música e esconde (a fila continua guardada) */
 function closePlayer(){
   try{ audio.pause(); }catch{}
@@ -2729,9 +2741,21 @@ if(isTV){
     return best;
   };
   const focusEl = e => { e.focus({preventScroll:true}); e.scrollIntoView({block:'center', inline:'center', behavior:'smooth'}); };
+  // ir direto pro player: botão "Tocando agora" lá em cima, ou as teclas Menu / Info / Guia / coloridas / 0 do controle
+  let lastFoc = null;
+  window.tvGoPlayer = () => {
+    if(!$('player').classList.contains('on')) return toast('Nenhuma música tocando');
+    const a = document.activeElement; if(a && !$('player').contains(a) && a !== document.body) lastFoc = a;
+    toggleFull(true); setTimeout(() => $('plPP').focus({preventScroll:true}), 80);
+  };
+  window.tvLeavePlayer = () => { if(lastFoc && document.contains(lastFoc) && vis(lastFoc)) setTimeout(()=>focusEl(lastFoc), 80); };
+  $('tvPl').onclick = () => tvGoPlayer();
+  const GO_KEYS = ['ContextMenu','Info','Guide','F1','ColorF0Red','ColorF1Green','ColorF2Yellow','ColorF3Blue','0'];
   addEventListener('keydown', ev => {
     if(document.querySelector('[data-ktk="modal"]')) return;   // janela de atualização cuida das teclas
     const k = ev.key, t = ev.target, tag = t?.tagName;
+    if(GO_KEYS.includes(k) && tag !== 'INPUT'){ ev.preventDefault();
+      if($('player').classList.contains('full')){ toggleFull(false); tvLeavePlayer(); } else tvGoPlayer(); return; }
     if(/^Media/.test(k)){ ev.preventDefault();
       ktMedia({MediaPlayPause:'playpause',MediaPlay:'play',MediaPause:'pause',MediaTrackNext:'next',MediaTrackPrevious:'prev',MediaFastForward:'ff',MediaRewind:'rew'}[k]||''); return; }
     if((k==='Enter' || k===' ') && t && tag!=='BUTTON' && tag!=='INPUT' && tag!=='A' && t.tabIndex >= 0 && t !== document.body){ ev.preventDefault(); t.click(); return; }
@@ -2868,7 +2892,7 @@ window.ktBack = () => {
   for(const id of ['pov','zov','fov','ov','qov','gov']){
     const o = $(id); if(o && o.classList.contains('on')){ if(id==='fov') $('fCancel').click(); o.classList.remove('on'); return 'x'; }
   }
-  if($('player').classList.contains('full')){ toggleFull(false); return 'x'; }
+  if($('player').classList.contains('full')){ toggleFull(false); window.tvLeavePlayer?.(); return 'x'; }
   const vb = document.querySelector('.page.on .back'); if(vb){ vb.click(); return 'x'; }
   if(!$('p-music').classList.contains('on')){ document.querySelector('.nav button[data-p=music]').click(); return 'x'; }
   return '';
