@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.36">
+<meta name="ktk-version" content="1.37">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -794,6 +794,7 @@ html.tv #backbtn{font-size:15px;padding:9px 16px 9px 12px}
 #fshost .fsload .spin{width:28px;height:28px;border:3px solid rgba(255,255,255,.25);border-top-color:rgb(var(--ar));border-radius:50%;animation:fsspin .8s linear infinite}
 @keyframes fsspin{to{transform:rotate(360deg)}}
 #fshost .fsgo{position:absolute;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;font-weight:700;padding:18px 30px;border-radius:16px;background:rgb(var(--ar));color:#111;border:0;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.vw.live .vbar span:last-of-type{color:#ff4d4d;font-weight:800}
 #fshost .fsgo:focus{outline:4px solid #fff!important;outline-offset:3px}
 #fshost .toast.nxt{position:absolute;z-index:5;bottom:80px;left:50%;transform:translateX(-50%)}
 .vwph{aspect-ratio:16/9;border-radius:16px;background:#000 center/cover}
@@ -1707,9 +1708,10 @@ function streams(type, vid, mini, video, vlist){
       const n = all.find(x => x.playable && visible(x) && !tried.has(x));
       if (n) pick(n);
       else if (!restOn){ retryRest = true; phNote.textContent = "Procurando em outros addons…"; toast("Fonte não tocou — procurando em todos os addons…"); startRest(); }
-      else { if (FSH.keep){ fsHostClose(); FSH.el?.replaceChildren(); FSH.el?.classList.remove("on"); } toast("Não há mais fontes para tentar"); }
+      else { if (FSH.keep){ fsHostClose(); FSH.el?.replaceChildren(); FSH.el?.classList.remove("on"); } toast("Não há mais fontes para tentar"); noneLeft(); }
     }, ctrl);
   };
+  const noneLeft = () => { const n = ctrl.querySelector("p.muted[role=status]"); if (n) n.textContent = type === "tv" || type === "channel" ? "Este canal não abriu: pode estar fora do ar ou bloqueado para fora do app de origem. Tente de novo mais tarde." : "Nenhuma fonte tocou. Tente de novo mais tarde ou escolha outra na lista."; };
   const playBest = () => { const e = all.find(x => x.playable && visible(x) && !tried.has(x)) || all.find(x => x.playable && visible(x)); if (e) pick(e); };
 
   const run = async a => {
@@ -1742,7 +1744,7 @@ function streams(type, vid, mini, video, vlist){
     status.textContent = count ? "" : "Nenhuma fonte encontrada. ";
     if (!count) phNote.textContent = "Nenhuma fonte encontrada";
     if (!count) status.append(h("button",{onclick:()=>render()},"Tentar de novo"));
-    if (retryRest){ retryRest = false; const n = all.find(x => x.playable && visible(x) && !tried.has(x)); if (n) pick(n); else { if (FSH.keep){ fsHostClose(); FSH.el?.replaceChildren(); FSH.el?.classList.remove("on"); } toast("Não há mais fontes para tentar"); } }
+    if (retryRest){ retryRest = false; const n = all.find(x => x.playable && visible(x) && !tried.has(x)); if (n) pick(n); else { if (FSH.keep){ fsHostClose(); FSH.el?.replaceChildren(); FSH.el?.classList.remove("on"); } toast("Não há mais fontes para tentar"); noneLeft(); } }
     else if (auto && !started){ clearTimeout(autoT); playBest(); }
   };
   function startRest(){
@@ -1898,6 +1900,8 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   v.defaultPlaybackRate = v.playbackRate = sp;
   const note = h("p",{className:"muted", role:"status"});
   let failed = false, okStart = false, failT = 0, dead = false;
+  let live = type === "tv" || type === "channel"; // canal ao vivo: sem progresso, sem "continuar assistindo"
+  const setLive = () => { if (live) return; live = true; vw?.classList.add("live"); upd?.(); };
   const autoNextSrc = !!onFail && !!store.get("autonextsrc", 1);
   const fail = why => {
     if (failed || okStart) return; failed = true; clearTimeout(failT);
@@ -1926,9 +1930,9 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   const pk = "pos_"+vid;
   let last = 0, hls = null;
   const urls = [];
-  v.addEventListener("loadedmetadata", ()=>{ const p = store.get(pk,0); if (p>10 && p < v.duration-30) v.currentTime = p; v.playbackRate = store.get("speed", 1); });
-  v.addEventListener("playing", ()=>{ okStart = true; clearTimeout(failT); note.textContent=""; remember(mini, vid, ep); if (key) store.set("lastsrc", key); if (SRCPREF && SRCPREF.vid === vid) store.set("srcpref_" + SRCPREF.id, SRCPREF.v); }, {once:true});
-  v.addEventListener("timeupdate", ()=>{ if (Math.abs(v.currentTime-last)>5){
+  v.addEventListener("loadedmetadata", ()=>{ if (v.duration === Infinity) setLive(); const p = live ? 0 : store.get(pk,0); if (p>10 && p < v.duration-30) v.currentTime = p; v.playbackRate = store.get("speed", 1); });
+  v.addEventListener("playing", ()=>{ okStart = true; clearTimeout(failT); note.textContent=""; if (!live) remember(mini, vid, ep); if (key) store.set("lastsrc", key); if (SRCPREF && SRCPREF.vid === vid) store.set("srcpref_" + SRCPREF.id, SRCPREF.v); }, {once:true});
+  v.addEventListener("timeupdate", ()=>{ if (!live && Math.abs(v.currentTime-last)>5){
     last = v.currentTime; store.set(pk,last); store.set("dur_"+vid, v.duration || 0); progress(mini, vid, last, v.duration);
     if (v.duration > 0 && last / v.duration > 0.9) markSeen(vid);
   } });
@@ -1971,6 +1975,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
       if (window.Hls?.isSupported()){
         hls = new Hls(); hls.loadSource(s.url); hls.attachMedia(v);
         hls.on(Hls.Events.ERROR, (_,d)=>{ if (d.fatal) fail("error"); });
+        hls.on(Hls.Events.LEVEL_LOADED, (_,d)=>{ if (d.details?.live) setLive(); });
         const fa = () => fillAud(hls.audioTracks.map(t => t.name || t.lang || "Faixa"), hls.audioTrack, i => { hls.audioTrack = i; });
         hls.on(Hls.Events.MANIFEST_PARSED, fa); hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, fa);
       } else direct();
@@ -1978,7 +1983,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   } else direct();
   cleanup.push(()=>{
     dead = true; hls?.destroy();
-    if (v.currentTime>0){ store.set(pk, v.currentTime); store.set("dur_"+vid, v.duration || 0); progress(mini, vid, v.currentTime, v.duration); if (v.duration>0 && v.currentTime/v.duration>0.9) markSeen(vid); }
+    if (v.currentTime>0 && !live){ store.set(pk, v.currentTime); store.set("dur_"+vid, v.duration || 0); progress(mini, vid, v.currentTime, v.duration); if (v.duration>0 && v.currentTime/v.duration>0.9) markSeen(vid); }
     v.pause(); v.removeAttribute("src"); v.load(); urls.forEach(URL.revokeObjectURL);
   });
   const bar = volumeBar((vol, muted) => { v.volume = vol; v.muted = muted; });
@@ -1991,7 +1996,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   /* camada do player: voltar, ±10 s, play e tela cheia real */
   const SV = (d, extra = "") => `<svg viewBox="0 0 24 24" ${extra}>${d}</svg>`;
   const vb = (cls, label, html, fn) => { const b = h("button",{className:"vb " + cls, type:"button", ariaLabel:label, title:label, onclick:e=>{ e.stopPropagation(); fn(); wake(); }}); b.innerHTML = html; return b; };
-  const vw = h("div",{className:"vw"}), vph = h("div",{className:"vwph"});
+  const vw = h("div",{className:"vw" + (live ? " live" : "")}), vph = h("div",{className:"vwph"});
   const host = fsHostEl();
   const isFs = () => fsHostOn() && host.contains(vw);
   const moveIn = () => { if (host.contains(vw)) return; if (vw.parentNode) vw.replaceWith(vph); host.querySelectorAll(".vw").forEach(x => x.remove()); host.prepend(vw); host.classList.add("on"); };
@@ -2071,7 +2076,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   let lu = 0;
   const upd = e => { if (vbar.classList.contains("seeking")) return; const now = Date.now(); if (e?.type === "timeupdate" && now - lu < 900) return; lu = now;
     const d = v.duration || 0, t = v.currentTime || 0, pc = d ? Math.min(100, t / d * 100) : 0;
-    fill.style.width = pc + "%"; knob.style.left = pc + "%"; tcur.textContent = fmt(t); tdur.textContent = d ? fmt(d) : "--:--"; };
+    fill.style.width = pc + "%"; knob.style.left = pc + "%"; tcur.textContent = fmt(t); tdur.textContent = live ? "● AO VIVO" : d ? fmt(d) : "--:--"; };
   ["timeupdate","durationchange","seeked","loadedmetadata"].forEach(ev => v.addEventListener(ev, upd));
   ov.append(vbar);
   const hint = vbar.querySelector("em");
@@ -2101,7 +2106,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
     setTimeout(() => { if (v.paused && v.readyState >= 2) goBtn(); }, 4000);
   } else box.append(vw);
   cbox.append(fixed ? h("p",{className:"muted"},"Neste aparelho, ajuste o volume pelos botões físicos.") : bar.el, note, h("div",{className:"actions"},
-    h("button",{onclick:()=>skip(-10)},"⏪ 10s"), h("button",{onclick:()=>skip(10)},"10s ⏩"), h("button",{className:"skip85", onclick:skip85, title:"Pular abertura (+85 s)"},"⏭ +85s"), speed, aud, pip,
+    h("button",{onclick:()=>skip(-10)},"⏪ 10s"), h("button",{onclick:()=>skip(10)},"10s ⏩"), h("button",{className:"skip85", hidden:live, onclick:skip85, title:"Pular abertura (+85 s)"},"⏭ +85s"), speed, aud, pip,
     h("button",{onclick:()=>navigator.clipboard?.writeText(s.url).then(()=>toast("Link copiado"),()=>prompt("Copie o link:",s.url)) ?? prompt("Copie o link:",s.url)},"Copiar link"), subs));
   loadSubs(v, subs, s, type, vid, urls);
   if (narrow) box.scrollIntoView({behavior:"smooth", block:"center"});
@@ -2427,7 +2432,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.36";
+const VERSION = "1.37";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2875,6 +2880,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 
