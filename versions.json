@@ -21,12 +21,12 @@
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "3.0",
+      "version": "3.1",
       "file": "ktchef/ktchef.html",
-      "sha256": "7f4ad0d0f5de42ea11338e89cafde9b5485c6545b1e990b982641e47940bcbaf",
-      "bytes": 9861222,
+      "sha256": "489ca0cb0cc8300b05b54e4bfe16ef5750209ee0e6b1f73b556a4140c3854911",
+      "bytes": 9890686,
       "date": "2026-12-10",
-      "notes": "v3.0: +159 fotos novas de receitas (agora 298 com foto), com créditos dos autores."
+      "notes": "v3.1: nova categoria Máquina de Pão (27 receitas no programa certo da Mondial La Panetteria) + guia de uso da máquina."
     }
   }
 }
