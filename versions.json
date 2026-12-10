@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.36",
+      "version": "1.37",
       "file": "cineleve/cineleve.html",
-      "sha256": "dec2bb1056197cd16659c0c4578ad83e543e6c7ef470c4340bfd15173c298986",
-      "bytes": 226248,
-      "date": "2026-12-09",
-      "notes": "Próximo episódio: se a fonte der erro em tela cheia, troca sozinho para outra (sem travar no 'Aperte OK')"
+      "sha256": "11cebf05444e2d96543836f0a23c622c63350810644fe823112e0a8d375d38e8",
+      "bytes": 227105,
+      "date": "2026-12-10",
+      "notes": "Canais de TV: mostra AO VIVO, não entram em Continuar assistindo e avisam quando o canal está fora do ar"
     },
     "kttube": {
       "name": "KtTube",
