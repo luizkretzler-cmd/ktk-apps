@@ -88,7 +88,10 @@
     var items = [].slice.call(row.querySelectorAll("a[href],button:not([disabled])")).filter(function (e) { return !hiddenBtn(e) && e.offsetWidth > 6; });
     var i = items.indexOf(cur.closest("a[href]") || cur); if (i < 0) return undefined;
     var n = items[i + (dir === "ArrowRight" ? 1 : -1)];
-    return n || (dir === "ArrowLeft" ? "rail" : null); // começo da fileira: vai pro menu
+    if (n) return n;
+    if (dir === "ArrowLeft") return "rail"; // começo da fileira: vai pro menu
+    var sec = row.closest("section"), more = sec && sec.querySelector(":scope > h2 a[href]");
+    return more || null; // fim da fileira: vai pro "Ver tudo"
   }
   function slideMove(cur, dir) {
     var box = cur.closest(".hero-s"); if (!box) return false;
@@ -149,6 +152,18 @@
       });
       // aqui a distância vertical pesa mais (fica o mais perto possível da mesma altura)
       hits.forEach(function (x) { var t = x[1]; x[1] = x[2]; x[2] = t; });
+    }
+    if (dir === "ArrowUp" || dir === "ArrowDown") {
+      // ⬆️⬇️ dos filmes: pula o "Ver tudo" e o topo enquanto houver filme/botão do conteúdo naquela direção
+      var isMore = function (e) { return !!(e.closest && e.closest("section > h2")); };
+      var keep = function (f) { var k = hits.filter(f); if (k.length) hits = k; };
+      if (inMain(cur)) keep(function (x) { return inMain(x[0]); });
+      if (curRow || isMore(cur)) keep(function (x) { return !isMore(x[0]); });
+    }
+    if (!hits.length && dir === "ArrowRight" && curRow && curRow.classList.contains("row")) {
+      // fim da fileira: ➡️ vai pro "Ver tudo" dela
+      var sec = curRow.closest("section"), more = sec && sec.querySelector(":scope > h2 a[href]");
+      if (more) return more;
     }
     if (!hits.length) return null;
     // ⬆️⬇️: vai pra linha logo acima/abaixo (mesmo que o botão esteja na outra ponta, ex.: "Remover" de um addon)

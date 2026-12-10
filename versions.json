@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.37",
+      "version": "1.38",
       "file": "cineleve/cineleve.html",
-      "sha256": "11cebf05444e2d96543836f0a23c622c63350810644fe823112e0a8d375d38e8",
-      "bytes": 227105,
+      "sha256": "91e92bab1add1e02788f658529663af53bdee6f496f7e8c4abb729271b730653",
+      "bytes": 228055,
       "date": "2026-12-10",
-      "notes": "Canais de TV: mostra AO VIVO, não entram em Continuar assistindo e avisam quando o canal está fora do ar"
+      "notes": "TV: subir com o controle vai para os filmes da fileira de cima (não para Ver tudo nem para a engrenagem); Ver tudo fica no fim de cada fileira (seta para a direita)"
     },
     "kttube": {
       "name": "KtTube",
