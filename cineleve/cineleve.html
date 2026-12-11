@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.40">
+<meta name="ktk-version" content="1.41">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -357,6 +357,12 @@ body.searching #blur{opacity:1;visibility:visible}
 @media(min-width:900px){
   header form{position:absolute;left:50%;top:50%;width:min(600px,calc(100% - 380px));max-width:none;margin:0;transform:translate(-50%,-50%);transform-origin:center}
   header form:focus-within{transform:translate(-50%,-50%) scale(1.07)}
+}
+/* celular/tablet: ao tocar na busca ela ocupa o topo inteiro (antes ficava espremida entre o relógio e os botões) */
+@media(max-width:899px){
+  header form:focus-within{position:absolute;left:12px;right:12px;top:50%;max-width:none;margin:0;transform:translateY(-50%);z-index:9}
+  header form:focus-within input{font-size:16px}
+  header form:focus-within .sh{max-height:min(70vh,620px)}
 }
 
 /* ===== continuar assistindo, episódios vistos, atalhos ===== */
@@ -2450,7 +2456,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.40";
+const VERSION = "1.41";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2898,6 +2904,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 

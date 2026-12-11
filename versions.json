@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.40",
+      "version": "1.41",
       "file": "cineleve/cineleve.html",
-      "sha256": "158450c6017c870575e4dc369d71814f99e96a1ae53a675700d86e2919ec49c4",
-      "bytes": 229452,
+      "sha256": "768fdb801797b5e490081ee55a4d8c720b6b4472b6d929533c681a4fcf8eb8c9",
+      "bytes": 229844,
       "date": "2026-12-11",
-      "notes": "TV: na página do filme, subir das fontes vai direto para Marcar como visto e Salvar (as setas ficam na mesma coluna)"
+      "notes": "Celular: ao tocar na busca ela abre no topo inteiro, com sugestões legíveis"
     },
     "kttube": {
       "name": "KtTube",
