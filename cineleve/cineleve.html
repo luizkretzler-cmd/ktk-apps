@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.38">
+<meta name="ktk-version" content="1.39">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -424,6 +424,11 @@ html.light .filters .sel select{background-image:url("data:image/svg+xml,%3Csvg 
 .pop .po{text-align:left;width:100%}
 .pop .po.on{border-color:var(--accent);color:var(--accent)}
 .pop .po.cl{color:var(--muted)}
+.popveil{position:fixed;inset:0;z-index:29;background:transparent}
+html.tv .popveil{background:rgba(0,0,0,.55)}
+html.tv .pop{left:50%!important;top:50%!important;transform:translate(-50%,-50%);width:420px;padding:18px;gap:10px;font-size:18px}
+html.tv .pop b{font-size:17px}
+html.tv .pop .po{padding:14px 16px}
 .pop .np{display:flex;gap:6px}.pop .np input{min-width:0;flex:1;padding:8px 10px}
 .tabs{padding:6px 0 10px}
 .tabs a{font-size:13px;padding:7px 14px}
@@ -1027,18 +1032,31 @@ function newList(name){
 }
 /* janelinha "Salvar em…" */
 function pickList(anchor, mini, done){
-  document.querySelector(".pop")?.remove();
-  const pop = h("div",{className:"pop", role:"dialog", ariaLabel:"Salvar em lista"});
-  const close = () => { pop.remove(); document.removeEventListener("mousedown", out, true); document.removeEventListener("keydown", esc, true); };
+  document.querySelector(".pop")?._close?.(true);
+  const pop = h("div",{className:"pop", role:"dialog", ariaLabel:"Salvar em lista", "data-tvmodal":"1"});
+  const veil = h("div",{className:"popveil", onclick:()=>close()});
+  // o Voltar do controle/celular fecha a janela (entrada própria no histórico)
+  let pushed = false;
+  const onPop = () => { pushed = false; close(); };
+  const close = quiet => {
+    if (!pop.isConnected) return;
+    pop.remove(); veil.remove(); removeEventListener("popstate", onPop);
+    document.removeEventListener("mousedown", out, true); document.removeEventListener("keydown", esc, true);
+    if (pushed){ pushed = false; history.back(); }
+    if (!quiet && anchor.isConnected) anchor.focus({preventScroll:true});
+  };
+  pop._close = close;
   const out = e => { if (!pop.contains(e.target) && !anchor.contains(e.target)) close(); };
-  const esc = e => { if (e.key==="Escape"){ e.stopPropagation(); close(); } };
+  const esc = e => { if (e.key==="Escape" || e.key==="GoBack" || e.key==="BrowserBack"){ e.stopPropagation(); e.preventDefault(); close(); } };
   const draw = () => pop.replaceChildren(h("b",{},"Salvar em…"),
     ...allKeys().map(l => { const on = inList(l.id, mini.id, mini.type);
       return h("button",{type:"button", className:"po"+(on?" on":""), onclick:()=>{ toggleIn(l.id, mini); draw(); done?.(); }}, (on ? "✓ " : "+ ") + l.name); }),
     h("form",{className:"np", onsubmit:e=>{ e.preventDefault(); const l = newList(e.target.n.value); if (l){ toggleIn(l.id, mini); draw(); done?.(); } else e.target.n.focus(); }},
       h("input",{name:"n", placeholder:"Nova lista…", maxLength:40, ariaLabel:"Nome da nova lista"}), h("button",{},"Criar")),
-    h("button",{type:"button", className:"po cl", onclick:close},"Fechar"));
-  draw(); document.body.append(pop);
+    h("button",{type:"button", className:"po cl", onclick:()=>close()},"✕ Fechar"));
+  draw(); document.body.append(veil, pop);
+  history.pushState({pop:1}, ""); pushed = true; addEventListener("popstate", onPop);
+  setTimeout(() => pop.querySelector(".po")?.focus({preventScroll:true}), 30);
   const r = anchor.getBoundingClientRect();
   pop.style.left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.left)) + "px";
   pop.style.top = Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.bottom + 6)) + "px";
@@ -2432,7 +2450,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.38";
+const VERSION = "1.39";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2949,6 +2967,8 @@ addEventListener("hashchange", render);
 
 
 
+
+
 <!--ktk-tv--><script>
 /* Navegação por controle remoto (setas) para o Cineleve na TV */
 (function () {
@@ -3244,7 +3264,7 @@ addEventListener("hashchange", render);
     if ((k === "Escape" || k === "GoBack" || k === "BrowserBack" || (k === "Backspace" && tag !== "INPUT" && tag !== "TEXTAREA"))) {
       ev.preventDefault();
       var mdl = document.querySelector("[data-tvmodal]");
-      if (mdl) { history.back(); return; }
+      if (mdl) { if (mdl._close) mdl._close(); else history.back(); return; } // janela própria (ex.: Salvar em…) fecha sozinha
       var fsw = document.querySelector(".vw.fs");
       if (fsw) { var bk = fsw.querySelector(".vback"); if (bk) bk.click(); return; }
       if (t && inSide(t)) { backToMain(); return; }

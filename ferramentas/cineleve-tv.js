@@ -292,7 +292,7 @@
     if ((k === "Escape" || k === "GoBack" || k === "BrowserBack" || (k === "Backspace" && tag !== "INPUT" && tag !== "TEXTAREA"))) {
       ev.preventDefault();
       var mdl = document.querySelector("[data-tvmodal]");
-      if (mdl) { history.back(); return; }
+      if (mdl) { if (mdl._close) mdl._close(); else history.back(); return; } // janela própria (ex.: Salvar em…) fecha sozinha
       var fsw = document.querySelector(".vw.fs");
       if (fsw) { var bk = fsw.querySelector(".vback"); if (bk) bk.click(); return; }
       if (t && inSide(t)) { backToMain(); return; }
