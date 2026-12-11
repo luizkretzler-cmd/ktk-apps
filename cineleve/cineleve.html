@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.39">
+<meta name="ktk-version" content="1.40">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -2450,7 +2450,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.39";
+const VERSION = "1.40";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2969,6 +2969,7 @@ addEventListener("hashchange", render);
 
 
 
+
 <!--ktk-tv--><script>
 /* Navegação por controle remoto (setas) para o Cineleve na TV */
 (function () {
@@ -3130,6 +3131,9 @@ addEventListener("hashchange", render);
       var isMore = function (e) { return !!(e.closest && e.closest("section > h2")); };
       var keep = function (f) { var k = hits.filter(f); if (k.length) hits = k; };
       if (inMain(cur)) keep(function (x) { return inMain(x[0]); });
+      // tela do filme: ⬆️⬇️ ficam na mesma coluna (fontes ↔ sinopse/Salvar | player ↔ controles)
+      var col = cur.closest && (cur.closest(".wL") || cur.closest(".wR"));
+      if (col) keep(function (x) { return col.contains(x[0]); });
       if (curRow || isMore(cur)) keep(function (x) { return !isMore(x[0]); });
     }
     if (!hits.length && dir === "ArrowRight" && curRow && curRow.classList.contains("row")) {
