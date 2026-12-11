@@ -158,6 +158,9 @@
       var isMore = function (e) { return !!(e.closest && e.closest("section > h2")); };
       var keep = function (f) { var k = hits.filter(f); if (k.length) hits = k; };
       if (inMain(cur)) keep(function (x) { return inMain(x[0]); });
+      // tela do filme: ⬆️⬇️ ficam na mesma coluna (fontes ↔ sinopse/Salvar | player ↔ controles)
+      var col = cur.closest && (cur.closest(".wL") || cur.closest(".wR"));
+      if (col) keep(function (x) { return col.contains(x[0]); });
       if (curRow || isMore(cur)) keep(function (x) { return !isMore(x[0]); });
     }
     if (!hits.length && dir === "ArrowRight" && curRow && curRow.classList.contains("row")) {

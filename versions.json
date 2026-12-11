@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.39",
+      "version": "1.40",
       "file": "cineleve/cineleve.html",
-      "sha256": "556def029509610063100ed84782a540cafeca4cccb4791b98543155083acc74",
-      "bytes": 229200,
+      "sha256": "158450c6017c870575e4dc369d71814f99e96a1ae53a675700d86e2919ec49c4",
+      "bytes": 229452,
       "date": "2026-12-11",
-      "notes": "Janela Salvar em: abre no meio da tela da TV já com o foco, e fecha pelo Voltar do controle/celular, tocando fora ou no Fechar"
+      "notes": "TV: na página do filme, subir das fontes vai direto para Marcar como visto e Salvar (as setas ficam na mesma coluna)"
     },
     "kttube": {
       "name": "KtTube",
