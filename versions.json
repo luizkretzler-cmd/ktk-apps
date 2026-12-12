@@ -21,12 +21,12 @@
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "3.1",
+      "version": "3.2",
       "file": "ktchef/ktchef.html",
-      "sha256": "489ca0cb0cc8300b05b54e4bfe16ef5750209ee0e6b1f73b556a4140c3854911",
-      "bytes": 9890686,
-      "date": "2026-12-10",
-      "notes": "v3.1: nova categoria Máquina de Pão (27 receitas no programa certo da Mondial La Panetteria) + guia de uso da máquina."
+      "sha256": "c1e823cfdf3de7badefcb02ecec113ce65173f64c5e54eadddbfe2e0fcab9ce6",
+      "bytes": 9952340,
+      "date": "2026-12-11",
+      "notes": "v3.2: Datas especiais! Tela inicial com tema animado de Natal (e depois Réveillon, Páscoa, Dia das Mães, Namorados, Festa Junina, Dia dos Pais e Crianças) + 36 receitas novas da época."
     }
   }
 }
