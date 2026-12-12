@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.41",
+      "version": "1.42",
       "file": "cineleve/cineleve.html",
-      "sha256": "768fdb801797b5e490081ee55a4d8c720b6b4472b6d929533c681a4fcf8eb8c9",
-      "bytes": 229844,
-      "date": "2026-12-11",
-      "notes": "Celular: ao tocar na busca ela abre no topo inteiro, com sugestões legíveis"
+      "sha256": "12bdf27e27fec1d6a11b24c0052fb529938a745c2d049efb68f935c52330d533",
+      "bytes": 252035,
+      "date": "2026-12-12",
+      "notes": "Nova aba Downloads: baixe filmes e episódios para assistir sem internet (no APK 1.14 o Android baixa mesmo com o app fechado)"
     },
     "kttube": {
       "name": "KtTube",
