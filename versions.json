@@ -21,12 +21,12 @@
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "3.3",
+      "version": "3.4",
       "file": "ktchef/ktchef.html",
-      "sha256": "813d94ca04503a4c301eb12124bc993fa9c1d11aad6f49e28fdc56a31f252119",
-      "bytes": 12602308,
+      "sha256": "c3dbe57f7871aa30f91d6d20d8237c91603e014c70236e7661c003da33406cca",
+      "bytes": 12606985,
       "date": "2026-12-11",
-      "notes": "v3.3: +78 fotos novas de receitas (Natal, licores, pães, sopas e mais)."
+      "notes": "v3.4: Bolacha Pintada de Natal (receita tradicional com mel e glacê colorido) no especial de Natal."
     }
   }
 }
