@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.42",
+      "version": "1.43",
       "file": "cineleve/cineleve.html",
-      "sha256": "12bdf27e27fec1d6a11b24c0052fb529938a745c2d049efb68f935c52330d533",
-      "bytes": 252035,
+      "sha256": "bc7305feb09c96914e8f5d5e8c25f799fa5cc8405370a7d20a009e86fb34f243",
+      "bytes": 262361,
       "date": "2026-12-12",
-      "notes": "Nova aba Downloads: baixe filmes e episódios para assistir sem internet (no APK 1.14 o Android baixa mesmo com o app fechado)"
+      "notes": "Baixar episódio com um toque (escolhe a fonte sozinho), baixar a temporada inteira, escolher a pasta dos downloads no PC, porcentagem ao vivo e sinopse ao lado da capa"
     },
     "kttube": {
       "name": "KtTube",

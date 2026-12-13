@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.42">
+<meta name="ktk-version" content="1.43">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -631,7 +631,14 @@ html.light .sgn{background:rgba(0,0,0,.05);border-color:rgba(0,0,0,.1)}
 .rate{top:auto;right:auto;left:8px;bottom:8px;font-size:12px;padding:3px 9px;background:rgba(10,12,16,.62);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14)}
 .poster:hover{transform:translateY(-6px) scale(1.02)}
 section>h2{font-size:21px;letter-spacing:-.01em}
-.hero{flex-wrap:wrap}.hero>div:not(.hdesc):not(.img){flex:1 1 0;min-width:0}.hdesc{flex:1 0 100%;margin-top:6px;padding-top:14px;border-top:1px solid var(--line)}.hdesc .desc{margin:0;line-height:1.6}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"img info" "img desc";grid-template-rows:auto 1fr;column-gap:22px;align-items:start}
+.hero>.img{grid-area:img;width:130px}@media(min-width:700px){.hero>.img{width:230px}}.w1 .hero>.img{width:110px}.hero>div:not(.hdesc):not(.img){grid-area:info;min-width:0}
+.hdesc{grid-area:desc;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.hdesc .desc{margin:0;line-height:1.6}
+@media(max-width:699px){.hero{grid-template-areas:"img info" "desc desc";grid-template-rows:auto auto;column-gap:16px}}
+.seasonbar{display:flex;gap:10px;align-items:center}.seasonbar select{flex:1;min-width:0}.dlseason{white-space:nowrap;flex:none}
+.dlmk.on{color:rgb(var(--ar));border-color:rgba(var(--ar),.6)}.dlmk.go{color:rgb(var(--ar));font-size:12px}
+.dldir{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:4px 0 6px;font-size:14px;color:var(--muted)}.dldir b{color:var(--text)}
+@media(max-width:600px){.seasonbar{flex-wrap:wrap}.dlseason{flex:1 0 100%}}
 .orig{font-size:13px;margin:-2px 0 8px}
 #cfg{display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:12px;flex:0 0 auto}
 #cfg svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s}
@@ -1686,12 +1693,13 @@ async function itemView(type, id, videoId){
             part && h("div",{className:"pbar"}, h("i",{style:"width:" + Math.min(100, p/d*100) + "%"})));
           const lab = seen ? "Marcar como não visto" : "Marcar como visto";
           const tg = h("button",{className:"mk", type:"button", title:lab, "aria-label":lab, onclick:()=>{ markSeen(v.id, !seen); show(s); }}, seen ? "↺" : "✓");
-          return h("div",{className:"ep"}, row, tg);
+          return h("div",{className:"ep"}, row, tg, type === "series" ? dlEpButton(type, v, mini) : null);
         }));
     };
     let cur = store.get("season_"+id, seasons[0]); if (!seasons.includes(cur)) cur = seasons[0];
-    $app.append(h("select",{ariaLabel:"Temporada", onchange:e=>show(Number(e.target.value))},
-      seasons.map(s => h("option",{value:s, selected:s===cur}, s ? "Temporada "+s : "Especiais"))), h("h2",{},"Episódios"), box);
+    const seasonEps = () => videos.filter(v => (v.season ?? 1) === cur);
+    $app.append(h("div",{className:"seasonbar"}, h("select",{ariaLabel:"Temporada", onchange:e=>{ cur = Number(e.target.value); show(cur); }},
+      seasons.map(s => h("option",{value:s, selected:s===cur}, s ? "Temporada "+s : "Especiais"))), type === "series" ? dlSeasonButton(type, seasonEps, mini) : ""), h("h2",{},"Episódios"), box);
     show(cur);
     $app.append(extrasBlock(meta, type, id));
     return;
@@ -2502,7 +2510,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.42";
+const VERSION = "1.43";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2883,8 +2891,8 @@ const fmtB = b => !b ? "0 MB" : b < 1e6 ? Math.max(1, Math.round(b / 1e3)) + " K
 const dlOk = s => !!(s && safeUrl(s.url) && !/\.(m3u8|mpd)(\?|#|$)/i.test(s.url) && !/^(magnet|acestream):/i.test(s.url));
 function dlDb(){
   return DL.db || (DL.db = new Promise((res, rej) => {
-    const r = indexedDB.open("cl-dl", 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("parts"); r.result.createObjectStore("img"); };
+    const r = indexedDB.open("cl-dl", 2);
+    r.onupgradeneeded = () => { ["parts", "img", "cfg"].forEach(n => { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }); };
     r.onsuccess = () => res(r.result); r.onerror = () => { DL.db = null; rej(r.error); };
   }));
 }
@@ -2895,10 +2903,41 @@ async function dlIdb(st, mode, fn){
 const dlPartKey = (k, i) => k + "#" + String(i).padStart(6, "0");
 async function dlDropParts(k){ await dlIdb("parts", "readwrite", st => st.delete(IDBKeyRange.bound(k + "#", k + "#￿"))).catch(() => {}); }
 
+/* PC: salvar os downloads numa pasta escolhida (File System Access; funciona no app de PC e no Chrome/Edge) */
+const DL_DIR_OK = !NATIVE && typeof window.showDirectoryPicker === "function" && !/Android/i.test(navigator.userAgent || "");
+// a pasta fica em memória na sessão; do banco só lê 1x. Se uma leitura derrubou o app (marca ficou), desliga a pasta.
+let DL_DIRH;
+async function dlDir(){
+  if (DL_DIRH !== undefined) return DL_DIRH;
+  if (!store.get("dldirname", "")) return DL_DIRH = null;
+  if (store.get("dldirread", 0)){ store.set("dldirread", 0); store.set("dldirname", ""); toast("A pasta dos downloads foi desligada por segurança. Escolha de novo na aba Downloads."); return DL_DIRH = null; }
+  store.set("dldirread", 1);
+  try{ DL_DIRH = await dlIdb("cfg", "readonly", st => st.get("dir")) || null; }catch{ DL_DIRH = null; }
+  store.set("dldirread", 0);
+  return DL_DIRH;
+}
+async function dlDirPerm(dir, ask){
+  if (!dir) return false;
+  try{
+    const o = {mode:"readwrite"};
+    if (await dir.queryPermission(o) === "granted") return true;
+    return ask ? await dir.requestPermission(o) === "granted" : false;
+  }catch{ return false; }
+}
+async function dlPickDir(){
+  try{
+    const dir = await showDirectoryPicker({id:"cineleve-downloads", mode:"readwrite", startIn:"videos"});
+    await dlIdb("cfg", "readwrite", st => st.put(dir, "dir"));
+    DL_DIRH = dir; store.set("dldirname", dir.name);
+    toast("📁 Novos downloads vão para a pasta " + dir.name);
+    return dir;
+  }catch(e){ if (e?.name !== "AbortError") toast("Não consegui usar essa pasta"); return null; }
+}
+
 /* adiciona um download (chamado pela tela do filme/episódio) */
 async function dlAdd(o){
   const key = DL.key(o.type, o.vid), old = DL.get(key);
-  if (old && old.state !== "error"){ toast(old.state === "done" ? "Já está nos seus downloads" : "Já está baixando"); return old; }
+  if (old && old.state !== "error"){ if (o.quiet) return old; toast(old.state === "done" ? "Já está nos seus downloads" : "Já está baixando"); return old; }
   const ext = (o.url.split(/[?#]/)[0].match(/\.(mp4|mkv|webm|m4v|mov|avi)$/i) || [, "mp4"])[1].toLowerCase();
   const name = (o.name + (o.ep ? " " + o.ep.label : "")).replace(/[^\wÀ-ſ -]+/g, "").trim().slice(0, 60) || "video";
   const d = {key, type:o.type, vid:o.vid, id:o.id, name:o.name, poster:o.poster || "", ep:o.ep || null, src:o.src || "",
@@ -2907,7 +2946,7 @@ async function dlAdd(o){
   DL.put(d);
   try{ navigator.storage?.persist?.(); }catch{}
   dlSavePoster(d);
-  toast("⬇ Baixando: " + d.name + (d.ep ? " " + d.ep.label : ""));
+  if (!o.quiet) toast("⬇ Baixando: " + d.name + (d.ep ? " " + d.ep.label : ""));
   dlPump();
   return d;
 }
@@ -2943,39 +2982,53 @@ async function dlWebRun(key){
   let d = DL.get(key); if (!d) return;
   if (store.get("dlwifi", 0) && navigator.connection?.type === "cellular"){ d.state = "wait"; d.err = "Esperando Wi-Fi"; DL.put(d); return; }
   const ctl = new AbortController(); DL.web = {key, ctl};
-  d.state = "run"; d.err = ""; DL.put(d);
+  let w = null; // arquivo aberto na pasta do PC
   try{
+    // onde salvar: pasta escolhida no PC (se houver) ou dentro do app
+    if (!d.where){ const dir = DL_DIR_OK ? await dlDir() : null; d.where = dir ? "folder" : "idb"; d.dirName = dir?.name || ""; }
+    let fh = null;
+    if (d.where === "folder"){
+      const dir = await dlDir();
+      if (!dir){ d.state = "error"; d.err = "A pasta dos downloads não está mais escolhida. Escolha uma pasta e tente de novo."; d.where = ""; DL.put(d); return; }
+      if (!await dlDirPerm(dir, true)){ d.state = "pause"; d.err = "Clique em Continuar para liberar a pasta " + dir.name; DL.put(d); return; }
+      fh = await dir.getFileHandle(d.file, {create:true});
+      d.got = d.got ? Math.min(d.got, (await fh.getFile()).size) : 0;
+    }
+    d.state = "run"; d.err = ""; DL.put(d);
     const hd = {...(d.headers || {})}; delete hd["User-Agent"]; delete hd["user-agent"];
-    if (d.got) hd.Range = "bytes=" + d.got + "-";
+    hd.Range = "bytes=" + (d.got || 0) + "-"; // pedir por faixa faz o servidor dizer o tamanho total
     const r = await fetch(d.url, {headers:hd, signal:ctl.signal});
     if (!r.ok) throw new Error("HTTP " + r.status);
     if (d.got && r.status !== 206){ await dlDropParts(key); d.got = 0; d.parts = 0; } // servidor não continua de onde parou
     const cr = r.headers.get("content-range"), cl = Number(r.headers.get("content-length")) || 0;
-    d.total = cr ? Number(cr.split("/")[1]) || 0 : (cl ? d.got + cl : d.total);
+    d.total = cr && /\/\d+\s*$/.test(cr) ? Number(cr.split("/")[1]) : (cl ? (d.got || 0) + cl : d.total || 0);
     d.mime = (r.headers.get("content-type") || "").split(";")[0] || d.mime || "";
     DL.put(d);
+    if (fh){ w = await fh.createWritable({keepExistingData: !!d.got}); if (d.got) await w.seek(d.got); else await w.truncate(0); }
     const rd = r.body.getReader(); let buf = [], size = 0, last = 0;
+    const save = () => { const cur = DL.get(key); if (!cur){ ctl.abort(); return; } Object.assign(cur, {parts:d.parts, got:d.got, total:d.total, mime:d.mime, where:d.where, dirName:d.dirName}); d = cur; DL.put(cur); };
     const flush = async () => {
       if (!size) return;
-      const blob = new Blob(buf), i = d.parts; buf = []; const n = size; size = 0;
-      await dlIdb("parts", "readwrite", st => st.put(blob, dlPartKey(key, i)));
-      d.parts = i + 1; d.got += n;
-      const cur = DL.get(key); if (!cur){ ctl.abort(); return; } // excluído no meio
-      Object.assign(cur, {parts:d.parts, got:d.got, total:d.total, mime:d.mime}); d = cur; DL.put(cur);
+      const blob = new Blob(buf), i = d.parts || 0, n = size; buf = []; size = 0;
+      if (w) await w.write(blob);
+      else { await dlIdb("parts", "readwrite", st => st.put(blob, dlPartKey(key, i))); d.parts = i + 1; }
+      d.got += n; save();
     };
     for (;;){
       const {done, value} = await rd.read();
       if (done) break;
       buf.push(value); size += value.byteLength;
-      if (size >= 4 << 20) await flush();
-      if (Date.now() - last > 700){ last = Date.now(); dlLive.set(key, d.got + size); DL.tick(); }
+      if (size >= (w ? 1 << 20 : 2 << 20)) await flush();
+      if (Date.now() - last > 500){ last = Date.now(); dlLive.set(key, d.got + size); DL.tick(); }
     }
     await flush();
+    if (w){ await w.close(); w = null; }
     d = DL.get(key); if (!d) return;
     if (d.total && d.got < d.total) throw new Error("incompleto");
     d.state = "done"; d.total = d.total || d.got; d.doneAt = Date.now(); DL.put(d);
     toast("✓ Download concluído: " + d.name + (d.ep ? " " + d.ep.label : ""));
   }catch(e){
+    if (w){ try{ await w.close(); }catch{} w = null; } // grava o que já veio (dá pra continuar depois)
     d = DL.get(key);
     if (d){
       if (ctl.signal.aborted){ if (d.state === "run") d.state = "pause"; }
@@ -3018,11 +3071,15 @@ async function dlRemove(d, quiet){
   if (d.engine === "native" && d.nid){ try{ CineNative.cancel(d.nid); }catch{} }
   DL.save(DL.list().filter(x => x.key !== d.key));
   await dlDropParts(d.key);
+  if (d.where === "folder"){ try{ const dir = await dlDir(); if (dir && await dlDirPerm(dir, true)) await dir.removeEntry(d.file); }catch{} }
   if (!DL.list().some(x => x.id === d.id)) dlIdb("img", "readwrite", st => st.delete(d.id)).catch(() => {});
   if (!quiet) toast("Download excluído");
 }
 async function dlFileUrl(d){
   if (d.engine === "native") return d.file && /^(file|content):/.test(d.file) ? d.file : null;
+  if (d.where === "folder"){
+    try{ const dir = await dlDir(); if (!dir || !await dlDirPerm(dir, true)) return null; return URL.createObjectURL(await (await dir.getFileHandle(d.file)).getFile()); }catch{ return null; }
+  }
   const parts = [];
   await dlIdb("parts", "readonly", st => { const q = st.openCursor(IDBKeyRange.bound(d.key + "#", d.key + "#￿")); q.onsuccess = () => { const c = q.result; if (c){ parts.push(c.value); c.continue(); } }; return null; });
   if (!parts.length) return null;
@@ -3046,6 +3103,79 @@ async function dlSpace(){
   if (!navigator.onLine) document.body.classList.add("offline");
 })();
 
+/* escolhe sozinho a melhor fonte que dá pra baixar (episódio e temporada inteira) */
+async function dlFindSource(type, vid, mini){
+  const list = addons.filter(a => supports(a, "stream", type, vid));
+  const pref = store.get("srcpref_" + mini.id, null), last = store.get("lastsrc", ""), qp = Number(store.get("qpref", 0)) || 0;
+  const qual = t => /2160|4k|uhd/i.test(t) ? 4 : /1080|fhd/i.test(t) ? 3 : /720|\bhd\b/i.test(t) ? 2 : /480|\bsd\b/i.test(t) ? 1 : 0;
+  const score = (a, s) => {
+    const t = [s.name, s.title || s.description].filter(Boolean).join(" ");
+    let sc = (/pt-?br|portugu|dublad|dual|brasil|🇧🇷/i.test(t) ? 120 : 0) + (a.manifest.name === last ? 150 : 0) + (passes(s) ? 200 : 0);
+    if (pref && a.manifest.name === pref.addon){ sc += 300; const w = new Set(srcSig(t)); sc += (pref.sig || []).filter(x => w.has(x)).length * 25; }
+    sc += qp ? Math.max(0, 400 - Math.abs(qual(t) - qp) * 130) : qual(t) * 20;
+    return sc;
+  };
+  const one = a => Promise.race([getJSON(resUrl(a, "stream", type, vid)).then(r => r.streams || []).catch(() => []), new Promise(r => setTimeout(() => r([]), 15000))])
+    .then(ss => ss.filter(dlOk).map(s => ({a, s, sc:score(a, s)})));
+  // primeiro o addon que tocou o último episódio; se ele não tiver, pergunta pra todos
+  const pa = pref && list.find(a => a.manifest.name === pref.addon);
+  let found = pa ? await one(pa) : [];
+  if (!found.length) found = (await Promise.all(list.filter(a => a !== pa).map(one))).flat();
+  found.sort((x, y) => y.sc - x.sc);
+  const b = found[0];
+  return b ? {url:b.s.url, headers:b.s.behaviorHints?.proxyHeaders?.request || null, src:(b.s.name || b.a.manifest.name)} : null;
+}
+async function dlAuto(type, vid, mini, ep, quiet){
+  const s = await dlFindSource(type, vid, mini);
+  if (!s){ if (!quiet) toast("Não achei fonte baixável para " + (ep ? ep.label : mini.name) + " (só torrent/HLS ou nenhuma)"); return null; }
+  return dlAdd({type, vid, id:mini.id, name:mini.name, poster:mini.poster, ep, quiet:!!quiet, ...s});
+}
+/* botãozinho ⬇ de cada episódio (escolhe a fonte sozinho) */
+function dlEpButton(type, v, mini){
+  const ep = {label:`T${v.season ?? 1} E${v.episode ?? v.number ?? "?"}`, title:v.title || v.name || ""};
+  const key = DL.key(type, v.id);
+  let busy = false;
+  const b = h("button",{type:"button", className:"mk dlmk", onclick:async e => {
+    e.preventDefault(); e.stopPropagation();
+    const d = DL.get(key);
+    if (d && d.state !== "error"){ location.hash = "#/downloads"; return; }
+    if (busy) return;
+    busy = true; upd(); await dlAuto(type, v.id, mini, ep); busy = false; upd();
+  }});
+  const upd = () => {
+    if (b._seen && !b.isConnected){ DL.subs.delete(upd); return; } if (b.isConnected) b._seen = true;
+    const d = DL.get(key);
+    b.textContent = busy ? "…" : !d || d.state === "error" ? "⬇" : d.state === "done" ? "✓⬇" : d.total ? Math.floor((dlLive.get(key) || d.got) / d.total * 100) + "%" : "⏳";
+    b.classList.toggle("on", !!d && d.state === "done"); b.classList.toggle("go", !!d && d.state !== "done" && d.state !== "error");
+    const lab = !d || d.state === "error" ? "Baixar " + ep.label : d.state === "done" ? ep.label + " baixado (ver downloads)" : "Baixando " + ep.label;
+    b.title = lab; b.setAttribute("aria-label", lab);
+  };
+  DL.subs.add(upd); upd();
+  return b;
+}
+/* botão "Baixar temporada" (a temporada escolhida no seletor) */
+function dlSeasonButton(type, getEps, mini){
+  let sure = false, run = false;
+  const b = h("button",{type:"button", className:"dlseason", onclick:async () => {
+    if (run) return;
+    const eps = getEps().filter(v => !(v.released && new Date(v.released) > Date.now()))
+      .sort((a, c) => (a.episode ?? a.number ?? 0) - (c.episode ?? c.number ?? 0));
+    const todo = eps.filter(v => { const d = DL.get(DL.key(type, v.id)); return !d || d.state === "error"; });
+    if (!todo.length){ toast("Essa temporada já está nos downloads"); return; }
+    if (!sure){ sure = true; b.textContent = "Baixar " + todo.length + " episódio(s)? Toque de novo"; setTimeout(() => { sure = false; if (!run) b.textContent = "⬇ Baixar temporada"; }, 4000); return; }
+    sure = false; run = true; let ok = 0, miss = 0;
+    for (let i = 0; i < todo.length; i++){
+      if (b.isConnected) b.textContent = "🔎 Fontes " + (i + 1) + "/" + todo.length + "…";
+      const v = todo[i];
+      const d = await dlAuto(type, v.id, mini, {label:`T${v.season ?? 1} E${v.episode ?? v.number ?? "?"}`, title:v.title || v.name || ""}, true);
+      if (d) ok++; else miss++;
+    }
+    run = false; if (b.isConnected) b.textContent = "⬇ Baixar temporada";
+    toast(ok ? "⬇ " + ok + " episódio(s) na fila de download" + (miss ? " · " + miss + " sem fonte baixável" : "") : "Não achei fonte baixável para esses episódios");
+  }}, "⬇ Baixar temporada");
+  return b;
+}
+
 /* botão "Baixar" da tela do filme/episódio */
 function dlButton(get){
   const b = h("button",{type:"button", className:"dlbtn", onclick:async () => {
@@ -3068,14 +3198,22 @@ function dlButton(get){
 function downloadsView(){
   const my = renderId, box = h("div",{className:"dls"}), space = h("div",{className:"dlspace"});
   const wifi = h("label",{className:"dlwifi"}, h("input",{type:"checkbox", checked:!!store.get("dlwifi", 0), onchange:e => store.set("dlwifi", e.target.checked ? 1 : 0)}), " Baixar só no Wi-Fi");
-  $app.append(h("div",{className:"dlhead"}, h("h2",{},"⬇ Downloads"), wifi),
+  const dirBox = h("div",{className:"dldir", hidden:!DL_DIR_OK});
+  const drawDir = async () => {
+    const dir = await dlDir();
+    dirBox.replaceChildren(h("span",{}, "📁 Salvar em: ", h("b",{}, dir ? "pasta " + dir.name : "dentro do app (nenhuma pasta escolhida)")),
+      h("button",{type:"button", onclick:async () => { if (await dlPickDir()) drawDir(); }}, dir ? "Trocar pasta" : "Escolher pasta no PC"),
+      dir ? h("button",{type:"button", className:"lnk", onclick:async () => { await dlIdb("cfg", "readwrite", st => st.delete("dir")); DL_DIRH = null; store.set("dldirname", ""); toast("Novos downloads ficam dentro do app"); drawDir(); }}, "Guardar dentro do app") : "");
+  };
+  if (DL_DIR_OK) drawDir();
+  $app.append(h("div",{className:"dlhead"}, h("h2",{},"⬇ Downloads"), wifi), dirBox,
     h("p",{className:"dloff"},"📴 Você está sem internet. Aqui estão os filmes e episódios que você baixou."),
     space, box);
   const row = (d, inGroup) => {
     const pct = d.total ? Math.min(100, Math.floor((dlLive.get(d.key) || d.got) / d.total * 100)) : 0;
     const img = h("div",{className:"dlimg"});
     if (!inGroup) dlPosterUrl(d).then(u => { if (u) img.append(h("img",{src:u, alt:"", onerror:e => e.target.remove()})); });
-    const st = d.state === "done" ? fmtB(d.total || d.got)
+    const st = d.state === "done" ? fmtB(d.total || d.got) + (d.where === "folder" && d.dirName ? " · na pasta " + d.dirName : "")
       : d.state === "error" ? "⚠ " + (d.err || "Falhou")
       : d.state === "pause" ? "Pausado · " + pct + "%"
       : d.state === "wait" ? (d.err || "Esperando") + (pct ? " · " + pct + "%" : "")
@@ -3124,10 +3262,12 @@ function downloadsView(){
     }
     const sp = await dlSpace();
     if (my === renderId) space.replaceChildren(h("span",{}, "Downloads: " + fmtB(sp.used)), sp.free ? h("span",{}, "Livre no aparelho: " + fmtB(sp.free)) : "",
-      h("span",{className:"dlhow"}, NATIVE ? "Baixa pelo Android: continua mesmo com o app fechado" : "Baixando pelo app: deixe o Cineleve aberto até terminar"));
+      h("span",{className:"dlhow"}, NATIVE ? "Baixa pelo Android: continua mesmo com o app fechado" : "Deixe o Cineleve aberto até terminar"));
   };
-  let t = 0; const later = () => { if (!box.isConnected && my !== renderId){ DL.subs.delete(later); return; } clearTimeout(t); t = setTimeout(draw, 250); };
+  let t = 0; const later = () => { if (!box.isConnected && my !== renderId){ DL.subs.delete(later); return; } clearTimeout(t); t = setTimeout(draw, 200); };
   DL.subs.add(later);
+  // atualiza a porcentagem a cada segundo enquanto tiver algo baixando (não precisa recarregar a página)
+  const live = setInterval(() => { if (my !== renderId){ clearInterval(live); return; } if (DL.list().some(d => d.state === "run" || d.state === "queue" || d.state === "wait")) draw(); }, 1000);
   draw(); dlPoll();
 }
 /* assistir um download (funciona sem internet) */
@@ -3235,6 +3375,10 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
+
+
 
 
 
