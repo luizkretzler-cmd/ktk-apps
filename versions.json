@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "4.1",
+      "version": "4.2",
       "file": "kttube/kttube.html",
-      "sha256": "6da9cab01956a2edd3566f9523f5de4b62edbd094dcfa55fb90043791d3202c5",
-      "bytes": 264709,
-      "date": "2026-12-10",
-      "notes": "TV: navegação com o controle mais leve (sem rolagem animada, menos cálculo por tecla) pra não engasgar a música"
+      "sha256": "10e96451d236cc49a778c4b4be9992170948ff201703cc27d83b667187ead407",
+      "bytes": 267257,
+      "date": "2026-12-13",
+      "notes": "TV: setas do controle não adiantam/voltam mais a música nem mexem no volume; TV e celular acham o Servidor KtTube sozinhos na rede"
     },
     "ktchef": {
       "name": "KtChef",

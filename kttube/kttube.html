@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="4.1">
+<meta name="ktk-version" content="4.2">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -881,7 +881,7 @@
   html.tv .selentry,html.tv #fldBtn{display:none}
   /* TV: sem downloads (não tem onde guardar nem como mexer nos arquivos) e sem colar link */
   html.tv .song .dl,html.tv #plDl,html.tv .vdl,html.tv button[onclick^="downloadAll"],html.tv #dlHead,html.tv #jobs,
-  html.tv .nav button[data-p="link"],html.tv #pcBadge{display:none!important}
+  html.tv .nav button[data-p="link"]{display:none!important}
   html.tv #player{max-width:1500px}
   .tvpl{display:none;background:var(--grad);color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:800;font-size:13px}
   html.tv body.hasplayer .tvpl{display:inline-block}
@@ -945,7 +945,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v4.1</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v4.2</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px;align-items:center"><button class="tvpl" id="tvPl" title="Ir pro player">🎵 Tocando agora</button><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -1016,7 +1016,7 @@
 
   <h4 id="dlHead"><span>Downloads</span><button id="clr">limpar</button></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v4.1 · By KtK</div>
+  <div class="foot">KtTube v4.2 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -1148,7 +1148,7 @@
     <p>Com o programa <b>Servidor KtTube</b> aberto no seu PC, o app <b>toca músicas completas</b>, <b>baixa MP3</b>, <b>baixa vídeos</b> e baixa por link — tudo pela internet da sua casa. Celular/TV no mesmo Wi-Fi do PC, <b>ou de qualquer lugar com o Tailscale</b> (grátis, explicado no LEIA-ME do servidor: aí você usa o endereço 100.x.x.x).</p>
     <label>Endereço que aparece na janela do servidor</label>
     <input id="cfgPc" placeholder="ex: 192.168.0.15:8765 ou 100.x.x.x:8765" inputmode="url">
-    <div class="btns"><button class="test" id="tPc">Testar PC</button></div>
+    <div class="btns"><button class="test" id="tPc">Testar PC</button><button class="test" id="fPc">🔎 Procurar na rede</button></div>
     <div class="out" id="oPc"></div>
     <label style="margin-top:14px">Qualidade dos vídeos baixados</label>
     <select id="cfgVq" style="width:100%"><option value="360">360p (leve)</option><option value="480">480p</option><option value="720">720p HD</option><option value="1080">1080p Full HD</option><option value="max">Máxima</option></select>
@@ -1171,7 +1171,7 @@
 </div>
 
 <script>
-const VERSION = '4.1';
+const VERSION = '4.2';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -2339,6 +2339,8 @@ document.addEventListener('keydown', e => {
   if(e.target.matches('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return;
   if(!queue.length) return;
   const k = e.key.toLowerCase();
+  // na TV as setas são pra andar entre os botões: não podem adiantar/voltar a música nem mexer no volume
+  if(document.documentElement.classList.contains('tv') && k.startsWith('arrow')) return;
   if(k===' '){ e.preventDefault(); $('plPP').click(); }
   else if(k==='arrowright'){ audio.currentTime = Math.min((audio.duration||0), audio.currentTime+5); }
   else if(k==='arrowleft'){ audio.currentTime = Math.max(0, audio.currentTime-5); }
@@ -3100,6 +3102,42 @@ $('tPc').onclick = async () => {
     o.innerHTML = d?.app==='kttube-pc' ? `<span style="color:var(--ok)">✔ Achei! ${esc(d.pc||'PC')} · servidor v${esc(d.version)} · ${d.ffmpeg?'MP3 ok':'sem ffmpeg'}</span>` : '⚠️ Respondeu, mas não é o servidor do KtTube.'; }
   catch{ o.innerHTML = '<span style="color:#ff8a98">✖ Não achei. Confere: servidor aberto, mesmo Wi-Fi, firewall liberado (redes privadas).</span>'; }
 };
+/* procura o Servidor KtTube sozinho na rede de casa (TV e celular não sabem o endereço do PC) */
+let achando = null;
+async function acharPc(onProg){
+  if(achando) return achando;
+  return achando = (async () => {
+    const redes = ['192.168.0','192.168.1','192.168.15','192.168.2','192.168.100','192.168.3','192.168.10','192.168.18','192.168.43','10.0.0','10.0.1'];
+    const testa = ip => new Promise(res => {
+      const ac = new AbortController(), to = setTimeout(() => { ac.abort(); res(null); }, 1500);
+      fetch(`http://${ip}:8765/api/status`, {signal: ac.signal}).then(r => r.json()).then(d => { clearTimeout(to); res(d?.app === 'kttube-pc' ? ip : null); }).catch(() => { clearTimeout(to); res(null); });
+    });
+    for(const [n, rede] of redes.entries()){
+      onProg?.(`procurando em ${rede}.x (${n+1}/${redes.length})…`);
+      const ips = Array.from({length:254}, (_, i) => `${rede}.${i+1}`);
+      for(let i = 0; i < ips.length; i += 48){
+        const achou = (await Promise.all(ips.slice(i, i+48).map(testa))).find(Boolean);
+        if(achou) return achou + ':8765';
+      }
+    }
+    return null;
+  })().finally(() => { achando = null; });
+}
+async function usarPcAchado(addr){
+  cfg.pc = addr; store.set('cfg', cfg); if($('cfgPc')) $('cfgPc').value = addr;
+  await pcCheck();
+  if(pcOK) toast(`💻 Achei seu PC (${esc(pcInfo.pc||addr)}): a música agora toca por ele`);
+}
+$('fPc').onclick = async () => {
+  const o = $('oPc'); o.innerHTML = '<span class="spin"></span> procurando o Servidor KtTube na sua rede… (até 1 minuto)';
+  const a = await acharPc(t => o.innerHTML = '<span class="spin"></span> ' + t);
+  if(a){ await usarPcAchado(a); o.innerHTML = `<span style="color:var(--ok)">✔ Achei em ${esc(a)} e já salvei.</span>`; }
+  else o.innerHTML = '<span style="color:#ff8a98">✖ Não achei. Confere se o servidor está aberto no PC e se está no mesmo Wi-Fi. Se precisar, digita o endereço que aparece na janela dele.</span>';
+};
+// TV/celular sem endereço configurado: procura uma vez sozinho, em silêncio, alguns segundos depois de abrir
+if(!cfg.pc && (window.KtAndroid || /Android/i.test(navigator.userAgent)) && !store.get('pcBusca', 0)){
+  setTimeout(async () => { store.set('pcBusca', Date.now()); const a = await acharPc(); if(a) usarPcAchado(a); }, 8000);
+}
 setInterval(() => { if(pcCfg()) pcCheck(); }, 45000);
 document.addEventListener('visibilitychange', () => { if(!document.hidden && pcCfg()) pcCheck(); });
 
