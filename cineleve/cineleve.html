@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.44">
+<meta name="ktk-version" content="1.45">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -402,6 +402,7 @@ body.offline .dloff{display:block}
 html.tv .dlrow:focus-within,html.tv .dlgroup:focus-within{border-color:rgba(var(--ar),.6)}
 nav a[data-tab="downloads"]{position:relative}
 .dlheadr{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.dlapk{background:rgba(255,170,60,.12);border:1px solid rgba(255,170,60,.45);border-radius:12px;padding:10px 14px;margin:8px 0;font-size:14px}
 @media(max-width:480px){nav a{font-size:13px;padding:14px 1px;letter-spacing:-.1px}}
 .dldr{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .dldr>summary{list-style:none;display:flex;align-items:center;gap:14px;padding:10px 14px 10px 10px;cursor:pointer;user-select:none}
@@ -2531,7 +2532,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.44";
+const VERSION = "1.45";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3052,14 +3053,21 @@ async function dlWebRun(key){
     if (w){ await w.close(); w = null; }
     d = DL.get(key); if (!d) return;
     if (d.total && d.got < d.total) throw new Error("incompleto");
-    d.state = "done"; d.total = d.total || d.got; d.doneAt = Date.now(); DL.put(d);
+    d.state = "done"; d.total = d.total || d.got; d.doneAt = Date.now(); d.tries = 0; d.autoRes = false; DL.put(d);
     toast("✓ Download concluído: " + d.name + (d.ep ? " " + d.ep.label : ""));
   }catch(e){
     if (w){ try{ await w.close(); }catch{} w = null; } // grava o que já veio (dá pra continuar depois)
     d = DL.get(key);
     if (d){
       if (ctl.signal.aborted){ if (d.state === "run") d.state = "pause"; }
-      else { d.state = "error"; d.err = /Failed to fetch|NetworkError|TypeError/i.test(String(e)) ? (navigator.onLine ? "Esta fonte não deixa baixar pelo app (bloqueio do servidor). Tente outra fonte." : "Sem internet: continua quando voltar") : String(e.message || e); if (!navigator.onLine){ d.state = "pause"; } }
+      else {
+        const net = /Failed to fetch|NetworkError|TypeError|network|incompleto/i.test(String(e));
+        const bg = document.hidden || Date.now() - DL.hiddenAt < 8000; // o Android cortou a internet do app em segundo plano
+        if (bg){ d.state = "pause"; d.autoRes = true; d.err = "Parou porque o app saiu da tela — continua sozinho quando você voltar"; }
+        else if (!navigator.onLine){ d.state = "pause"; d.err = "Sem internet: continua quando voltar"; }
+        else if (net && d.got > 0 && (d.tries || 0) < 5){ d.tries = (d.tries || 0) + 1; d.state = "queue"; d.err = ""; } // caiu no meio: tenta de novo de onde parou
+        else { d.state = "error"; d.err = net ? (d.got > 0 ? "A conexão caiu várias vezes. Toque em Tentar de novo (continua de onde parou)." : "Esta fonte não deixa baixar pelo app (bloqueio do servidor). Tente outra fonte.") : String(e.message || e); }
+      }
       DL.put(d);
     }
   }finally{
@@ -3123,8 +3131,20 @@ async function dlSpace(){
 (() => {
   const l = DL.list(); let ch = false;
   l.forEach(d => { if (d.engine === "web" && d.state === "run"){ d.state = "queue"; ch = true; } if (d.engine === "native" && !NATIVE && d.state !== "done"){ d.state = "error"; d.err = "Baixado pelo app antigo — baixe de novo"; ch = true; } });
+  // APK novo instalado: o que ainda não terminou passa a ser baixado pelo Android (funciona com a tela desligada)
+  if (NATIVE) l.forEach(d => { if (d.engine === "web" && d.state !== "done"){ dlDropParts(d.key); Object.assign(d, {engine:"native", state:"queue", got:0, parts:0, err:"", where:"", autoRes:false, userPause:false}); ch = true; } });
   if (ch) store.set("downloads", l);
   setTimeout(dlPump, 1500);
+  // saiu da tela: marca a hora; voltou: retoma o que parou por isso
+  DL.hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden){ DL.hiddenAt = Date.now(); return; }
+    DL.hiddenAt = Date.now();
+    const l2 = DL.list(); let c2 = false;
+    l2.forEach(d => { if (d.engine === "web" && d.autoRes && (d.state === "pause" || d.state === "error")){ d.state = "queue"; d.err = ""; d.autoRes = false; c2 = true; } });
+    if (c2){ DL.save(l2); dlPump(); toast("⬇ Continuando os downloads de onde pararam"); }
+    dlPoll();
+  });
   addEventListener("online", () => { const l2 = DL.list(); l2.forEach(d => { if (d.engine === "web" && d.state === "pause" && !d.userPause) d.state = "queue"; }); store.set("downloads", l2); dlPump(); document.body.classList.remove("offline"); });
   addEventListener("offline", () => { document.body.classList.add("offline"); toast("Sem internet — seus downloads continuam disponíveis na aba Downloads"); });
   if (!navigator.onLine) document.body.classList.add("offline");
@@ -3264,6 +3284,7 @@ function downloadsView(){
 
   $app.append(h("div",{className:"dlhead"}, h("h2",{},"⬇ Downloads"), h("div",{className:"dlheadr"}, selBtn, wifi)), dirBox,
     h("p",{className:"dloff"},"📴 Você está sem internet. Aqui estão os filmes e episódios que você baixou."),
+    !NATIVE && /Android/i.test(navigator.userAgent || "") ? h("p",{className:"dlapk"}, "⚠ Este app é a versão antiga (sem o baixador do Android). Do jeito que está, o download para quando a tela desliga ou você sai do app, e continua quando você volta. Instale o APK novo do Cineleve (1.14) para baixar mesmo com a tela desligada.") : "",
     space, box, selBar);
 
   const pctOf = d => d.total ? Math.min(100, Math.floor((dlLive.get(d.key) || d.got) / d.total * 100)) : 0;
@@ -3482,6 +3503,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 

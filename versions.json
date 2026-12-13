@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.44",
+      "version": "1.45",
       "file": "cineleve/cineleve.html",
-      "sha256": "831333e3c790ac2f3c87dadab84ef5702ce837458e1e7066cc59d2b9f588b3f2",
-      "bytes": 270294,
+      "sha256": "71d97c96bf784c748f94288c7ca3ac573df0ff58f6d7d0c2c256fb0b9831a0e0",
+      "bytes": 272328,
       "date": "2026-12-12",
-      "notes": "Downloads: séries em gavetas (temporadas em gavetas dentro), selecionar vários e excluir juntos, e a fila baixa em ordem (E1, E2, E3…)"
+      "notes": "Downloads: sair do app ou desligar a tela não dá mais erro (pausa e continua sozinho ao voltar); com o APK 1.14 o Android baixa com a tela desligada"
     },
     "kttube": {
       "name": "KtTube",
