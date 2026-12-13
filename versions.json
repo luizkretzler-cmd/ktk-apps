@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.43",
+      "version": "1.44",
       "file": "cineleve/cineleve.html",
-      "sha256": "bc7305feb09c96914e8f5d5e8c25f799fa5cc8405370a7d20a009e86fb34f243",
-      "bytes": 262361,
+      "sha256": "831333e3c790ac2f3c87dadab84ef5702ce837458e1e7066cc59d2b9f588b3f2",
+      "bytes": 270294,
       "date": "2026-12-12",
-      "notes": "Baixar episódio com um toque (escolhe a fonte sozinho), baixar a temporada inteira, escolher a pasta dos downloads no PC, porcentagem ao vivo e sinopse ao lado da capa"
+      "notes": "Downloads: séries em gavetas (temporadas em gavetas dentro), selecionar vários e excluir juntos, e a fila baixa em ordem (E1, E2, E3…)"
     },
     "kttube": {
       "name": "KtTube",

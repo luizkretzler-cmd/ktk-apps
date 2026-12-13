@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.43">
+<meta name="ktk-version" content="1.44">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -401,6 +401,27 @@ body.offline .dloff{display:block}
 @media(max-width:600px){.dlrow{flex-wrap:wrap}.dlacts{width:100%;justify-content:flex-end}.dlimg{width:52px;height:78px}}
 html.tv .dlrow:focus-within,html.tv .dlgroup:focus-within{border-color:rgba(var(--ar),.6)}
 nav a[data-tab="downloads"]{position:relative}
+.dlheadr{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+@media(max-width:480px){nav a{font-size:13px;padding:14px 1px;letter-spacing:-.1px}}
+.dldr{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.dldr>summary{list-style:none;display:flex;align-items:center;gap:14px;padding:10px 14px 10px 10px;cursor:pointer;user-select:none}
+.dldr>summary::-webkit-details-marker{display:none}
+.dldr>summary:hover{background:rgba(255,255,255,.03)}
+.dlchev{margin-left:auto;font-size:26px;line-height:1;color:var(--muted);transition:transform .2s}
+.dldr[open]>summary .dlchev{transform:rotate(90deg)}
+.dldrb{display:flex;flex-direction:column;gap:6px;padding:0 10px 10px}
+.dldr .dlrow{background:rgba(255,255,255,.03);border-color:transparent;padding:8px 10px}
+.dldr .dlrow .dlimg{display:none}
+.dldr.temp{background:rgba(255,255,255,.025);border-color:rgba(255,255,255,.06)}
+.dldr.temp>summary{padding:10px 12px}
+.dldr.temp .dldrb{padding:0 8px 8px}
+.dlpick{cursor:pointer}.dlpick input{width:20px;height:20px;flex:none;accent-color:rgb(var(--ar))}
+.dlrow.sel{border-color:rgba(var(--ar),.6)!important;background:rgba(var(--ar),.1)!important}
+.dlpickall{align-self:flex-start;font-size:13px;padding:6px 12px}
+.dlselbar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 24px;padding:12px 14px;border-radius:14px;background:rgba(20,22,28,.96);border:1px solid rgba(var(--ar),.45);box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.dlselinfo{flex:1;min-width:180px;font-size:14px}
+.dlseldel.sure{background:#d33;border-color:#d33;color:#fff}
+@media(min-width:900px){.dlselbar{bottom:16px}}
 /* ===== continuar assistindo, episódios vistos, atalhos ===== */
 .item{position:relative;overflow:hidden}
 .item.seen{opacity:.45;filter:saturate(.5);transition:opacity .2s,filter .2s}
@@ -2510,7 +2531,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.43";
+const VERSION = "1.44";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2962,10 +2983,16 @@ async function dlPosterUrl(d){
   dlImgs.set(d.id, u); return u;
 }
 
+/* ordem da fila: por série (a que entrou primeiro) e dentro dela temporada → episódio (1, 2, 3…) */
+function dlOrder(q){
+  const first = new Map(), num = d => { const m = /^T(\d+)\s*E(\d+)/.exec(d.ep?.label || ""); return m ? [+m[1], +m[2]] : [0, 0]; };
+  q.forEach(d => first.set(d.id, Math.min(first.get(d.id) ?? Infinity, d.added || 0)));
+  return [...q].sort((a, b) => (first.get(a.id) - first.get(b.id)) || (a.id === b.id ? (num(a)[0] - num(b)[0]) || (num(a)[1] - num(b)[1]) : 0) || ((a.added || 0) - (b.added || 0)));
+}
 /* fila: motor nativo manda tudo pro Android; motor web baixa um por vez */
 async function dlPump(){
   const l = DL.list();
-  for (const d of l.filter(x => x.engine === "native" && x.state === "queue")){
+  for (const d of dlOrder(l.filter(x => x.engine === "native" && x.state === "queue"))){
     let nid = "";
     try{ nid = CineNative.start(JSON.stringify({url:d.url, title:d.name + (d.ep ? " · " + d.ep.label : ""), file:d.file, headers:d.headers || {}, wifi: !!store.get("dlwifi", 0)})); }catch{}
     if (nid && !/^ERR/.test(nid)){ d.nid = nid; d.state = "run"; }
@@ -2973,7 +3000,7 @@ async function dlPump(){
     DL.put(d);
   }
   if (!DL.web){
-    const n = DL.list().find(x => x.engine === "web" && x.state === "queue");
+    const n = dlOrder(DL.list().filter(x => x.engine === "web" && x.state === "queue"))[0];
     if (n) dlWebRun(n.key);
   }
   dlPoll();
@@ -3206,70 +3233,150 @@ function downloadsView(){
       dir ? h("button",{type:"button", className:"lnk", onclick:async () => { await dlIdb("cfg", "readwrite", st => st.delete("dir")); DL_DIRH = null; store.set("dldirname", ""); toast("Novos downloads ficam dentro do app"); drawDir(); }}, "Guardar dentro do app") : "");
   };
   if (DL_DIR_OK) drawDir();
-  $app.append(h("div",{className:"dlhead"}, h("h2",{},"⬇ Downloads"), wifi), dirBox,
+
+  /* seleção para excluir vários de uma vez */
+  let selMode = false, sure = false;
+  const sel = new Set();
+  const selBtn = h("button",{type:"button", className:"dlselbtn", "data-f":"selmode", onclick:() => { selMode = !selMode; sel.clear(); sure = false; draw(true); }});
+  const selInfo = h("span",{className:"dlselinfo"});
+  const selAll = h("button",{type:"button", "data-f":"selall", onclick:() => { const l = DL.list(); if (sel.size === l.length) sel.clear(); else l.forEach(d => sel.add(d.key)); draw(true); }});
+  const selDel = h("button",{type:"button", className:"dlseldel", "data-f":"seldel", onclick:async () => {
+    if (!sel.size) return;
+    if (!sure){ sure = true; drawBar(); setTimeout(() => { sure = false; if (selDel.isConnected) drawBar(); }, 3500); return; }
+    const ds = DL.list().filter(d => sel.has(d.key)), n = ds.length;
+    sure = false; sel.clear(); selMode = false;
+    for (const d of ds) await dlRemove(d, true);
+    toast("🗑 " + n + (n > 1 ? " downloads excluídos" : " download excluído"));
+    draw(true);
+  }});
+  const selBar = h("div",{className:"dlselbar", hidden:true}, selInfo, selAll, selDel,
+    h("button",{type:"button", className:"lnk", "data-f":"selcancel", onclick:() => { selMode = false; sel.clear(); sure = false; draw(true); }}, "Cancelar"));
+  const drawBar = () => {
+    const l = DL.list(), ds = l.filter(d => sel.has(d.key)), sz = ds.reduce((s, d) => s + (d.total || d.got || 0), 0);
+    selBtn.textContent = selMode ? "✕ Sair da seleção" : "☑ Selecionar"; selBtn.hidden = !l.length;
+    selBar.hidden = !selMode;
+    selInfo.textContent = sel.size ? sel.size + " selecionado(s) · " + fmtB(sz) : "Toque nos episódios e filmes para selecionar";
+    selAll.textContent = sel.size === l.length && l.length ? "Desmarcar tudo" : "Selecionar tudo";
+    selDel.textContent = sure ? "Confirmar: excluir " + sel.size + "?" : "🗑 Excluir selecionados";
+    selDel.disabled = !sel.size; selDel.classList.toggle("sure", sure);
+  };
+  const toggleSel = (keys, on) => { keys.forEach(k => on ? sel.add(k) : sel.delete(k)); sure = false; draw(true); };
+
+  $app.append(h("div",{className:"dlhead"}, h("h2",{},"⬇ Downloads"), h("div",{className:"dlheadr"}, selBtn, wifi)), dirBox,
     h("p",{className:"dloff"},"📴 Você está sem internet. Aqui estão os filmes e episódios que você baixou."),
-    space, box);
-  const row = (d, inGroup) => {
-    const pct = d.total ? Math.min(100, Math.floor((dlLive.get(d.key) || d.got) / d.total * 100)) : 0;
-    const img = h("div",{className:"dlimg"});
-    if (!inGroup) dlPosterUrl(d).then(u => { if (u) img.append(h("img",{src:u, alt:"", onerror:e => e.target.remove()})); });
-    const st = d.state === "done" ? fmtB(d.total || d.got) + (d.where === "folder" && d.dirName ? " · na pasta " + d.dirName : "")
+    space, box, selBar);
+
+  const pctOf = d => d.total ? Math.min(100, Math.floor((dlLive.get(d.key) || d.got) / d.total * 100)) : 0;
+  const stText = d => {
+    const pct = pctOf(d);
+    return d.state === "done" ? fmtB(d.total || d.got) + (d.where === "folder" && d.dirName ? " · na pasta " + d.dirName : "")
       : d.state === "error" ? "⚠ " + (d.err || "Falhou")
       : d.state === "pause" ? "Pausado · " + pct + "%"
       : d.state === "wait" ? (d.err || "Esperando") + (pct ? " · " + pct + "%" : "")
       : d.state === "queue" ? "Na fila"
       : (d.total ? pct + "% · " + fmtB(dlLive.get(d.key) || d.got) + " de " + fmtB(d.total) : "Baixando… " + fmtB(dlLive.get(d.key) || d.got));
+  };
+  const epName = d => d.ep ? d.ep.label + (d.ep.title ? " · " + d.ep.title : "") : "";
+  const row = (d, inGroup) => {
+    const img = h("div",{className:"dlimg"});
+    if (!inGroup) dlPosterUrl(d).then(u => { if (u) img.append(h("img",{src:u, alt:"", onerror:e => e.target.remove()})); });
     const acts = [];
-    if (d.state === "done") acts.push(h("button",{type:"button", className:"primary dlplay", onclick:() => location.hash = link("downloads", "play", d.key)}, "▶ Assistir"));
-    else if (d.state === "run" && d.engine === "web") acts.push(h("button",{type:"button", onclick:() => dlPause(d)}, "⏸ Pausar"));
-    else if (d.state === "pause" || d.state === "error" || d.state === "wait") acts.push(h("button",{type:"button", onclick:() => dlResume(d)}, d.state === "error" ? "↻ Tentar de novo" : "▶ Continuar"));
-    acts.push(h("button",{type:"button", className:"dldel", ariaLabel:"Excluir download", title:"Excluir", onclick:e => {
+    if (selMode){
+      const on = sel.has(d.key);
+      return h("label",{className:"dlrow dlpick dl-" + d.state + (on ? " sel" : "")},
+        h("input",{type:"checkbox", checked:on, "data-f":"chk:" + d.key, onchange:e => toggleSel([d.key], e.target.checked)}),
+        inGroup ? null : img,
+        h("div",{className:"dlinfo"}, h("strong",{}, inGroup && d.ep ? epName(d) : d.name),
+          !inGroup && d.ep ? h("span",{className:"dlep"}, epName(d)) : null,
+          h("span",{className:"dlst"}, d.state === "done" ? fmtB(d.total || d.got) : stText(d))));
+    }
+    if (d.state === "done") acts.push(h("button",{type:"button", className:"primary dlplay", "data-f":"play:" + d.key, onclick:() => location.hash = link("downloads", "play", d.key)}, "▶ Assistir"));
+    else if (d.state === "run" && d.engine === "web") acts.push(h("button",{type:"button", "data-f":"pause:" + d.key, onclick:() => dlPause(d)}, "⏸ Pausar"));
+    else if (d.state === "pause" || d.state === "error" || d.state === "wait") acts.push(h("button",{type:"button", "data-f":"res:" + d.key, onclick:() => dlResume(d)}, d.state === "error" ? "↻ Tentar de novo" : "▶ Continuar"));
+    acts.push(h("button",{type:"button", className:"dldel", ariaLabel:"Excluir download", title:"Excluir", "data-f":"del:" + d.key, onclick:e => {
       const b = e.currentTarget;
       if (b.dataset.sure){ dlRemove(d); return; }
       b.dataset.sure = 1; b.textContent = "Excluir?"; setTimeout(() => { if (b.isConnected){ delete b.dataset.sure; b.textContent = "🗑"; } }, 3000);
     }}, "🗑"));
-    return h("div",{className:"dlrow dl-" + d.state},
+    return h("div",{className:"dlrow dl-" + d.state, "data-key":d.key},
       img,
       h("div",{className:"dlinfo"},
-        h("strong",{}, inGroup && d.ep ? d.ep.label + (d.ep.title ? " · " + d.ep.title : "") : d.name),
-        !inGroup && d.ep ? h("span",{className:"dlep"}, d.ep.label + (d.ep.title ? " · " + d.ep.title : "")) : null,
-        h("span",{className:"dlst"}, st),
-        d.state !== "done" ? h("div",{className:"dlbar"}, h("i",{style:"width:" + pct + "%"})) : null),
+        h("strong",{}, inGroup && d.ep ? epName(d) : d.name),
+        !inGroup && d.ep ? h("span",{className:"dlep"}, epName(d)) : null,
+        h("span",{className:"dlst"}, stText(d)),
+        d.state !== "done" ? h("div",{className:"dlbar"}, h("i",{style:"width:" + pctOf(d) + "%"})) : null),
       h("div",{className:"dlacts"}, ...acts));
   };
-  const draw = async () => {
+  /* gavetas: série (e, dentro dela, cada temporada quando tiver mais de uma) — lembra o que ficou aberto */
+  const opened = store.get("dlopen", {});
+  const sum = ds => {
+    const tot = ds.reduce((s, d) => s + (d.total || d.got || 0), 0), act = ds.filter(d => d.state !== "done" && d.state !== "error");
+    const n = ds.length + (ds.length > 1 ? " episódios" : " episódio");
+    return n + " · " + fmtB(tot) + (act.length ? " · ⬇ " + act.length + " baixando" : "") + (ds.some(d => d.state === "error") ? " · ⚠ com erro" : "");
+  };
+  const drawer = (id, cls, head, kids, keys) => {
+    const dt = h("details",{className:"dldr " + cls, open:!!opened[id]},
+      h("summary",{"data-f":"sum:" + id}, ...head, h("span",{className:"dlchev", "aria-hidden":"true"}, "›")),
+      h("div",{className:"dldrb"},
+        selMode ? h("button",{type:"button", className:"dlpickall", "data-f":"pall:" + id, onclick:() => toggleSel(keys, !keys.every(k => sel.has(k)))},
+          keys.every(k => sel.has(k)) ? "Desmarcar todos (" + keys.length + ")" : "Selecionar todos (" + keys.length + ")") : null,
+        ...kids));
+    dt.addEventListener("toggle", () => { opened[id] = dt.open; store.set("dlopen", opened); });
+    return dt;
+  };
+  let lastSig = "";
+  const draw = async force => {
     if (my !== renderId) return;
-    const l = DL.list(), had = box.contains(document.activeElement) ? [...box.querySelectorAll("button")].indexOf(document.activeElement) : -1;
+    const l = DL.list();
+    const sig = JSON.stringify([selMode, [...sel], l.map(d => [d.key, d.state, d.engine, d.where, d.err || ""])]);
+    if (!force && sig === lastSig && l.length){ // só os números mudaram: atualiza no lugar (não fecha gaveta nem perde o clique)
+      l.forEach(d => { const r = box.querySelector('.dlrow[data-key="' + CSS.escape(d.key) + '"]'); if (!r) return;
+        const st = r.querySelector(".dlst"); if (st) st.textContent = stText(d);
+        const bar = r.querySelector(".dlbar i"); if (bar) bar.style.width = pctOf(d) + "%"; });
+      box.querySelectorAll(".dldr.ser").forEach(g => { const ds = l.filter(d => d.id === g.dataset.id), s2 = g.querySelector(":scope > summary .dlst"); if (s2 && ds.length) s2.textContent = sum(ds); });
+      box.querySelectorAll(".dldr.temp").forEach(g => { const ds = l.filter(d => d.id === g.dataset.id && dlSeason(d) === g.dataset.s), s2 = g.querySelector(":scope > summary .dlst"); if (s2 && ds.length) s2.textContent = sum(ds); });
+      drawBar(); return;
+    }
+    lastSig = sig;
+    const ff = document.activeElement?.dataset?.f;
     if (!l.length){
       box.replaceChildren(h("div",{className:"dlempty"}, h("div",{className:"dlbig"},"⬇"), h("b",{},"Nenhum download ainda"),
         h("p",{}, "Abra um filme ou episódio, escolha uma fonte e toque em ⬇ Baixar. Ele fica aqui para assistir sem internet."),
         h("a",{className:"btn primary", href:"#/"}, "Procurar algo para baixar")));
+      selMode = false; sel.clear();
     } else {
       const groups = new Map();
       l.forEach(d => { const g = d.type === "series" || d.ep ? d.id : d.key; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(d); });
       const out = [];
-      for (const [, ds] of groups){
+      for (const [gid, ds] of groups){
         if (ds.length === 1 && !ds[0].ep){ out.push(row(ds[0])); continue; }
         ds.sort((a, b) => (a.ep?.label || "").localeCompare(b.ep?.label || "", "pt", {numeric:true}));
         const img = h("div",{className:"dlimg"}); dlPosterUrl(ds[0]).then(u => { if (u) img.append(h("img",{src:u, alt:""})); });
-        const tot = ds.reduce((s, d) => s + (d.total || d.got || 0), 0);
-        out.push(h("div",{className:"dlgroup"},
-          h("div",{className:"dlghead"}, img, h("div",{className:"dlinfo"}, h("strong",{}, ds[0].name), h("span",{className:"dlst"}, ds.length + (ds.length > 1 ? " episódios · " : " episódio · ") + fmtB(tot)))),
-          ...ds.map(d => row(d, true))));
+        const seasons = [...new Set(ds.map(dlSeason))].sort((a, b) => a - b);
+        const kids = seasons.length > 1
+          ? seasons.map(sn => { const sd = ds.filter(d => dlSeason(d) === sn);
+              const t = drawer(gid + "|T" + sn, "temp", [h("div",{className:"dlinfo"}, h("strong",{}, sn === "?" ? "Outros" : "Temporada " + sn), h("span",{className:"dlst"}, sum(sd)))], sd.map(d => row(d, true)), sd.map(d => d.key));
+              t.dataset.id = ds[0].id; t.dataset.s = sn; return t; })
+          : ds.map(d => row(d, true));
+        const g = drawer(gid, "ser", [img, h("div",{className:"dlinfo"}, h("strong",{}, ds[0].name), h("span",{className:"dlst"}, sum(ds)))], kids, ds.map(d => d.key));
+        g.dataset.id = ds[0].id;
+        out.push(g);
       }
       box.replaceChildren(...out);
-      if (had >= 0) box.querySelectorAll("button")[Math.min(had, box.querySelectorAll("button").length - 1)]?.focus({preventScroll:true});
     }
+    drawBar();
+    if (ff) box.parentNode?.querySelector('[data-f="' + CSS.escape(ff) + '"]')?.focus({preventScroll:true});
     const sp = await dlSpace();
     if (my === renderId) space.replaceChildren(h("span",{}, "Downloads: " + fmtB(sp.used)), sp.free ? h("span",{}, "Livre no aparelho: " + fmtB(sp.free)) : "",
       h("span",{className:"dlhow"}, NATIVE ? "Baixa pelo Android: continua mesmo com o app fechado" : "Deixe o Cineleve aberto até terminar"));
   };
-  let t = 0; const later = () => { if (!box.isConnected && my !== renderId){ DL.subs.delete(later); return; } clearTimeout(t); t = setTimeout(draw, 200); };
+  let t = 0; const later = () => { if (!box.isConnected && my !== renderId){ DL.subs.delete(later); return; } clearTimeout(t); t = setTimeout(() => draw(), 200); };
   DL.subs.add(later);
   // atualiza a porcentagem a cada segundo enquanto tiver algo baixando (não precisa recarregar a página)
   const live = setInterval(() => { if (my !== renderId){ clearInterval(live); return; } if (DL.list().some(d => d.state === "run" || d.state === "queue" || d.state === "wait")) draw(); }, 1000);
-  draw(); dlPoll();
+  draw(true); dlPoll();
 }
+const dlSeason = d => { const m = /^T(\d+)/.exec(d.ep?.label || ""); return m ? m[1] : "?"; };
 /* assistir um download (funciona sem internet) */
 async function downloadPlayView(key){
   const d = DL.get(key), my = renderId;
@@ -3375,6 +3482,9 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
+
 
 
 
