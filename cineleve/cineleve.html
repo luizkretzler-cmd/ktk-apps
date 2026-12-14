@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.45">
+<meta name="ktk-version" content="1.46">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1202,7 +1202,7 @@ const selWrap = (label, el) => {
 const pick = (label, opts, val, on) => selWrap(label, h("select",{ariaLabel:label, title:label, onchange:e=>on(e.target.value)},
   opts.map(([v,t]) => h("option",{value:v, selected:v===val}, t))));
 const byRating = (a,b) => (parseFloat(b.imdbRating)||0) - (parseFloat(a.imdbRating)||0);
-const catalogHref = it => link("catalogo", it.x.a.url, it.x.c.type, it.x.c.id, it.genre || "", it.sort ? "rating" : "", it.title);
+const catalogHref = it => it.href || link("catalogo", it.x.a.url, it.x.c.type, it.x.c.id, it.genre || "", it.sort ? "rating" : "", it.title);
 /* Populares, Lançamentos, Melhores de todos os tempos (por nota, da maior para a menor) + demais catálogos dos addons */
 function categories(){
   const base = catalogs().filter(x => required(x.c).every(n => n==="genre") && !isYear(x));
@@ -1224,13 +1224,82 @@ function categories(){
   return [...pop, ...rec, ...best, ...others];
 }
 
+/* "Todos os Filmes / Todas as Séries": junta os catálogos de TODOS os addons instalados (não só o do Cinemeta) */
+const allSources = type => catalogs().filter(x => x.c.type === type && !isYear(x) && required(x.c).every(n => n === "genre") && !extras(x.c).some(e => e.name === "search" && e.isRequired));
 function allCats(){
-  const base = catalogs().filter(x => required(x.c).every(n => n==="genre") && !isYear(x));
   return ["movie","series"].map(type => {
-    const L = base.filter(x => x.c.type===type);
-    const x = L.find(x => x.c.id==="top") || L.find(x => /popular/i.test(x.c.id + " " + (x.c.name || ""))) || L[0];
-    return x && {title: type==="movie" ? "Todos os Filmes" : "Todas as Séries", x, ic: type==="movie" ? "🎬" : "📺"};
+    const L = allSources(type);
+    if (!L.length) return null;
+    const x = L.find(x => x.c.id==="top") || L[0];
+    return {title: type==="movie" ? "Todos os Filmes" : "Todas as Séries", x, href:"#/todos/" + type, ic: type==="movie" ? "🎬" : "📺"};
   }).filter(Boolean);
+}
+function allView(type){
+  const src0 = allSources(type);
+  if (!src0.length) return $app.append(msg("Nenhum addon instalado tem catálogo de " + (type === "movie" ? "filmes" : "séries") + "."));
+  const my = renderId, alive = () => my === renderId;
+  const grid = h("div",{className:"grid"}), status = msg(""), end = h("div",{className:"sentinel"});
+  const more = h("button",{type:"button", hidden:true, onclick:()=>{ empty = 0; load(); }},"Carregar mais");
+  const f = {year:"", rate:"", sort:""}, active = () => f.year || f.rate || f.sort;
+  // gêneros: todos os que algum addon oferece (o catálogo que não tem aquele gênero fica de fora quando ele é escolhido)
+  const gset = new Map(); src0.forEach(x => (extras(x.c).find(e => e.name === "genre")?.options || []).forEach(o => { if (!/^\d{4}$/.test(o)) gset.set(o.toLowerCase(), gset.get(o.toLowerCase()) || o); }));
+  let gsel = "", srcs = [], token = 0, busy = false, empty = 0;
+  const seen = new Set(), items = [];
+  const nk = m => (m.name || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "") + "|" + String(m.releaseInfo || m.year || "").slice(0, 4);
+  const reset = () => {
+    token++; busy = false; empty = 0; seen.clear(); items.length = 0; grid.replaceChildren(); more.hidden = true;
+    srcs = src0.filter(x => { const g = extras(x.c).find(e => e.name === "genre");
+        if (gsel) return (g?.options || []).some(o => o.toLowerCase() === gsel.toLowerCase());
+        return !g?.isRequired; })
+      .map(x => ({x, skip:0, done:false, paged:extras(x.c).some(e => e.name === "skip")}));
+  };
+  const draw = () => { const r = applyFilters(items.slice(), f); grid.replaceChildren(...r.map(m => poster(m, type))); return r.length; };
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && !busy && more.hidden && srcs.some(s => !s.done)) load(); }, {rootMargin:"0px 0px 700px 0px"});
+  const kick = () => { io.unobserve(end); io.observe(end); };
+  cleanup.push(() => { token++; io.disconnect(); });
+  async function load(){
+    if (busy || !alive()) return;
+    const mine = ++token; busy = true; more.hidden = true;
+    status.textContent = filtering() ? "Verificando fontes…" : "Carregando de " + srcs.filter(s => !s.done).length + " catálogo(s)…";
+    // uma página de cada catálogo, em paralelo; depois intercala (1º de cada, 2º de cada…) para misturar os addons
+    const pages = await Promise.all(srcs.map(async s => {
+      if (s.done) return [];
+      const extra = {}; if (gsel){ const g = extras(s.x.c).find(e => e.name === "genre"); extra.genre = g.options.find(o => o.toLowerCase() === gsel.toLowerCase()); } if (s.skip) extra.skip = s.skip;
+      try{
+        const metas = (await raceT(getJSON(resUrl(s.x.a, "catalog", type, s.x.c.id, extra)), 15000)).metas || [];
+        s.skip += metas.length; if (!s.paged || !metas.length) s.done = true;
+        return metas.filter(m => m.id && m.name);
+      }catch{ s.done = true; return []; }
+    }));
+    if (mine !== token || !alive()) return;
+    const mixed = [];
+    for (let i = 0, n = Math.max(0, ...pages.map(p => p.length)); i < n; i++) pages.forEach(p => { if (p[i]) mixed.push(p[i]); });
+    const fresh = mixed.filter(m => { const a = m.id, b = nk(m); if (seen.has(a) || seen.has(b)) return false; seen.add(a); seen.add(b); return true; })
+      .map(m => ({...m, type: m.type || type}));
+    const kept = await applyAvail(fresh, type, () => mine === token && alive());
+    if (mine !== token || !alive()) return;
+    items.push(...kept);
+    const shown = active() ? draw() : (grid.append(...kept.map(m => poster(m, type))), items.length);
+    empty = kept.length ? 0 : empty + 1; busy = false;
+    const left = srcs.some(s => !s.done);
+    status.textContent = !left ? (items.length ? (shown ? "Você chegou ao fim." : "Nenhum título com esses filtros.") : "Nada encontrado.") : (shown ? "" : "Nenhum título ainda com esses filtros…");
+    if (!left) return io.disconnect();
+    if (empty >= 5){ status.textContent = "Nada novo nas últimas buscas."; more.textContent = "Procurar mais"; more.hidden = false; return; }
+    kick();
+  }
+  const T = type === "movie" ? "Todos os Filmes" : "Todas as Séries";
+  const ttl = h("span",{}, T);
+  const names = [...new Set(src0.map(x => x.a.manifest.name))];
+  $app.append(h("h2",{className:"ttl"}, ttl), h("p",{className:"muted allsrc"}, "Juntando " + src0.length + " catálogo(s) de " + names.length + " addon(s): " + names.join(", ")), filterBar());
+  const refilter = () => { const n = draw(); status.textContent = n ? "" : "Nenhum título ainda com esses filtros…"; kick(); };
+  $app.append(h("div",{className:"filters"},
+    gset.size ? selWrap("Gênero", h("select",{ariaLabel:"Gênero", onchange:e => { gsel = e.target.value; ttl.replaceChildren(T, gsel ? h("small",{}, " · " + gLabel(gsel)) : ""); reset(); load(); }},
+      h("option",{value:""},"Todos"), [...gset.values()].sort((a, b) => gLabel(a).localeCompare(gLabel(b), "pt")).map(o => h("option",{value:o}, gLabel(o))))) : "",
+    pick("Ordenar", SORTS, "", v => { f.sort = v; refilter(); }),
+    pick("Ano", YR, "", v => { f.year = v; refilter(); }),
+    pick("Nota mínima", RT, "", v => { f.rate = v; refilter(); })), h("br"));
+  $app.append(grid, status, h("div",{className:"msg", style:"padding:0 0 20px"}, more), end);
+  reset(); load();
 }
 
 function sdEl(m){
@@ -2418,6 +2487,8 @@ function pairListen(code, onMsg){
 let pairRx = null; // {code, stop, log:[]}
 function pairPanels(){
   const isTV = document.documentElement.classList.contains("tv");
+  const isPC = !isTV && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") && !(navigator.maxTouchPoints > 1 && matchMedia("(pointer:coarse)").matches);
+  const here = isTV ? "TV" : "computador";
   // receber (TV)
   const rxBox = h("div",{className:"pairbox"});
   const drawRx = () => {
@@ -2426,9 +2497,9 @@ function pairPanels(){
     if (hadFocus) rxBox.querySelector("button")?.focus({preventScroll:true});
   };
   const drawRx0 = () => {
-    if (!pairRx){ rxBox.replaceChildren(h("p",{className:"muted"},"Mostre um código aqui e envie os addons pelo Cineleve do celular, sem digitar nada na TV."),
+    if (!pairRx){ rxBox.replaceChildren(h("p",{className:"muted"},"Mostre um código aqui e envie os addons pelo Cineleve do celular, sem digitar nenhum link n" + (isTV ? "a TV." : "o " + here + ".")),
       h("button",{type:"button", className:"primary", onclick:startRx},"Mostrar código")); return; }
-    rxBox.replaceChildren(h("p",{className:"muted"},"No celular: Addons → Enviar para a TV → digite o código:"),
+    rxBox.replaceChildren(h("p",{className:"muted"},"No celular: Addons → Enviar para TV ou PC → digite o código:"),
       h("div",{className:"paircode", ariaLabel:"Código"}, pairFmt(pairRx.code)),
       h("p",{className:"pairst"}, pairRx.err ? "⚠️ " + pairRx.err : pairRx.log.length ? "" : "⏳ Aguardando o celular…"),
       h("ul",{className:"pairlog"}, pairRx.log.map(t => h("li",{}, t))),
@@ -2455,12 +2526,12 @@ function pairPanels(){
   };
   drawRx();
   // enviar (celular/PC)
-  const codeIn = h("input",{type:"text", placeholder:"Código da TV (ex.: ABCD-1234)", ariaLabel:"Código da TV", autocomplete:"off", autocapitalize:"characters", maxLength:9});
+  const codeIn = h("input",{type:"text", placeholder:"Código da TV ou PC (ex.: ABCD-1234)", ariaLabel:"Código da TV ou do PC", autocomplete:"off", autocapitalize:"characters", maxLength:9});
   codeIn.addEventListener("input", () => { const c = pairNorm(codeIn.value).slice(0, 8); const f = c.length > 4 ? c.slice(0,4) + "-" + c.slice(4) : c; if (codeIn.value !== f) codeIn.value = f; });
   const extra = h("input",{type:"text", placeholder:"Outro link de addon (opcional)", ariaLabel:"Outro link de addon"});
   const checks = addons.map(a => ({a, el:h("input",{type:"checkbox", checked:!DEFAULTS.includes(a.url)})}));
   const st = h("ul",{className:"pairlog"});
-  const sendBtn = h("button",{type:"submit", className:"primary"},"Enviar para a TV");
+  const sendBtn = h("button",{type:"submit", className:"primary"},"Enviar");
   const txForm = h("form",{className:"pairbox", onsubmit:async e => {
     e.preventDefault(); const code = pairNorm(codeIn.value);
     if (code.length !== 8){ toast("O código tem 8 letras/números (ex.: ABCD-1234)"); codeIn.focus(); return; }
@@ -2472,22 +2543,26 @@ function pairPanels(){
     const lots = []; let curLot = [];
     for (const it of list){ if (curLot.length && JSON.stringify([...curLot, it]).length > 2600){ lots.push(curLot); curLot = []; } curLot.push(it); }
     if (curLot.length) lots.push(curLot);
-    let n = 0; const stopAck = pairListen(code, async msg => { if (msg.t === "ack"){ (msg.lines || [msg.line]).forEach(l => l && st.append(h("li",{}, "📺 " + l))); if (++n >= lots.length){ stopAck(); st.append(h("li",{},"Pronto!")); } } });
+    let n = 0; const stopAck = pairListen(code, async msg => { if (msg.t === "ack"){ (msg.lines || [msg.line]).forEach(l => l && st.append(h("li",{}, "🖥️ " + l))); if (++n >= lots.length){ stopAck(); st.append(h("li",{},"Pronto!")); } } });
     setTimeout(stopAck, 90000); cleanup.push(stopAck);
     try{
       for (const lot of lots) await pairSend(code, {t:"addons", list:lot});
-      st.append(h("li",{},"📨 Enviado. Aguardando a TV confirmar…"));
+      st.append(h("li",{},"📨 Enviado. Aguardando o outro aparelho confirmar…"));
     }catch(err){ stopAck(); st.append(h("li",{}, "✗ " + (/fetch|network/i.test(String(err.message)) ? "Sem conexão com o servidor de envio. Tente de novo." : (err.message || "Falha ao enviar")))); }
     sendBtn.disabled = false;
   }},
-    h("p",{className:"muted"},"Abra Addons → Receber do celular na TV, digite o código e escolha o que mandar."),
+    h("p",{className:"muted"},"Na TV ou no PC, abra Addons → Receber do celular → Mostrar código. Digite aqui o código e escolha o que mandar."),
     codeIn,
     checks.length ? h("div",{className:"pairchk"}, checks.map(c => h("label",{className:"chk"}, c.el, c.a.manifest.name))) : "",
     extra, h("div",{className:"actions"}, sendBtn), st);
-  const rx = h("section",{className:"setcard"}, h("h3",{},"📺 Receber do celular (nesta TV)"), rxBox);
-  const tx = h("section",{className:"setcard"}, h("h3",{},"📱 Enviar para a TV"), txForm);
+  const rx = h("section",{className:"setcard"}, h("h3",{}, isTV ? "📺 Receber do celular (nesta TV)" : "🖥️ Receber do celular (neste computador)"), rxBox);
+  const tx = h("section",{className:"setcard"}, h("h3",{},"📱 Enviar para TV ou PC"), txForm);
   if (isTV) return h("div",{className:"setgrid"}, rx);
-  const more = h("details",{className:"pairmore"}, h("summary",{},"Este aparelho é que vai receber? (ex.: PC na TV)"), rxBox);
+  if (isPC){ // no PC o normal é receber: fica em destaque; enviar fica recolhido
+    const send = h("details",{className:"pairmore"}, h("summary",{},"Quer mandar os addons deste PC para outro aparelho?"), txForm);
+    return h("div",{className:"setgrid"}, rx, h("section",{className:"setcard"}, h("h3",{},"📤 Enviar daqui"), send));
+  }
+  const more = h("details",{className:"pairmore"}, h("summary",{},"Este aparelho é que vai receber?"), rxBox);
   tx.append(more);
   return h("div",{className:"setgrid"}, tx);
 }
@@ -2532,7 +2607,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.45";
+const VERSION = "1.46";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3424,6 +3499,7 @@ function render(){
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on", a.dataset.tab===p[0]));
   if (p[0]==="item") itemView(p[1],p[2],p[3]);
   else if (p[0]==="catalogo") catalogView(p[1],p[2],p[3],p[4],p[5],p[6]);
+  else if (p[0]==="todos") allView(p[1] === "series" ? "series" : "movie");
   else if (p[0]==="busca") searchView(p[1]||"");
   else if (p[0]==="biblioteca") libraryView(p[1]);
   else if (p[0]==="calendario") calendarView();
@@ -3462,6 +3538,7 @@ function routeLabel(hs){
   const p = (hs || "#/").replace(/^#\/?/, "").split("/").map(x => { try{ return decodeURIComponent(x); }catch{ return x; } });
   if (!p[0]) return "Início";
   if (p[0] === "catalogo") return p.filter(Boolean).pop() || "Catálogo";
+  if (p[0] === "todos") return p[1] === "series" ? "Todas as Séries" : "Todos os Filmes";
   return ({busca:"Busca", biblioteca:"Biblioteca", downloads:"Downloads", calendario:"Calendário", addons:"Addons", config:"Configurações", item:"Voltar"})[p[0]] || "Voltar";
 }
 const $back = document.getElementById("backbtn");
@@ -3503,6 +3580,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 

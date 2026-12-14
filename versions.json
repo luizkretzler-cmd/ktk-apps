@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.45",
+      "version": "1.46",
       "file": "cineleve/cineleve.html",
-      "sha256": "71d97c96bf784c748f94288c7ca3ac573df0ff58f6d7d0c2c256fb0b9831a0e0",
-      "bytes": 272328,
-      "date": "2026-12-12",
-      "notes": "Downloads: sair do app ou desligar a tela não dá mais erro (pausa e continua sozinho ao voltar); com o APK 1.14 o Android baixa com a tela desligada"
+      "sha256": "a74bc19e1489f9c8a52134c2fdf8b17d539fdc8d7607d2ac29416fac73c7aa7a",
+      "bytes": 278743,
+      "date": "2026-12-14",
+      "notes": "Todos os Filmes / Todas as Séries agora juntam os catálogos de todos os addons; PC recebe addons do celular por código"
     },
     "kttube": {
       "name": "KtTube",
