@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.48">
+<meta name="ktk-version" content="1.49">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -405,7 +405,8 @@ nav a[data-tab="downloads"]{position:relative}
 .slexit{margin-top:8px;border-top:1px solid var(--line);padding-top:12px!important;color:#ff8a7a!important}
 .exitveil{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:40}
 .exitbox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:41;width:min(460px,92vw);background:#161a22;border:1px solid var(--line);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:10px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)}
-.exitbox b{font-size:22px}.exitbox .actions{justify-content:center;margin-top:6px}.exitbox button{min-width:130px;font-size:17px;padding:12px 18px}
+.exitbox b{font-size:22px}.exitbox p{margin:0;line-height:1.45}
+.apkurl{display:block;word-break:break-all;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px;color:rgb(var(--ar))}.exitbox .actions{justify-content:center;margin-top:6px}.exitbox button{min-width:130px;font-size:17px;padding:12px 18px}
 html.tv nav a[data-tab="downloads"],html.tv .dlbtn,html.tv .dlmk,html.tv .dlseason{display:none!important}
 .dlapk{background:rgba(255,170,60,.12);border:1px solid rgba(255,170,60,.45);border-radius:12px;padding:10px 14px;margin:8px 0;font-size:14px}
 @media(max-width:480px){nav a{font-size:13px;padding:14px 1px;letter-spacing:-.1px}}
@@ -2448,7 +2449,7 @@ function settingsView(){
     h("section",{}, h("h2",{},"Atalhos do teclado (computador)"),
       h("div",{className:"keys"}, [["Espaço / K","Pausar e continuar"],["← / J","Voltar 10 s"],["→ / L","Avançar 10 s"],["S","Pular +85 s"],["↑ / ↓","Volume"],["M","Mudo"],["F","Tela cheia"],["/","Buscar"]]
         .flatMap(([k,t]) => [h("span",{}, h("kbd",{},k)), h("span",{className:"muted"}, t)]))),
-    backupView(), h("p",{className:"muted"}, "CineLeve v" + VERSION + " · by KtK"));
+    backupView(), h("p",{className:"muted"}, "CineLeve v" + VERSION + (apkLevel() ? " · aplicativo instalado (APK): " + apkLevel() : "") + " · by KtK"));
 }
 
 
@@ -2621,7 +2622,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.48";
+const VERSION = "1.49";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2761,6 +2762,9 @@ function buildSide(){
 
   $side.replaceChildren(...out);
 }
+/* qual APK está instalado: 1.15+ sabe fechar; 1.14 só baixa; sem ponte = 1.13 ou mais antigo (ou navegador/PC) */
+const APK_URL_TV = "https://raw.githubusercontent.com/luizkretzler-cmd/ktk-apps/main/apk/Cineleve-TV.apk";
+function apkLevel(){ try{ if (!window.CineNative) return /Android/i.test(navigator.userAgent || "") ? "1.13 ou anterior" : ""; return CineNative.exit ? "1.15 ou mais novo" : "1.14"; }catch{ return ""; } }
 /* TV: sair do app (precisa do APK 1.15, que sabe fechar) */
 function askExit(){
   if (document.querySelector(".exitbox")) return;
@@ -2769,16 +2773,21 @@ function askExit(){
   const close = () => { veil.remove(); box.remove(); removeEventListener("keydown", esc, true); back?.focus?.({preventScroll:true}); };
   const esc = e => { if (e.key === "Escape" || e.key === "GoBack" || e.key === "BrowserBack"){ e.preventDefault(); e.stopPropagation(); close(); } };
   const can = (() => { try{ return !!(window.CineNative && CineNative.exit); }catch{ return false; } })();
-  const yes = h("button",{type:"button", className:"primary", onclick:() => {
-    if (can){ try{ avSave?.(true); }catch{} CineNative.exit(); return; }
-    close(); toast("Para o botão Sair funcionar, instale o APK novo da TV (1.15). Por enquanto, use o botão Home do controle.");
-  }}, "⏻ Sair");
-  const box = h("div",{className:"exitbox", role:"dialog", "data-tvmodal":"1", ariaLabel:"Sair do Cineleve"},
-    h("b",{},"Sair do Cineleve?"), h("p",{className:"muted"}, "O app fecha. Seu progresso e suas listas ficam salvos."),
-    h("div",{className:"actions"}, yes, h("button",{type:"button", onclick:close}, "Cancelar")));
+  const yes = h("button",{type:"button", className:"primary", onclick:() => { try{ avSave?.(true); }catch{} CineNative.exit(); }}, "⏻ Sair");
+  const box = can
+    ? h("div",{className:"exitbox", role:"dialog", "data-tvmodal":"1", ariaLabel:"Sair do Cineleve"},
+        h("b",{},"Sair do Cineleve?"), h("p",{className:"muted"}, "O app fecha. Seu progresso e suas listas ficam salvos."),
+        h("div",{className:"actions"}, yes, h("button",{type:"button", onclick:close}, "Cancelar")))
+    : h("div",{className:"exitbox", role:"dialog", "data-tvmodal":"1", ariaLabel:"Instalar o APK novo"},
+        h("b",{},"Falta instalar o APK novo"),
+        h("p",{}, "A tela do Cineleve já está na v" + VERSION + " (essa parte atualiza sozinha pelo GitHub). Mas quem fecha o app é o próprio Android, e o aplicativo instalado nesta TV é o " + (apkLevel() || "antigo") + ", que não sabe fechar."),
+        h("p",{className:"muted"}, "Instale uma vez o APK 1.15 por cima (não precisa desinstalar, não perde nada). Na TV, pelo app Downloader, use o endereço:"),
+        h("code",{className:"apkurl"}, APK_URL_TV),
+        h("p",{className:"muted"}, "Enquanto isso, use o botão Home do controle para sair."),
+        h("div",{className:"actions"}, h("button",{type:"button", className:"primary", onclick:close}, "Entendi")));
   box._close = close;
   document.body.append(veil, box); addEventListener("keydown", esc, true);
-  setTimeout(() => yes.focus({preventScroll:true}), 30);
+  setTimeout(() => box.querySelector("button")?.focus({preventScroll:true}), 30);
 }
 const closeMenu = () => document.body.classList.remove("open");
 const wide = () => matchMedia("(min-width:900px)").matches;
@@ -3614,6 +3623,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 
