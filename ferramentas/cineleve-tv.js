@@ -162,6 +162,11 @@
       var col = cur.closest && (cur.closest(".wL") || cur.closest(".wR"));
       if (col) keep(function (x) { return col.contains(x[0]); });
       if (curRow || isMore(cur)) keep(function (x) { return !isMore(x[0]); });
+      // ⬆️ no alto da página: o primeiro destino do topo é o botão Voltar (ex.: "‹ Todos os Filmes")
+      if (dir === "ArrowUp" && inMain(cur) && hits.length && !hits.some(function (x) { return inMain(x[0]); })) {
+        var bb = document.getElementById("backbtn");
+        if (bb && !bb.hidden && visible(bb)) return bb;
+      }
     }
     if (!hits.length && dir === "ArrowRight" && curRow && curRow.classList.contains("row")) {
       // fim da fileira: ➡️ vai pro "Ver tudo" dela

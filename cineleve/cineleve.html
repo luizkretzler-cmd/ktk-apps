@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.46">
+<meta name="ktk-version" content="1.47">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -402,6 +402,7 @@ body.offline .dloff{display:block}
 html.tv .dlrow:focus-within,html.tv .dlgroup:focus-within{border-color:rgba(var(--ar),.6)}
 nav a[data-tab="downloads"]{position:relative}
 .dlheadr{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+html.tv nav a[data-tab="downloads"],html.tv .dlbtn,html.tv .dlmk,html.tv .dlseason{display:none!important}
 .dlapk{background:rgba(255,170,60,.12);border:1px solid rgba(255,170,60,.45);border-radius:12px;padding:10px 14px;margin:8px 0;font-size:14px}
 @media(max-width:480px){nav a{font-size:13px;padding:14px 1px;letter-spacing:-.1px}}
 .dldr{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
@@ -1322,6 +1323,13 @@ const isDubbed = s => {
 const passes = s => (!filters.src || isUsable(s)) && (!filters.dub || (isUsable(s) && isDubbed(s)));
 
 const avail = new Map(); let avDisk = store.get("avail2", {}) || {}, avT = 0;
+function avSave(now){
+  clearTimeout(avT);
+  const go = () => { const ks = Object.keys(avDisk); if (ks.length > 5000) ks.sort((a, b) => avDisk[a][0] - avDisk[b][0]).slice(0, ks.length - 4000).forEach(k => delete avDisk[k]); try{ store.set("avail2", avDisk); }catch{} };
+  if (now) go(); else avT = setTimeout(go, 1500);
+}
+addEventListener("pagehide", () => avSave(true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) avSave(true); });
 const raceT = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
 let running = 0; const waiting = [];
 const slot = () => new Promise(ok => { if (running < 12){ running++; ok(); } else waiting.push(ok); });
@@ -1331,7 +1339,9 @@ const release = () => { const next = waiting.shift(); if (next) next(); else run
 async function availability(m, type, alive){
   const key = type + "|" + m.id, hit = avail.get(key);
   if (hit && Date.now() - hit.t < 600000) return hit;
-  const dk = avDisk[key]; if (dk && Date.now() - dk[0] < 1800e3) return {src:!!dk[1], dub:false, t:dk[0]};
+  // guardado no aparelho: "tem fonte" vale 7 dias, "não tem" vale 6 h (pode aparecer fonte nova); dublado só se foi guardado
+  const dk = avDisk[key];
+  if (dk && Date.now() - dk[0] < (dk[1] ? 7 * 864e5 : 6 * 36e5) && (!filters.dub || dk.length > 2)){ const r = {src:!!dk[1], dub:!!dk[2], t:dk[0]}; avail.set(key, r); return r; }
   await slot();
   try{
     if (!alive()) return {src:false, dub:false};
@@ -1353,7 +1363,7 @@ async function availability(m, type, alive){
         if (list.some(isDubbed)) r.dub = true;
       }catch{ failed = true; }
     }));
-    if (!failed || r.src){ avail.set(key, r); avDisk[key] = [r.t, r.src ? 1 : 0]; const ks = Object.keys(avDisk); if (ks.length > 900) ks.slice(0, 200).forEach(k => delete avDisk[k]); clearTimeout(avT); avT = setTimeout(() => store.set("avail2", avDisk), 2000); }
+    if (!failed || r.src){ avail.set(key, r); avDisk[key] = [r.t, r.src ? 1 : 0, r.dub ? 1 : 0]; avSave(); }
     return r;
   } finally { release(); }
 }
@@ -1784,13 +1794,13 @@ async function itemView(type, id, videoId){
             part && h("div",{className:"pbar"}, h("i",{style:"width:" + Math.min(100, p/d*100) + "%"})));
           const lab = seen ? "Marcar como não visto" : "Marcar como visto";
           const tg = h("button",{className:"mk", type:"button", title:lab, "aria-label":lab, onclick:()=>{ markSeen(v.id, !seen); show(s); }}, seen ? "↺" : "✓");
-          return h("div",{className:"ep"}, row, tg, type === "series" ? dlEpButton(type, v, mini) : null);
+          return h("div",{className:"ep"}, row, tg, type === "series" && !IS_TV ? dlEpButton(type, v, mini) : null);
         }));
     };
     let cur = store.get("season_"+id, seasons[0]); if (!seasons.includes(cur)) cur = seasons[0];
     const seasonEps = () => videos.filter(v => (v.season ?? 1) === cur);
     $app.append(h("div",{className:"seasonbar"}, h("select",{ariaLabel:"Temporada", onchange:e=>{ cur = Number(e.target.value); show(cur); }},
-      seasons.map(s => h("option",{value:s, selected:s===cur}, s ? "Temporada "+s : "Especiais"))), type === "series" ? dlSeasonButton(type, seasonEps, mini) : ""), h("h2",{},"Episódios"), box);
+      seasons.map(s => h("option",{value:s, selected:s===cur}, s ? "Temporada "+s : "Especiais"))), type === "series" && !IS_TV ? dlSeasonButton(type, seasonEps, mini) : ""), h("h2",{},"Episódios"), box);
     show(cur);
     $app.append(extrasBlock(meta, type, id));
     return;
@@ -1860,7 +1870,7 @@ function streams(type, vid, mini, video, vlist){
     phNote.textContent = best.hidden ? (all.length ? "Nenhuma fonte tocável aqui ainda…" : "Procurando fontes…") : "ou escolha uma fonte na lista";
   };
   let curE = null;
-  const dlb = type === "tv" || type === "channel" ? null : dlButton(peek => {
+  const dlb = IS_TV || type === "tv" || type === "channel" ? null : dlButton(peek => {
     const e = (curE && dlOk(curE.s) && visible(curE)) ? curE : all.find(x => x.playable && visible(x) && dlOk(x.s));
     if (!e) return peek ? {type, vid} : null;
     return {type, vid, id:mini.id, name:mini.name, poster:mini.poster, ep: ep && {label:ep.label, title:ep.title}, url:e.s.url,
@@ -2607,7 +2617,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.46";
+const VERSION = "1.47";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2716,7 +2726,7 @@ function buildSide(){
   const out = [h("div",{className:"brand"}, h("span",{}, "Cine", h("b",{},"leve")), tg), h("div",{className:"sig"}, h("span",{className:"sg1"}, "CineLeve ", h("b",{}, "v" + VERSION)), h("span",{className:"sg2"}, "by KtK")),
     h("div",{className:"sec"}, h("h3",{},"Menu"),
       ...(IS_TV ? [h("a",{className:"sl", href:"#/", onclick:e=>{ e.preventDefault(); tvSearchOpen(); }}, h("span",{className:"ic"},"🔎"), "Buscar")] : []),
-      lk("Início","#/","🏠"), ...(IS_TV ? allCats().map(it => lk(it.title.replace(/^Tod[oa]s [oa]s /, ""), catalogHref(it), it.ic)) : []), lk("Biblioteca","#/biblioteca","📚"), lk("Assistir depois","#/biblioteca/later","🕒"), lk("Downloads","#/downloads","⬇️"), (() => { const a = lk("Me surpreenda","#/","🎲"); a.classList.remove("on"); a.onclick = e => { e.preventDefault(); closeMenu(); surprise(); }; return a; })(), lk("Calendário","#/calendario","📅"), lk("Addons","#/addons","🧩"), lk("Configurações","#/config","⚙️"))];
+      lk("Início","#/","🏠"), ...(IS_TV ? allCats().map(it => lk(it.title.replace(/^Tod[oa]s [oa]s /, ""), catalogHref(it), it.ic)) : []), lk("Biblioteca","#/biblioteca","📚"), lk("Assistir depois","#/biblioteca/later","🕒"), ...(IS_TV ? [] : [lk("Downloads","#/downloads","⬇️")]), (() => { const a = lk("Me surpreenda","#/","🎲"); a.classList.remove("on"); a.onclick = e => { e.preventDefault(); closeMenu(); surprise(); }; return a; })(), lk("Calendário","#/calendario","📅"), lk("Addons","#/addons","🧩"), lk("Configurações","#/config","⚙️"))];
 
   /* gavetas: começam fechadas (lembra o que o usuário abriu; abre sozinha a que contém a página atual) */
   const drawer = (key, ic, title, def, active, ...kids) => {
@@ -3665,6 +3675,7 @@ addEventListener("hashchange", render);
 
 
 
+
 <!--ktk-tv--><script>
 /* Navegação por controle remoto (setas) para o Cineleve na TV */
 (function () {
@@ -3830,6 +3841,11 @@ addEventListener("hashchange", render);
       var col = cur.closest && (cur.closest(".wL") || cur.closest(".wR"));
       if (col) keep(function (x) { return col.contains(x[0]); });
       if (curRow || isMore(cur)) keep(function (x) { return !isMore(x[0]); });
+      // ⬆️ no alto da página: o primeiro destino do topo é o botão Voltar (ex.: "‹ Todos os Filmes")
+      if (dir === "ArrowUp" && inMain(cur) && hits.length && !hits.some(function (x) { return inMain(x[0]); })) {
+        var bb = document.getElementById("backbtn");
+        if (bb && !bb.hidden && visible(bb)) return bb;
+      }
     }
     if (!hits.length && dir === "ArrowRight" && curRow && curRow.classList.contains("row")) {
       // fim da fileira: ➡️ vai pro "Ver tudo" dela
