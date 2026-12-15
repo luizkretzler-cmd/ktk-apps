@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.47">
+<meta name="ktk-version" content="1.48">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -402,6 +402,10 @@ body.offline .dloff{display:block}
 html.tv .dlrow:focus-within,html.tv .dlgroup:focus-within{border-color:rgba(var(--ar),.6)}
 nav a[data-tab="downloads"]{position:relative}
 .dlheadr{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.slexit{margin-top:8px;border-top:1px solid var(--line);padding-top:12px!important;color:#ff8a7a!important}
+.exitveil{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:40}
+.exitbox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:41;width:min(460px,92vw);background:#161a22;border:1px solid var(--line);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:10px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.exitbox b{font-size:22px}.exitbox .actions{justify-content:center;margin-top:6px}.exitbox button{min-width:130px;font-size:17px;padding:12px 18px}
 html.tv nav a[data-tab="downloads"],html.tv .dlbtn,html.tv .dlmk,html.tv .dlseason{display:none!important}
 .dlapk{background:rgba(255,170,60,.12);border:1px solid rgba(255,170,60,.45);border-radius:12px;padding:10px 14px;margin:8px 0;font-size:14px}
 @media(max-width:480px){nav a{font-size:13px;padding:14px 1px;letter-spacing:-.1px}}
@@ -2617,7 +2621,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.47";
+const VERSION = "1.48";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2726,7 +2730,8 @@ function buildSide(){
   const out = [h("div",{className:"brand"}, h("span",{}, "Cine", h("b",{},"leve")), tg), h("div",{className:"sig"}, h("span",{className:"sg1"}, "CineLeve ", h("b",{}, "v" + VERSION)), h("span",{className:"sg2"}, "by KtK")),
     h("div",{className:"sec"}, h("h3",{},"Menu"),
       ...(IS_TV ? [h("a",{className:"sl", href:"#/", onclick:e=>{ e.preventDefault(); tvSearchOpen(); }}, h("span",{className:"ic"},"🔎"), "Buscar")] : []),
-      lk("Início","#/","🏠"), ...(IS_TV ? allCats().map(it => lk(it.title.replace(/^Tod[oa]s [oa]s /, ""), catalogHref(it), it.ic)) : []), lk("Biblioteca","#/biblioteca","📚"), lk("Assistir depois","#/biblioteca/later","🕒"), ...(IS_TV ? [] : [lk("Downloads","#/downloads","⬇️")]), (() => { const a = lk("Me surpreenda","#/","🎲"); a.classList.remove("on"); a.onclick = e => { e.preventDefault(); closeMenu(); surprise(); }; return a; })(), lk("Calendário","#/calendario","📅"), lk("Addons","#/addons","🧩"), lk("Configurações","#/config","⚙️"))];
+      lk("Início","#/","🏠"), ...(IS_TV ? allCats().map(it => lk(it.title.replace(/^Tod[oa]s [oa]s /, ""), catalogHref(it), it.ic)) : []), lk("Biblioteca","#/biblioteca","📚"), lk("Assistir depois","#/biblioteca/later","🕒"), ...(IS_TV ? [] : [lk("Downloads","#/downloads","⬇️")]), (() => { const a = lk("Me surpreenda","#/","🎲"); a.classList.remove("on"); a.onclick = e => { e.preventDefault(); closeMenu(); surprise(); }; return a; })(), lk("Calendário","#/calendario","📅"), lk("Addons","#/addons","🧩"), lk("Configurações","#/config","⚙️"),
+      ...(IS_TV ? [h("a",{className:"sl slexit", href:"#/", onclick:e => { e.preventDefault(); askExit(); }}, h("span",{className:"ic"},"⏻"), "Sair")] : []))];
 
   /* gavetas: começam fechadas (lembra o que o usuário abriu; abre sozinha a que contém a página atual) */
   const drawer = (key, ic, title, def, active, ...kids) => {
@@ -2755,6 +2760,25 @@ function buildSide(){
     })));
 
   $side.replaceChildren(...out);
+}
+/* TV: sair do app (precisa do APK 1.15, que sabe fechar) */
+function askExit(){
+  if (document.querySelector(".exitbox")) return;
+  const back = document.activeElement;
+  const veil = h("div",{className:"exitveil"});
+  const close = () => { veil.remove(); box.remove(); removeEventListener("keydown", esc, true); back?.focus?.({preventScroll:true}); };
+  const esc = e => { if (e.key === "Escape" || e.key === "GoBack" || e.key === "BrowserBack"){ e.preventDefault(); e.stopPropagation(); close(); } };
+  const can = (() => { try{ return !!(window.CineNative && CineNative.exit); }catch{ return false; } })();
+  const yes = h("button",{type:"button", className:"primary", onclick:() => {
+    if (can){ try{ avSave?.(true); }catch{} CineNative.exit(); return; }
+    close(); toast("Para o botão Sair funcionar, instale o APK novo da TV (1.15). Por enquanto, use o botão Home do controle.");
+  }}, "⏻ Sair");
+  const box = h("div",{className:"exitbox", role:"dialog", "data-tvmodal":"1", ariaLabel:"Sair do Cineleve"},
+    h("b",{},"Sair do Cineleve?"), h("p",{className:"muted"}, "O app fecha. Seu progresso e suas listas ficam salvos."),
+    h("div",{className:"actions"}, yes, h("button",{type:"button", onclick:close}, "Cancelar")));
+  box._close = close;
+  document.body.append(veil, box); addEventListener("keydown", esc, true);
+  setTimeout(() => yes.focus({preventScroll:true}), 30);
 }
 const closeMenu = () => document.body.classList.remove("open");
 const wide = () => matchMedia("(min-width:900px)").matches;
@@ -3590,6 +3614,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 

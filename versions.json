@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.47",
+      "version": "1.48",
       "file": "cineleve/cineleve.html",
-      "sha256": "73c532f1527aacc37a9cbc3a24b2abe4b66bec06a483f3065af61be2194e05a6",
-      "bytes": 279778,
+      "sha256": "e64d36e7396aa5669b7d1953f7a2053d4b8cb256316a96e0b37e1b58f03df1a2",
+      "bytes": 281950,
       "date": "2026-12-15",
-      "notes": "TV: subir do topo da página vai direto no Voltar; downloads saíram da TV; o filtro Somente com fonte fica guardado no aparelho (abre na hora)"
+      "notes": "TV: botão Sair no fim do menu lateral (fecha o app com o APK 1.15)"
     },
     "kttube": {
       "name": "KtTube",
