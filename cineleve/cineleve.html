@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.50">
+<meta name="ktk-version" content="1.51">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -2623,7 +2623,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.50";
+const VERSION = "1.51";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2783,7 +2783,7 @@ function askExit(){
         h("b",{},"Falta instalar o APK novo"),
         h("p",{}, "A tela do Cineleve já está na v" + VERSION + " (essa parte atualiza sozinha pelo GitHub). Mas quem fecha o app é o próprio Android, e o aplicativo instalado nesta TV é o " + (apkLevel() || "antigo") + ", que não sabe fechar."),
         h("p",{className:"muted"}, "Instale uma vez o APK 1.15 por cima (não precisa desinstalar, não perde nada). Na TV, pelo app Downloader, use o endereço:"),
-        h("code",{className:"apkurl big"}, "is.gd/s7LGU0"),
+        h("code",{className:"apkurl big"}, "is.gd/cinelevetv"),
         h("p",{className:"muted", style:"font-size:13px"}, "(é um atalho para " + APK_URL_TV + ")"),
         h("p",{className:"muted"}, "Enquanto isso, use o botão Home do controle para sair."),
         h("div",{className:"actions"}, h("button",{type:"button", className:"primary", onclick:close}, "Entendi")));
@@ -3625,6 +3625,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 
