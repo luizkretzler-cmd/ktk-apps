@@ -27,6 +27,15 @@
       "bytes": 12606985,
       "date": "2026-12-11",
       "notes": "v3.4: Bolacha Pintada de Natal (receita tradicional com mel e glacê colorido) no especial de Natal."
+    },
+    "ktturnos": {
+      "name": "KtTurnos",
+      "version": "2.2",
+      "file": "ktturnos/ktturnos.html",
+      "sha256": "6e87858e949332d8658379a164348b94d0efb07429177b72a9f119fb5d1d6903",
+      "bytes": 109964,
+      "date": "2026-12-16",
+      "notes": "Semana a semana no Resumo, lista de descontos com +, renovação automática da escala, extra 100% automático na folga trabalhada"
     }
   }
 }

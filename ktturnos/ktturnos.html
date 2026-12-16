@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="ktk-version" content="2.2">
+<!--ktk-boot--><script>
+/* KtK updater v2 — selo de versão + atualização pelo GitHub.
+   Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
+   (celular, TV e app de PC). No app de PC (app://) o download é feito pelo próprio app de PC:
+   a janela só aciona o atualizador dele. No navegador de PC fica desligado. */
+(function () {
+  var APP = "ktturnos";
+  var RAW = "https://raw.githubusercontent.com/luizkretzler-cmd/ktk-apps/main/";
+  var K = "ktk-upd-" + APP, DB = "ktk-upd", ST = "html";
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  var UA = navigator.userAgent || "";
+  var PC = location.protocol === "app:";
+  var ON = PC || /Android/i.test(UA) || ls("ktk-upd-force") === "1";
+  if (!ON) return;
+  var TV = /Android/i.test(UA) && !navigator.maxTouchPoints;
+  var meta = document.querySelector('meta[name="ktk-version"]');
+  var SELF = meta ? meta.content : "0";
+
+  function cmp(a, b) {
+    var pa = String(a).replace(/^v/, "").split("."), pb = String(b).replace(/^v/, "").split(".");
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+      var d = (parseInt(pa[i], 10) || 0) - (parseInt(pb[i], 10) || 0);
+      if (d) return d > 0 ? 1 : -1;
+    }
+    return 0;
+  }
+  function idb(mode, fn) {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore(ST); };
+      r.onerror = function () { rej(r.error); };
+      r.onsuccess = function () {
+        var tx = r.result.transaction(ST, mode), st = tx.objectStore(ST), q = fn(st);
+        tx.oncomplete = function () { res(q && q.result); };
+        tx.onerror = function () { rej(tx.error); };
+      };
+    });
+  }
+
+  // 1) Já existe uma versão baixada mais nova que a embutida no APK? Troca a página por ela.
+  if (!PC && !window.__KTK_INJECTED) {
+    var stored = ls(K);
+    if (stored && cmp(stored, SELF) > 0) {
+      // congela o resto da página embutida (vira texto oculto, nenhum script dela roda)
+      document.write('<plaintext style="display:none">');
+      idb("readonly", function (s) { return s.get(APP); }).then(function (html) {
+        if (!html) throw new Error("vazio");
+        window.__KTK_INJECTED = stored;
+        document.open(); document.write(html); document.close();
+      }).catch(function () { ls(K, null); location.reload(); });
+      return;
+    }
+    if (stored) { ls(K, null); idb("readwrite", function (s) { return s.delete(APP); }).catch(function () {}); }
+  }
+
+  // 2) Selo + checagem
+  var host, box, txt, modal, remote = null, busy = false, lastCheck = 0;
+  function pos() {
+    if (APP === "cineleve" && innerWidth >= 900) return "left:282px";
+    return "left:50%;transform:translateX(-50%)";
+  }
+  function badge(state, text, mini) {
+    if (PC) return;                       // no PC o selo é do próprio app de PC
+    if (!host || !host.isConnected) {
+      host = document.createElement("div");
+      host.setAttribute("data-ktk", "badge");
+      var sh = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
+      sh.innerHTML = '<style>' +
+        '.b{display:flex;align-items:center;gap:7px;font:600 12px/1 system-ui,Roboto,sans-serif;color:#fff;background:rgba(20,22,28,.9);' +
+        'border:1px solid rgba(255,255,255,.14);border-top:0;border-radius:0 0 11px 11px;padding:5px 11px 6px 9px;box-shadow:0 3px 12px rgba(0,0,0,.3);' +
+        'transition:max-width .35s ease,opacity .3s ease;max-width:360px;overflow:hidden;white-space:nowrap;-webkit-tap-highlight-color:transparent}' +
+        '.d{width:8px;height:8px;border-radius:50%;flex:none}.ok .d{background:#2ecc71}.new .d{background:#ff8a1f;animation:p 1.6s infinite}.off .d{background:#8a8f98}.busy .d{background:#4ea3ff;animation:p .8s infinite}.err .d{background:#ff4d4d}' +
+        '.new{border-color:rgba(255,138,31,.65)}.mini{max-width:28px;opacity:.6;padding-right:9px}.mini .t{visibility:hidden}' +
+        '@keyframes p{50%{box-shadow:0 0 0 5px rgba(255,138,31,0)}}' +
+        '</style><div class="b off"><span class="d"></span><span class="t"></span></div>';
+      box = sh.querySelector(".b"); txt = sh.querySelector(".t");
+      box.addEventListener("click", function () {
+        if (box.classList.contains("new")) update();
+        else if (box.classList.contains("mini")) { box.classList.remove("mini"); setTimeout(function () { box.classList.add("mini"); }, 3000); }
+      });
+      (document.body || document.documentElement).appendChild(host);
+    }
+    host.style.cssText = "position:fixed;top:0;" + pos() + ";z-index:2147483646";
+    box.className = "b " + state; txt.textContent = text;
+    clearTimeout(badge.t); if (mini) badge.t = setTimeout(function () { box.classList.add("mini"); }, 5000);
+  }
+
+  // Aviso na frente ao abrir (celular, TV e PC). TV: setas + OK; Voltar = depois.
+  var NOMES = { cineleve: "CineLeve", kttube: "KtTube", ktchef: "KtChef", ktturnos: "KtTurnos" };
+  function prompt() {
+    if (modal || !remote) return;
+    try { if (sessionStorage.getItem(K + "-depois") === remote.version) return; } catch (e) {}
+    var cur = meta ? meta.content : SELF;
+    modal = document.createElement("div");
+    modal.setAttribute("data-ktk", "modal");
+    modal.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font:16px system-ui,Roboto,'Segoe UI',sans-serif;color:#fff;-webkit-tap-highlight-color:transparent";
+    modal.innerHTML = '<div style="background:#15181f;border:1px solid #333a48;border-radius:20px;padding:26px 24px 22px;width:100%;max-width:560px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);box-sizing:border-box">' +
+      '<div style="font-size:42px;line-height:1;margin-bottom:10px">⬆️</div>' +
+      '<div style="font-size:24px;font-weight:800;margin-bottom:4px"></div>' +
+      '<div style="font-size:13px;opacity:.6;margin-bottom:14px"></div>' +
+      '<div style="opacity:.85;margin:0 auto 22px;line-height:1.45;font-size:15px;max-height:38vh;overflow:auto;text-align:left;background:rgba(255,255,255,.04);border-radius:12px;padding:12px 14px"></div>' +
+      '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
+      '<button data-a="1" style="flex:1 1 200px;font:700 17px system-ui,Roboto,sans-serif;padding:14px 22px;border-radius:14px;border:0;background:#ff8a1f;color:#111;cursor:pointer">Atualizar agora</button>' +
+      '<button data-a="0" style="flex:1 1 140px;font:600 17px system-ui,Roboto,sans-serif;padding:14px 22px;border-radius:14px;border:1px solid #444;background:#222833;color:#fff;cursor:pointer">Depois</button></div></div>';
+    var d = modal.firstChild.childNodes;
+    d[1].textContent = (NOMES[APP] || APP) + " " + remote.version + " disponível";
+    d[2].textContent = "Você está na versão " + cur;
+    d[3].textContent = remote.notes ? "Novidades: " + remote.notes : "Uma versão nova está pronta pra instalar.";
+    var bs = modal.querySelectorAll("button"), i = 0;
+    function f(n) { i = n; bs[i].focus({ preventScroll: true }); bs[0].style.outline = bs[1].style.outline = "none"; if (TV || PC) bs[i].style.outline = "3px solid #ffb020"; }
+    function close() { removeEventListener("keydown", kh, true); if (modal) modal.remove(); modal = null; }
+    function later() { try { sessionStorage.setItem(K + "-depois", remote.version); } catch (e) {} close(); }
+    function go() { close(); if (PC) { console.log("__KTK_UPDATE__"); } else update(); }
+    function kh(e) {
+      var k = e.key;
+      if (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === "Tab") f(i ? 0 : 1);
+      else if (k === "Enter" || k === " ") { if (i === 0) go(); else later(); }
+      else if (k === "Escape" || k === "Backspace" || k === "GoBack" || k === "BrowserBack") later();
+      else return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    }
+    bs[0].onclick = go; bs[1].onclick = later;
+    modal.addEventListener("click", function (e) { if (e.target === modal) later(); });
+    addEventListener("keydown", kh, true);
+    (document.body || document.documentElement).appendChild(modal); f(0);
+  }
+  window.ktkFecharAviso = function () { if (modal) { try { sessionStorage.setItem(K + "-depois", remote.version); } catch (e) {} modal.querySelector('[data-a="0"]').click(); return true; } return false; };
+
+  function check() {
+    if (busy) return; lastCheck = Date.now();
+    var cur = meta ? meta.content : SELF;
+    fetch(RAW + "versions.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw 0; return r.json();
+    }).then(function (all) {
+      remote = all && all.apps && all.apps[APP];
+      if (!remote) throw 0;
+      if (cmp(remote.version, cur) > 0) { badge("new", "v" + remote.version + " disponível · atualizar", false); prompt(); }
+      else badge("ok", "v" + cur + " · atualizado", true);
+    }).catch(function () { badge("off", "v" + cur + " · sem conexão", true); });
+  }
+
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
+  function update() {
+    if (!remote || busy) return; busy = true;
+    badge("busy", "baixando v" + remote.version + "…", false);
+    var html;
+    fetch(RAW + remote.file + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer();
+    }).then(function (buf) {
+      html = new TextDecoder("utf-8").decode(buf);
+      if (!/<html/i.test(html.slice(0, 3000)) || html.indexOf('name="ktk-version" content="' + remote.version + '"') < 0) throw new Error("arquivo inválido");
+      if (remote.sha256 && window.crypto && crypto.subtle) {
+        return crypto.subtle.digest("SHA-256", buf).then(function (h) { if (hex(h) !== remote.sha256) throw new Error("download incompleto"); });
+      }
+    }).then(function () {
+      return idb("readwrite", function (s) { return s.put(html, APP); });
+    }).then(function () {
+      ls(K, remote.version);
+      badge("busy", "atualizando…", false);
+      setTimeout(function () { location.reload(); }, 400);
+    }).catch(function (e) {
+      busy = false;
+      badge("err", "falhou: " + ((e && e.message) || "erro") + " · tocar pra tentar", false);
+      box.className = "b err new";
+    });
+  }
+
+  function start() { setTimeout(check, 1500); }
+  if (document.readyState === "complete") start(); else addEventListener("load", start);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && Date.now() - lastCheck > 30 * 60 * 1000) check();
+  });
+  addEventListener("resize", function () { if (host) host.style.cssText = "position:fixed;top:0;" + pos() + ";z-index:2147483646"; });
+})();
+</script><!--/ktk-boot-->
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d0f17">
+<title>KtTurnos</title>
+<style>
+:root{--bg:#0d0f17;--bg2:#151826;--card:#1b1f31;--card2:#23283d;--tx:#eef0fa;--tx2:#9aa0bd;--ln:#2c3250;--ac:#7c5cff;--ac2:#22d3ee;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--r:18px}
+body.light{--bg:#f3f4fa;--bg2:#ffffff;--card:#ffffff;--card2:#eef0f8;--tx:#151826;--tx2:#5d6380;--ln:#dfe2ef}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--card2);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--ac)}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+header{padding:calc(env(safe-area-inset-top) + 12px) 16px 10px;display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,var(--bg2),var(--bg))}
+.logo{font-weight:800;font-size:20px;letter-spacing:-.5px}
+.logo b{background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.ver{font-size:10px;color:var(--tx2);margin-left:4px;font-weight:500}
+.sp{flex:1}
+.pchip{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--ln);padding:6px 12px 6px 6px;border-radius:99px;font-size:13px;font-weight:600}
+.pchip i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff}
+main{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 14px 120px;-webkit-overflow-scrolling:touch}
+.page{display:none;animation:fade .25s ease}
+.page.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+nav{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);background:color-mix(in srgb,var(--bg2) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--ln);border-radius:22px;display:flex;padding:6px;z-index:20;box-shadow:0 10px 30px #0006}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9.5px;min-width:0;color:var(--tx2);padding:7px 0;border-radius:16px;transition:.2s}
+nav button svg{width:21px;height:21px}
+nav button.on{color:#fff;background:linear-gradient(135deg,var(--ac),color-mix(in srgb,var(--ac) 60%,var(--ac2)))}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.h2{font-size:13px;color:var(--tx2);font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin:16px 4px 8px}
+.row{display:flex;align-items:center;gap:10px}
+.btn{background:var(--card2);border:1px solid var(--ln);padding:10px 14px;border-radius:12px;font-weight:600;font-size:14px}
+.btn.pri{background:linear-gradient(135deg,var(--ac),color-mix(in srgb,var(--ac) 55%,var(--ac2)));border:0;color:#fff}
+.btn.bad{color:var(--bad)}
+.btn.full{width:100%;padding:13px}
+.muted{color:var(--tx2);font-size:13px}
+/* HOJE */
+.hero{position:relative;overflow:hidden;border:0;padding:20px;color:#fff;background:linear-gradient(135deg,var(--hc,#7c5cff),color-mix(in srgb,var(--hc,#7c5cff) 45%,#000))}
+.hero:after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:#ffffff14}
+.hero .lbl{font-size:12px;opacity:.85;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.hero .big{font-size:30px;font-weight:800;margin:6px 0 2px;letter-spacing:-.5px}
+.hero .tm{opacity:.9;font-size:14px}
+.cd{display:flex;gap:8px;margin-top:16px}
+.cd div{background:#00000030;border-radius:12px;padding:8px 0;flex:1;text-align:center}
+.cd b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.cd span{font-size:10px;opacity:.8;text-transform:uppercase}
+.bar{height:6px;background:#00000035;border-radius:9px;margin-top:14px;overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;border-radius:9px;transition:width 1s}
+.week{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.wd{flex:1;min-width:44px;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:8px 2px;text-align:center}
+.wd.t{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
+.wd small{display:block;font-size:10px;color:var(--tx2);text-transform:uppercase}
+.wd b{display:block;font-size:16px;margin:2px 0 6px}
+.tag{display:inline-block;min-width:26px;padding:3px 5px;border-radius:8px;font-size:11px;font-weight:800;color:#fff}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.st{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px}
+.st b{display:block;font-size:24px;font-weight:800}
+.st span{font-size:12px;color:var(--tx2)}
+/* CALENDARIO */
+.mhead{display:flex;align-items:center;gap:8px;margin:6px 0 10px}
+.mhead h1{font-size:22px;font-weight:800;flex:1;text-transform:capitalize;letter-spacing:-.4px}
+.mhead h1 small{font-size:14px;color:var(--tx2);font-weight:600}
+.ib{width:38px;height:38px;border-radius:12px;background:var(--card);border:1px solid var(--ln);display:grid;place-items:center}
+.ib svg{width:18px;height:18px}
+.ib.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.dow{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;color:var(--tx2);font-weight:700;margin-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.grid.anim-l{animation:sl .25s ease}.grid.anim-r{animation:sr .25s ease}
+@keyframes sl{from{opacity:0;transform:translateX(30px)}}@keyframes sr{from{opacity:0;transform:translateX(-30px)}}
+.day{aspect-ratio:.78;background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:4px 3px;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative;overflow:hidden;transition:transform .1s}
+.day:active{transform:scale(.94)}
+.day.out{opacity:.3}
+.day.today{border-color:var(--ac);box-shadow:0 0 0 1.5px var(--ac) inset}
+.day .n{font-size:12.5px;font-weight:700}
+.day.hol .n{color:var(--bad)}
+.day .fill{position:absolute;inset:0;opacity:.2;pointer-events:none}
+.day.off{background:linear-gradient(160deg,var(--oc),color-mix(in srgb,var(--oc) 55%,#000));border-color:var(--oc);box-shadow:0 0 10px color-mix(in srgb,var(--oc) 45%,transparent)}
+.day.off .n{color:#fff;font-size:18px;font-weight:900;text-shadow:0 1px 4px #0006}
+.day.off .tg{background:#fff!important;color:#0b6b3a;font-size:10px;font-weight:900;letter-spacing:.2px;padding:3px 0}
+.day.off{animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 6px color-mix(in srgb,var(--oc) 40%,transparent)}50%{box-shadow:0 0 16px var(--oc)}}
+.day.holw{border:2px solid #f43f5e!important}
+.day .hb2{position:absolute;top:1px;right:2px;font-size:10px}
+.day.ev{outline:2.5px solid #facc15;outline-offset:-2.5px}
+.day .evb{position:absolute;top:1px;left:2px;font-size:10px}
+.wd.off b{font-size:20px;font-weight:900}
+.wd.off .tag{background:#fff!important;color:#0b6b3a;font-size:9px;font-weight:900;padding:3px 2px}
+.tsel{display:flex;align-items:center;gap:4px;background:var(--card2);border:1px solid var(--ln);border-radius:12px;padding:2px 6px}
+.tsel select{border:0;background:transparent;padding:8px 2px;font-size:20px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;width:auto;flex:1;-webkit-appearance:none;appearance:none;text-align-last:center}
+.tsel b{font-size:20px;color:var(--tx2)}
+.pr .x{float:right;font-size:13px;opacity:.6;padding:0 2px}
+.pgc{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+.pgc button{background:var(--card2);border:1.5px solid var(--ln);border-radius:12px;padding:9px 4px;font-size:12px;font-weight:700;line-height:1.25}
+.pgc button b{display:block;font-size:16px}
+.pgc button.sel{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 22%,var(--card2))}
+.xcard{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:12px;margin-top:10px}
+.bank{background:linear-gradient(135deg,#14b8a6,#0f766e);color:#fff;border:0}
+.day .ftb{position:absolute;top:1px;right:2px;font-size:10px}
+.alert{display:flex;gap:12px;align-items:center;border-radius:16px;padding:12px 14px;margin-bottom:8px;border:1px solid}
+.alert .ic{font-size:24px}
+.alert b{display:block;font-size:14.5px}
+.alert span{font-size:12.5px;opacity:.85}
+.alert.hol{background:color-mix(in srgb,#f43f5e 16%,var(--card));border-color:color-mix(in srgb,#f43f5e 55%,transparent)}
+.alert.ev{background:color-mix(in srgb,#facc15 14%,var(--card));border-color:color-mix(in srgb,#facc15 55%,transparent)}
+.alert.today{background:linear-gradient(135deg,#facc15,#f59e0b);color:#1a1200;border:0}
+.evi{display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--ln);margin-bottom:8px}
+.evi .dt{width:52px;flex:0 0 auto;text-align:center;border-radius:12px;padding:6px 0;background:color-mix(in srgb,var(--ec) 25%,var(--card2));border:1px solid var(--ec)}
+.evi .dt b{display:block;font-size:20px;line-height:1}
+.evi .dt small{font-size:10px;text-transform:uppercase;color:var(--tx2)}
+.evi .t{flex:1;min-width:0}.evi .t b{display:block}.evi .t span{font-size:12px;color:var(--tx2)}
+.evi.past{opacity:.5}
+
+.day.off.today{box-shadow:0 0 0 2px #fff inset,0 0 12px var(--oc)}
+.wd.off{background:linear-gradient(160deg,var(--oc),color-mix(in srgb,var(--oc) 55%,#000));border-color:var(--oc);color:#fff}
+.wd.off small{color:#ffffffcc}
+.hero.folga{background:linear-gradient(135deg,#22c55e,#0e7a4a)}
+.day .tg{font-size:10px;font-weight:800;color:#fff;border-radius:6px;padding:2px 0;width:100%;text-align:center;position:relative}
+.day .dot{position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:50%;background:var(--warn)}
+.day .odot{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);display:flex;gap:2px}
+.day .odot i{width:5px;height:5px;border-radius:50%}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.legend span{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--tx2);background:var(--card);border:1px solid var(--ln);padding:4px 8px;border-radius:99px}
+.legend i{width:10px;height:10px;border-radius:3px}
+.palette{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 84px);background:var(--bg2);border:1px solid var(--ac);border-radius:18px;padding:10px;z-index:19;display:none;box-shadow:0 10px 30px #0007;animation:fade .2s}
+.palette.on{display:block}
+.palette .ps{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.pc{flex:0 0 auto;padding:8px 12px;border-radius:12px;font-weight:800;font-size:13px;color:#fff;border:2px solid transparent;opacity:.75}
+.pc.sel{border-color:#fff;opacity:1;transform:scale(1.05);box-shadow:0 0 12px var(--c)}
+.pc.er{background:var(--card2);color:var(--tx)}
+/* sheet */
+.mask{position:fixed;inset:0;background:#000a;z-index:50;display:none;animation:fade .2s}
+.mask.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--bg2);border-radius:24px 24px 0 0;z-index:51;padding:10px 16px calc(env(safe-area-inset-bottom) + 18px);max-height:88vh;overflow-y:auto;transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.9,.3,1)}
+.sheet.on{transform:none}
+.grabz{padding:4px 0 10px;margin:-10px -16px 0;touch-action:none}
+.grab{width:54px;height:6px;background:var(--tx2);opacity:.5;border-radius:9px;margin:6px auto 0}
+.shx{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;background:var(--card2);border:1px solid var(--ln);font-size:16px;color:var(--tx2);z-index:2}
+.sheet.drag{transition:none}
+.sheet h3{font-size:19px;font-weight:800;margin-bottom:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.ch{padding:9px 12px;border-radius:12px;background:var(--card2);border:1.5px solid var(--ln);font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px}
+.ch i{width:10px;height:10px;border-radius:3px}
+.ch.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 25%,var(--card2))}
+label.f{display:block;font-size:12px;color:var(--tx2);font-weight:600;margin:10px 0 5px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+/* listas */
+.li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--ln)}
+.li:last-child{border:0}
+.sw{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:800;color:#fff;font-size:13px;flex:0 0 auto}
+.li .t{flex:1;min-width:0}
+.li .t b{display:block;font-size:15px}
+.li .t span{font-size:12px;color:var(--tx2)}
+.seq{display:flex;flex-wrap:wrap;gap:4px;min-height:34px;padding:6px;background:var(--card2);border-radius:12px;border:1px dashed var(--ln)}
+.preset{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pr{background:var(--card2);border:1.5px solid var(--ln);border-radius:14px;padding:10px;text-align:left}
+.pr.sel{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 18%,var(--card2))}
+.pr b{display:block;font-size:15px}
+.pr span{font-size:11px;color:var(--tx2)}
+.prev{display:flex;gap:3px;overflow-x:auto;padding:4px 0}
+.prev div{flex:0 0 34px;text-align:center;font-size:10px;color:var(--tx2)}
+.prev div .tag{min-width:30px;display:block;margin-top:3px;padding:4px 0}
+.hb{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13px}
+.hb .lb{width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb .tr{flex:1;height:10px;background:var(--card2);border-radius:9px;overflow:hidden}
+.hb .tr i{display:block;height:100%;border-radius:9px}
+.hb .v{width:52px;text-align:right;color:var(--tx2);font-variant-numeric:tabular-nums}
+.money{font-size:32px;font-weight:800;letter-spacing:-.5px;background:linear-gradient(90deg,var(--ok),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.ln2{display:flex;justify-content:space-between;padding:6px 0;font-size:14px;border-bottom:1px dashed var(--ln)}
+.ln2:last-child{border:0}
+.tgl{width:46px;height:28px;border-radius:99px;background:var(--card2);border:1px solid var(--ln);position:relative;flex:0 0 auto;transition:.2s}
+.tgl:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--tx2);transition:.2s}
+.tgl.on{background:var(--ac);border-color:var(--ac)}.tgl.on:after{left:21px;background:#fff}
+.colors{display:flex;gap:8px;flex-wrap:wrap}
+.colors button{width:30px;height:30px;border-radius:50%;border:3px solid transparent}
+.colors button.sel{border-color:var(--tx)}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translate(-50%,-80px);background:var(--card);border:1px solid var(--ln);padding:10px 16px;border-radius:14px;z-index:99;font-weight:600;font-size:14px;transition:.3s;box-shadow:0 8px 24px #0006;max-width:90vw}
+.toast.on{transform:translate(-50%,0)}
+.sig{text-align:center;color:var(--tx2);font-size:11px;margin:18px 0 4px;opacity:.7}
+.empty{text-align:center;padding:20px;color:var(--tx2)}
+.flist{display:flex;flex-wrap:wrap;gap:6px}
+.flist span.past{opacity:.4;text-decoration:line-through;background:var(--card2)!important;color:var(--tx2)!important}
+.flist span{font-size:14px!important;padding:8px 12px!important;background:linear-gradient(135deg,#22c55e,#0e7a4a);color:#fff;border:0;padding:5px 9px;border-radius:10px;font-size:12px;font-weight:700}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="logo"><b>Kt</b>Turnos<span class="ver">v2.2 (By KtK)</span></div>
+  <div class="sp"></div>
+  <button class="pchip" id="profBtn" onclick="openProfiles()"><i id="profIc">E</i><span id="profNm">Eu</span></button>
+</header>
+<main id="main">
+
+<!-- HOJE -->
+<section class="page on" id="p-hoje"></section>
+
+<!-- CALENDARIO -->
+<section class="page" id="p-cal">
+  <div class="mhead">
+    <button class="ib" onclick="moveMonth(-1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h1 id="mTitle" onclick="goToday()"></h1>
+    <button class="ib" id="paintBtn" onclick="togglePaint()" title="Pintar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L11 15.8 7.5 16.5l.7-3.5z"/><path d="M7 17c-2 0-3 1.5-3 3.5h4c1.5 0 2.5-1 2.5-2.3"/></svg></button>
+    <button class="ib" onclick="moveMonth(1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg></button>
+  </div>
+  <div class="dow" id="dow"></div>
+  <div class="grid" id="grid"></div>
+  <div class="legend" id="legend"></div>
+  <div class="row" style="margin-top:14px;gap:8px">
+    <button class="btn" style="flex:1" onclick="shareMonth()">📤 Compartilhar mês</button>
+    <button class="btn" style="flex:1" onclick="clearMonth()">🧹 Limpar mês</button>
+  </div>
+  <p class="muted" style="margin-top:10px;text-align:center">Toque num dia pra editar · arraste pros lados pra trocar de mês · ✏️ modo pintura</p>
+</section>
+
+<!-- ESCALA (gerador) -->
+<section class="page" id="p-gen"></section>
+
+<!-- RESUMO -->
+<section class="page" id="p-ag"></section>
+<section class="page" id="p-res"></section>
+
+<!-- AJUSTES -->
+<section class="page" id="p-cfg"></section>
+</main>
+
+<div class="palette" id="palette"><div class="muted" style="margin:0 2px 8px;font-size:12px">Modo pintura: escolhe o turno e sai tocando nos dias</div><div class="ps" id="ps"></div></div>
+
+<nav id="nav">
+  <button data-p="hoje" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoje</button>
+  <button data-p="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendário</button>
+  <button data-p="gen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h10M4 17h6"/><path d="M17 14l3 3-3 3"/></svg>Escala</button>
+  <button data-p="ag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22a2.5 2.5 0 0 0 2.4-1.8M9.6 20.2A2.5 2.5 0 0 0 12 22"/><path d="M18 16V11a6 6 0 1 0-12 0v5l-2 2h16z"/></svg>Agenda</button>
+  <button data-p="res"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumo</button>
+  <button data-p="cfg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button>
+</nav>
+</div>
+
+<div class="mask" id="mask" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet"><div class="grabz"><div class="grab"></div></div><button class="shx" onclick="closeSheet()" aria-label="Fechar">✕</button><div id="sheetBody"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileIn" accept=".json,application/json,text/plain" style="display:none">
+
+<script>
+"use strict";
+const VERSION="2.2";const VER=VERSION;
+const KEY='ktturnos_v1';
+const COLORS=['#7c5cff','#3b82f6','#06b6d4','#10b981','#22c55e','#eab308','#f97316','#ef4444','#ec4899','#a855f7','#64748b','#8b5e3c'];
+const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const DS=['dom','seg','ter','qua','qui','sex','sáb'];
+const uid=()=>Math.random().toString(36).slice(2,9);
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const fh=h=>{const m=Math.round(h*60);return Math.floor(m/60)+'h'+(m%60?pad(m%60):'')};
+
+function defaults(){
+  return {v:1,theme:'dark',accent:'#7c5cff',weekStart:0,showOthers:true,
+  types:[
+    {id:'M',sig:'M',name:'Manhã',color:'#eab308',ini:'07:00',fim:'13:00',kind:'work'},
+    {id:'T',sig:'T',name:'Tarde',color:'#f97316',ini:'13:00',fim:'19:00',kind:'work'},
+    {id:'N',sig:'N',name:'Noturno 12h',color:'#6366f1',ini:'19:00',fim:'07:00',kind:'work'},
+    {id:'D',sig:'D',name:'Diurno 12h',color:'#06b6d4',ini:'07:00',fim:'19:00',kind:'work'},
+    {id:'P',sig:'24',name:'Plantão 24h',color:'#ef4444',ini:'07:00',fim:'07:00',kind:'work'},
+    {id:'C',sig:'C',name:'Comercial',color:'#3b82f6',ini:'08:00',fim:'17:00',kind:'work',pausa:60},
+    {id:'X',sig:'X',name:'Extra',color:'#ec4899',ini:'07:00',fim:'19:00',kind:'extra'},
+    {id:'F',sig:'F',name:'Folga',color:'#22c55e',ini:'',fim:'',kind:'off'},
+    {id:'V',sig:'Fé',name:'Férias',color:'#10b981',ini:'',fim:'',kind:'off'},
+    {id:'A',sig:'At',name:'Atestado',color:'#64748b',ini:'',fim:'',kind:'off'},
+    {id:'B',sig:'BH',name:'Folga do banco',color:'#14b8a6',ini:'',fim:'',kind:'off',bank:true}
+  ],
+  profiles:[{id:'p1',name:'Eu',color:'#7c5cff',days:{},ev:[]}],cur:'p1',al:{on:false,work:true,workMin:60,off:true,offTime:'20:00',ev:true,evMin:30,hol:true},
+  pay:{divAuto:true,ferDobro:true,salario:0,carga:220,valorHora:0,extraPct:50,notPct:20,horaReduzida:true}};
+}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||defaults()}catch(e){S=defaults()}
+if(S.pay&&S.pay.divAuto===undefined)S.pay.divAuto=true;
+if(S.pay&&S.pay.ferDobro===undefined)S.pay.ferDobro=true;
+if(S.pay&&S.pay.inss===undefined){S.pay.inss=true;S.pay.outros=0}
+if(S.pay&&!S.pay.desc){S.pay.desc=S.pay.outros?[{n:'Outros descontos',v:S.pay.outros,t:'R$'}]:[]}
+if(!S.myP)S.myP=[];
+if(!S.types.find(t=>t.id==='B'))S.types.push({id:'B',sig:'BH',name:'Folga do banco',color:'#14b8a6',ini:'',fim:'',kind:'off',bank:true});
+if(!S.al)S.al={on:false,work:true,workMin:60,off:true,offTime:'20:00',ev:true,evMin:30,hol:true};
+S.profiles.forEach(p=>{if(!p.ev)p.ev=[]});
+// reconstrói a escala planejada de quem gerou antes da v2.0 (descobre o ciclo e as folgas originais)
+function inferPlan(p){
+  const ks=Object.keys(p.days).sort();if(ks.length<20)return {};
+  const ty=k=>{const e=p.days[k];if(!e||!e.s.length)return null;const t=T(e.s[0]);return t?(t.kind==='off'?'off:'+t.id:'w:'+e.s.join('+')):null};
+  let best=0,bl=0;
+  for(let L=2;L<=14;L++){let m=0,c=0;for(const k of ks){const k2=key(addD(parse(k),L)),a=ty(k),b=ty(k2);if(a&&b){c++;if(a===b)m++}}if(c>10&&m/c>best){best=m/c;bl=L}}
+  if(best<.8)return {};
+  p.cycleL=bl;
+  const plan={};
+  for(const k of ks){const votes={};for(let n=-8;n<=8;n++){const k2=key(addD(parse(k),n*bl)),e=p.days[k2];if(e&&e.s.length){const id=e.s[0];votes[id]=(votes[id]||0)+1}}
+    const top=Object.entries(votes).sort((x,y)=>y[1]-x[1])[0];if(top&&top[1]>=3)plan[k]=top[0]}
+  return plan;
+}
+let syncT;const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(syncT);syncT=setTimeout(syncAlarms,600)};
+const prof=()=>S.profiles.find(p=>p.id===S.cur)||S.profiles[0];
+const T=id=>S.types.find(t=>t.id===id);
+let view=new Date();view.setDate(1);
+let paint=false,brush=null,page='hoje';
+
+/* ===== tempo ===== */
+const mins=s=>{if(!s)return null;const[h,m]=s.split(':').map(Number);return h*60+m};
+function span(t){ // duração em minutos
+  const a=mins(t.ini),b=mins(t.fim);if(a==null||b==null)return 0;
+  let d=b-a;if(d<=0)d+=1440;return Math.max(0,d-(t.pausa||0));
+}
+function nightMin(t){ // minutos entre 22h e 5h
+  const a=mins(t.ini),b0=mins(t.fim);if(a==null||b0==null)return 0;
+  let b=b0;if(b<=a)b+=1440;let n=0;
+  for(const[s,e]of[[-120,300],[1320,1740],[2760,3180]]){n+=Math.max(0,Math.min(b,e)-Math.max(a,s))}
+  return n;
+}
+function dayEntry(p,k){return p.days[k]}
+function shiftsOf(p,k){const e=p.days[k];return e?e.s.map(T).filter(Boolean):[]}
+function intervals(p,k){ // [{t,start,end}] Date
+  const d=parse(k);return shiftsOf(p,k).filter(t=>t.kind!=='off'&&t.ini).map(t=>{
+    const s=new Date(d);const a=mins(t.ini);s.setHours(0,a,0,0);
+    let dur=mins(t.fim)-a;if(dur<=0)dur+=1440;const e=new Date(s.getTime()+dur*60000);return{t,start:s,end:e,k};
+  });
+}
+
+/* ===== relógio digital ===== */
+function tsel(id,val,opt,cb){ // opt: permite vazio
+  const [h,m]=(val||'').split(':');
+  const hs=(opt?'<option value="">--</option>':'')+Array.from({length:24},(_,i)=>`<option ${h==pad(i)?'selected':''}>${pad(i)}</option>`).join('');
+  const ms=(opt?'<option value="">--</option>':'')+Array.from({length:60},(_,i)=>`<option ${m==pad(i)?'selected':''}>${pad(i)}</option>`).join('');
+  return `<span class="tsel"><input type="hidden" id="${id}" value="${val||''}"><select onchange="tsUp(this,${cb?`'${cb}'`:'null'})">${hs}</select><b>:</b><select onchange="tsUp(this,${cb?`'${cb}'`:'null'})">${ms}</select></span>`;
+}
+function tsUp(el,cb){const w=el.parentNode,[hS,mS]=w.querySelectorAll('select'),inp=w.querySelector('input');
+  let h=hS.value,m=mS.value;if(h&&!m){m='00';mS.value='00'}if(m&&!h){h='08';hS.value='08'}
+  inp.value=h&&m?h+':'+m:'';if(cb)window[cb](inp.value)}
+
+/* ===== extras / banco ===== */
+// pg: 'p100' pagar em dobro, 'p50' pagar com o % de hora extra, 'banco' compensar no banco de horas
+function pgDefault(e,k){if(e&&e.ft)return 'p100';return hol(k)?(S.pay.ferDobro?'p100':'banco'):'p50'}
+function pgOf(e,k){return (e&&e.pg)||pgDefault(e,k)}
+// escala planejada (gerada) — sabe quais dias eram folga mesmo depois de trocados
+const planOff=(p,k)=>{const id=p.plan&&p.plan[k];const t=id&&T(id);return !!(t&&t.kind==='off'&&!t.bank)};
+const isFt=(p,k)=>{const e=p.days[k];if(!e)return false;const work=e.s.some(id=>T(id)&&T(id).kind!=='off');if(!work)return false;return e.ft===1||(e.ft===undefined&&planOff(p,k))};
+function dayX(p,k){ // minutos extras do dia e como são tratados
+  const e=p.days[k];if(!e)return null;const sh=shiftsOf(p,k),hl=hol(k);
+  let norm=0,ext=0,bankUse=0;
+  const ftd=isFt(p,k);
+  for(const t of sh){if(t.kind==='off'){if(t.bank)bankUse+=(e.bh!=null?e.bh:8)*60;continue}const m=span(t);if(t.kind==='extra'||ftd)ext+=m;else norm+=m}
+  ext+=(e.h||0)*60;
+  const holM=hl&&!ftd?norm:0;
+  return{norm,ext,holM,bankUse,pg:(e.pg||(ftd?'p100':pgDefault(e,k))),ft:ftd,hl};
+}
+function bankSaldo(p,ate){let s=0;for(const k in p.days){if(ate&&k>ate)continue;const x=dayX(p,k);if(!x)continue;if(x.pg==='banco')s+=x.ext+x.holM;s-=x.bankUse}return s}
+const fhs=m=>(m<0?'−':'')+fh(Math.abs(m)/60);
+
+/* ===== agenda helpers ===== */
+const EVT={reuniao:{n:'Reunião',i:'🤝',c:'#facc15'},curso:{n:'Curso',i:'🎓',c:'#38bdf8'},treino:{n:'Treinamento',i:'🛠️',c:'#f97316'},outro:{n:'Compromisso',i:'📌',c:'#a855f7'}};
+const evOf=(p,k)=>(p.ev||[]).filter(e=>e.date===k).sort((a,b)=>(a.ini||'').localeCompare(b.ini||''));
+const isWork=(p,k)=>shiftsOf(p,k).some(t=>t.kind!=='off');
+const isOffDay=(p,k)=>{const s=shiftsOf(p,k);return s.length&&s.every(t=>t.kind==='off')};
+
+/* ===== feriados ===== */
+const holCache={};
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
+function hols(y){
+  if(holCache[y])return holCache[y];
+  const h={};const fx={'01-01':'Confraternização Universal','04-21':'Tiradentes','05-01':'Dia do Trabalho','09-07':'Independência','10-12':'N. Sra. Aparecida','11-02':'Finados','11-15':'Proclamação da República','11-20':'Consciência Negra','12-25':'Natal'};
+  for(const m in fx)h[y+'-'+m]=fx[m];
+  const e=easter(y);
+  h[key(addD(e,-48))]='Carnaval';h[key(addD(e,-47))]='Carnaval';h[key(addD(e,-2))]='Sexta-feira Santa';h[key(addD(e,60))]='Corpus Christi';
+  return holCache[y]=h;
+}
+const hol=k=>hols(+k.slice(0,4))[k];
+
+/* ===== UI util ===== */
+let tT;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2200)}
+function openSheet(html){$('sheetBody').innerHTML=html;$('mask').classList.add('on');$('sheet').classList.add('on')}
+function closeSheet(){const sh=$('sheet');sh.style.transform='';$('mask').style.opacity='';$('mask').classList.remove('on');sh.classList.remove('on')}
+// arrastar pra baixo pra fechar
+(()=>{const sh=$('sheet');let y0=null,dy=0,t0=0,ok=false;
+  sh.addEventListener('touchstart',e=>{const tg=e.target;
+    if(tg.closest('input,textarea,select,.tsel,.ps,.prev'))return;
+    if(sh.scrollTop>0&&!tg.closest('.grabz'))return;
+    y0=e.touches[0].clientY;dy=0;t0=Date.now();ok=false},{passive:true});
+  sh.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;
+    if(!ok){if(dy>8){ok=true;sh.classList.add('drag')}else if(dy<-4){y0=null;return}else return}
+    e.preventDefault();sh.style.transform=`translateY(${Math.max(0,dy)}px)`;$('mask').style.opacity=String(Math.max(.2,1-dy/400))},{passive:false});
+  sh.addEventListener('touchend',()=>{if(y0==null)return;y0=null;sh.classList.remove('drag');
+    if(!ok)return;const v=dy/Math.max(1,Date.now()-t0);
+    if(dy>110||v>.6){vib(8);closeSheet()}else{sh.style.transform='';$('mask').style.opacity=''}});
+})();
+function vib(n=12){try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}}
+function applyTheme(){document.body.classList.toggle('light',S.theme==='light');document.documentElement.style.setProperty('--ac',S.accent);
+  const p=prof();$('profNm').textContent=p.name;$('profIc').textContent=p.name[0].toUpperCase();$('profIc').style.background=p.color}
+
+/* ===== navegação ===== */
+$('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;go(b.dataset.p)};
+function go(p){page=p;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+  document.querySelectorAll('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));
+  if(p!=='cal'&&paint)togglePaint();$('main').scrollTop=0;render()}
+function render(){applyTheme();({hoje:rHoje,cal:rCal,gen:rGen,ag:rAg,res:rRes,cfg:rCfg})[page]()}
+
+/* ===== HOJE ===== */
+function findCurNext(p){
+  const now=new Date();let cur=null,next=null;
+  for(let i=-1;i<120&&!next;i++){
+    const k=key(addD(now,i));
+    for(const iv of intervals(p,k)){
+      if(iv.start<=now&&iv.end>now)cur=iv;
+      else if(iv.start>now&&!next)next=iv;
+    }
+  }
+  return{cur,next};
+}
+function rHoje(){
+  const p=prof(),now=new Date(),tk=key(now);
+  const{cur,next}=findCurNext(p);
+  const today=shiftsOf(p,tk);
+  let hero;
+  if(cur){
+    const pct=(now-cur.start)/(cur.end-cur.start)*100;
+    hero=`<div class="card hero" style="--hc:${cur.t.color}"><div class="lbl">🔥 Trabalhando agora</div><div class="big">${esc(cur.t.name)}</div><div class="tm">${cur.t.ini} → ${cur.t.fim} · termina em</div>
+    <div class="cd" data-to="${cur.end.getTime()}"></div><div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
+  }else if(today.length&&today.every(t=>t.kind==='off')){
+    hero=`<div class="card hero folga"><div class="lbl">Hoje</div><div class="big">🌴 ${esc(today[0].name)}!</div><div class="tm">${next?`Volta ${(()=>{const dd=Math.round((parse(next.k)-parse(tk))/864e5);return dd===1?'amanhã':DS[next.start.getDay()]+' '+next.start.getDate()})()} · ${esc(next.t.name)} às ${next.t.ini}`:'Aproveita o descanso'}</div>${next?`<div class="cd" data-to="${next.start.getTime()}"></div>`:''}</div>`;
+  }else if(next){
+    const nd=next.start;const dd=Math.round((parse(next.k)-parse(tk))/864e5);
+    const quando=dd===0?'Hoje':dd===1?'Amanhã':DS[nd.getDay()]+', '+nd.getDate()+' de '+MES[nd.getMonth()];
+    hero=`<div class="card hero" style="--hc:${next.t.color}"><div class="lbl">${today.some(t=>t.kind==='off')?'😎 Folga hoje · ':''}Próximo turno</div><div class="big">${esc(next.t.name)}</div><div class="tm">${quando} · ${next.t.ini} → ${next.t.fim}</div>
+    <div class="cd" data-to="${nd.getTime()}"></div></div>`;
+  }else{
+    hero=`<div class="card hero"><div class="lbl">Bem-vindo</div><div class="big">Monte sua escala</div><div class="tm">Gere 12x36, 6x1, 24x48 e outras em segundos.</div><button class="btn" style="margin-top:14px;background:#fff;color:#111" onclick="go('gen')">Criar escala agora</button></div>`;
+  }
+  let w='';for(let i=0;i<7;i++){const d=addD(now,i),k=key(d),sh=shiftsOf(p,k);
+    const wo=sh.length&&sh.every(t=>t.kind==='off');w+=`<div class="wd ${i===0?'t':''} ${wo?'off':''}" ${wo?`style="--oc:${sh[0].color}"`:''} onclick="openDay('${k}')"><small>${i===0?'hoje':DS[d.getDay()]}</small><b>${d.getDate()}</b>${wo?'<span class="tag">FOLGA</span>':sh.length?sh.map(t=>`<span class="tag" style="background:${t.color}">${esc(t.sig)}</span>`).join('<br>'):'<span class="muted">–</span>'}${evOf(p,k).length?'<div style="font-size:11px;margin-top:3px">📌</div>':''}${hol(k)&&!wo&&sh.length?'<div style="font-size:11px;margin-top:3px">🎉</div>':''}</div>`}
+  const m=calcMonth(p,now.getFullYear(),now.getMonth());
+  // próximas folgas
+  const mo0=now.getMonth(),fm=[],fp=[],fn=[];
+  for(let d=new Date(now.getFullYear(),mo0,1);d.getMonth()===mo0;d=addD(d,1)){const k=key(d);if(isOffDay(p,k))(k<tk?fp:fm).push(k)}
+  for(let i=1;i<45&&fn.length<4;i++){const d=addD(now,i);if(d.getMonth()===mo0)continue;const k=key(d);if(isOffDay(p,k))fn.push(k)}
+  const chip=(k,c)=>{const d=parse(k);return`<span class="${c||''}" onclick="openDay('${k}')">${k===tk?'HOJE':DS[d.getDay()]+' '+d.getDate()+'/'+pad(d.getMonth()+1)}</span>`};
+  const h=hol(tk);
+  const evT=evOf(p,tk);
+  const evN=(p.ev||[]).filter(e=>e.date>tk&&e.date<=key(addD(now,30))).sort((a,b)=>(a.date+a.ini).localeCompare(b.date+b.ini)).slice(0,4);
+  const hw=[];for(let i=0;i<90&&hw.length<4;i++){const k=key(addD(now,i));if(hol(k)&&isWork(p,k))hw.push(k)}
+  const dLbl=k=>{const dd=Math.round((parse(k)-parse(tk))/864e5),d=parse(k);return dd===0?'Hoje':dd===1?'Amanhã':DS[d.getDay()]+' '+d.getDate()+'/'+pad(d.getMonth()+1)};
+  $('p-hoje').innerHTML=`<div class="muted" style="margin:6px 4px 10px;text-transform:capitalize">${DS[now.getDay()]}, ${now.getDate()} de ${MES[now.getMonth()]}${h?' · 🎉 '+h:''}</div>
+  ${evT.map(ev=>`<div class="alert today" onclick="editEv('${ev.id}')"><span class="ic">${EVT[ev.type]?.i||'📌'}</span><div><b>HOJE: ${esc(ev.title)}</b><span>${EVT[ev.type]?.n||''}${ev.ini?' às '+ev.ini:''}${ev.local?' · '+esc(ev.local):''}</span></div></div>`).join('')}
+  ${renewCard(p)}
+  ${hero}
+  ${hw.length?`<div class="h2">🎉 Feriados que você trabalha</div>${hw.map(k=>`<div class="alert hol" onclick="openDay('${k}')"><span class="ic">🎉</span><div><b>${dLbl(k)} · ${esc(hol(k))}</b><span>${shiftsOf(p,k).filter(t=>t.kind!=='off').map(t=>t.name+(t.ini?' '+t.ini:'')).join(' + ')} · ${S.pay.ferDobro?'paga em dobro (+100%)':'compensado com folga'}</span></div></div>`).join('')}`:''}
+  ${evN.length?`<div class="h2">📌 Próximos compromissos</div>${evN.map(ev=>`<div class="alert ev" onclick="editEv('${ev.id}')"><span class="ic">${EVT[ev.type]?.i||'📌'}</span><div><b>${esc(ev.title)}</b><span>${dLbl(ev.date)}${ev.ini?' às '+ev.ini:''}${ev.local?' · '+esc(ev.local):''}</span></div></div>`).join('')}`:''}
+  <div class="h2">Próximos 7 dias</div><div class="week">${w}</div>
+  <div class="h2">Este mês</div>
+  <div class="stats"><div class="st"><b>${fh(m.min/60)}</b><span>horas trabalhadas</span></div><div class="st"><b>${m.dias}</b><span>dias trabalhados</span></div>
+  <div class="st"><b>${m.folgas}</b><span>folgas no mês${fp.length?` · ${fp.length} já ${fp.length>1?'passaram':'passou'}`:''}</span></div><div class="st" onclick="${m.total>0?"go('res')":'openPay()'}" style="cursor:pointer"><b>${m.total>0?brl(m.liq):'💰'}</b><span>${m.total>0?'líquido estimado · ver detalhes':'toque pra configurar o salário'}</span></div></div>
+  ${(()=>{const b=bankSaldo(p,tk);return b?`<div class="card bank" style="margin-top:10px" onclick="go('res')"><div class="row"><span style="font-size:26px">⏳</span><div><b style="font-size:20px">${fhs(b)}</b><div style="font-size:12px;opacity:.85">saldo no banco de horas</div></div></div></div>`:''})()}
+  ${fm.length||fp.length?`<div class="h2">🌴 Folgas de ${MES[mo0]} (${fm.length+fp.length})</div><div class="card"><div class="muted" style="margin-bottom:8px">${fm.length?`Faltam <b style="color:var(--tx)">${fm.length}</b>`:'Não falta nenhuma'}${fp.length?` · ${fp.length} já ${fp.length>1?'passaram':'passou'}`:''}</div><div class="flist">${fm.map(k=>chip(k)).join('')}${fp.map(k=>chip(k,'past')).join('')}</div></div>`:''}
+  ${fn.length?`<div class="h2">Próximas em ${MES[parse(fn[0]).getMonth()]}</div><div class="card"><div class="flist">${fn.map(k=>chip(k)).join('')}</div></div>`:''}
+  <div class="sig">KtTurnos v${VER} (By KtK)</div>`;
+  tick();
+}
+function tick(){
+  document.querySelectorAll('.cd[data-to]').forEach(el=>{
+    let s=Math.max(0,Math.floor((+el.dataset.to-Date.now())/1000));
+    if(s===0&&page==='hoje'){setTimeout(rHoje,1200)}
+    const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);s%=60;
+    el.innerHTML=(d?`<div><b>${d}</b><span>dias</span></div>`:'')+`<div><b>${pad(h)}</b><span>horas</span></div><div><b>${pad(m)}</b><span>min</span></div><div><b>${pad(s)}</b><span>seg</span></div>`;
+  });
+}
+setInterval(()=>{if(page==='hoje')tick()},1000);
+
+/* ===== CALENDÁRIO ===== */
+function rCal(dir){
+  const p=prof(),y=view.getFullYear(),mo=view.getMonth();
+  $('mTitle').innerHTML=`${MES[mo]} <small>${y}</small>`;
+  const ws=S.weekStart;$('dow').innerHTML=[0,1,2,3,4,5,6].map(i=>`<div>${DS[(i+ws)%7]}</div>`).join('');
+  const first=new Date(y,mo,1);let off=(first.getDay()-ws+7)%7;const start=addD(first,-off);
+  const tk=key(new Date());const others=S.showOthers?S.profiles.filter(x=>x.id!==p.id):[];
+  let h='';
+  for(let i=0;i<42;i++){
+    const d=addD(start,i),k=key(d);if(i>=35&&d.getMonth()!==mo)break;
+    const sh=shiftsOf(p,k),e=p.days[k],hl=hol(k);
+    const od=others.map(o=>{const s=shiftsOf(o,k)[0];return s?`<i style="background:${s.kind==='off'?'transparent':o.color};border:1px solid ${o.color}"></i>`:''}).join('');
+    const isOff=sh.length&&sh.every(t=>t.kind==='off');
+    const evs=evOf(p,k),hw=hl&&sh.some(t=>t.kind!=='off');
+    h+=`<button class="day ${d.getMonth()!==mo?'out':''} ${k===tk?'today':''} ${hl?'hol':''} ${isOff?'off':''} ${hw?'holw':''} ${evs.length?'ev':''}" data-k="${k}" ${isOff?`style="--oc:${sh[0].color}"`:''}>
+      ${evs.length?`<span class="evb">${EVT[evs[0].type]?.i||'📌'}</span>`:''}${hw?'<span class="hb2">🎉</span>':''}
+      ${sh[0]&&!isOff?`<span class="fill" style="background:${sh[0].color}"></span>`:''}
+      <span class="n">${d.getDate()}</span>${isOff?`<span class="tg">${sh[0].bank?'⏳ BANCO':sh[0].name==='Folga'?'FOLGA':esc(sh[0].name.toUpperCase().slice(0,7))}</span>`:sh.slice(0,2).map(t=>`<span class="tg" style="background:${t.color}">${esc(t.sig)}</span>`).join('')}
+      ${isFt(p,k)?'<span class="ftb">🔁</span>':e&&e.pg==='banco'?'<span class="ftb">⏳</span>':''}${e&&(e.n||e.h)&&!hw&&!e.ft?'<span class="dot"></span>':''}${od?`<span class="odot">${od}</span>`:''}</button>`;
+  }
+  const g=$('grid');g.innerHTML=h;g.className='grid'+(dir?(dir>0?' anim-l':' anim-r'):'');
+  const used=new Set();Object.keys(p.days).forEach(k=>{if(k.startsWith(y+'-'+pad(mo+1)))p.days[k].s.forEach(s=>used.add(s))});
+  $('legend').innerHTML=S.types.filter(t=>used.has(t.id)).map(t=>`<span><i style="background:${t.color}"></i>${esc(t.name)}</span>`).join('')+
+    (others.length?others.map(o=>`<span><i style="background:${o.color};border-radius:50%"></i>${esc(o.name)}</span>`).join(''):'')+
+    `<span>🎉 feriado trabalhado</span><span><i style="background:transparent;outline:2px solid #facc15"></i>compromisso</span>`;
+  if(paint)rPalette();
+}
+$('grid').addEventListener('click',e=>{const b=e.target.closest('.day');if(!b)return;const k=b.dataset.k;
+  if(paint){paintDay(k);return}openDay(k)});
+function paintDay(k){
+  const p=prof();if(!brush){toast('Escolhe um turno na paleta');return}
+  vib(8);
+  if(brush==='__er'){delete p.days[k]}
+  else{const e=p.days[k];if(e&&e.s.length===1&&e.s[0]===brush&&!e.n&&!e.h)delete p.days[k];
+    else{const bt=T(brush),was=(isOffDay(p,k)&&!e.s.some(id=>T(id)&&T(id).bank))||planOff(p,k);const ne={...(e||{}),s:[brush]};
+      if(bt.kind==='off'){delete ne.ft;delete ne.pg;if(!bt.bank)(p.plan=p.plan||{})[k]=brush}else if(was){ne.ft=1;toast('🔁 Folga trabalhada: extra 100% automático')}
+      p.days[k]=ne}}
+  save();rCal();
+}
+function moveMonth(n){view.setMonth(view.getMonth()+n);vib(6);page==='res'?rRes():rCal(n)}
+function goToday(){view=new Date();view.setDate(1);rCal()}
+function togglePaint(){paint=!paint;$('paintBtn').classList.toggle('on',paint);$('palette').classList.toggle('on',paint);if(paint){if(!brush)brush=S.types[0].id;rPalette();toast('🎨 Modo pintura ligado')}}
+function rPalette(){$('ps').innerHTML=S.types.map(t=>`<button class="pc ${brush===t.id?'sel':''}" style="background:${t.color};--c:${t.color}" onclick="brush='${t.id}';rPalette()">${esc(t.sig)} · ${esc(t.name)}</button>`).join('')+`<button class="pc er ${brush==='__er'?'sel':''}" onclick="brush='__er';rPalette()">🧽 Apagar</button>`}
+// swipe
+(()=>{let x0=null,y0=0;const m=$('main');
+  m.addEventListener('touchstart',e=>{if(page!=='cal'&&page!=='res')return;x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+  m.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)moveMonth(dx<0?1:-1)},{passive:true});
+})();
+
+/* dia */
+let edK,edSel,edFt,edPg,edH,edBh,edWasOff,edFtTouched;
+function openDay(k){
+  const p=prof(),e=p.days[k]||{s:[]};edK=k;edSel=[...e.s];edFt=!!e.ft;edPg=e.pg||null;edWasOff=(isOffDay(p,k)&&!p.days[k].s.some(id=>T(id)&&T(id).bank))||planOff(p,k);edFtTouched=false;edFt=isFt(p,k);edH=e.h||'';edBh=e.bh!=null?e.bh:8;
+  const d=parse(k),hl=hol(k);
+  const others=S.profiles.filter(x=>x.id!==p.id).map(o=>{const s=shiftsOf(o,k);return`<div class="li"><div class="sw" style="background:${o.color}">${esc(o.name[0])}</div><div class="t"><b>${esc(o.name)}</b><span>${s.length?s.map(t=>t.name+(t.ini?' '+t.ini+'–'+t.fim:'')).join(' + '):'sem escala'}</span></div></div>`}).join('');
+  const evs=evOf(p,k);
+  openSheet(`<h3 style="text-transform:capitalize">${DS[d.getDay()]}, ${d.getDate()} de ${MES[d.getMonth()]}</h3><div class="muted">${hl?'🎉 '+hl+' · ':''}${esc(p.name)} · toque pra marcar (dá pra marcar 2 = dobra)</div>
+  ${hl&&isWork(p,k)?`<div class="alert hol" style="margin-top:10px"><span class="ic">🎉</span><div><b>Feriado trabalhado: ${esc(hl)}</b><span>${S.pay.ferDobro?'Direito a receber em dobro (+100%) se não tiver folga compensatória.':'Marcado como compensado com folga.'}</span></div></div>`:''}
+  ${evs.map(ev=>`<div class="alert ev" style="margin-top:8px" onclick="closeSheet();setTimeout(()=>editEv('${ev.id}'),250)"><span class="ic">${EVT[ev.type]?.i||'📌'}</span><div><b>${esc(ev.title)}</b><span>${EVT[ev.type]?.n||''}${ev.ini?' · '+ev.ini:''}${ev.fim?'–'+ev.fim:''}${ev.local?' · '+esc(ev.local):''}${ev.al!==false&&S.al.on?' · 🔔':''}</span></div></div>`).join('')}
+  <div class="chips" id="dch"></div>
+  <div id="dx"></div>
+  <div><label class="f">Troca / observação rápida</label><select id="dq" onchange="if(this.value){$('dn').value=(($('dn').value?$('dn').value+' · ':'')+this.value);this.value=''}"><option value="">escolher…</option><option>Troquei com colega</option><option>Cobri colega</option><option>Saí mais cedo</option><option>Banco de horas</option><option>Feriado trabalhado</option></select></div>
+  <label class="f">Anotação</label><textarea id="dn" rows="2" placeholder="Ex.: troquei com a Ana, levar documento...">${esc(e.n||'')}</textarea>
+  ${others?`<div class="h2" style="margin-left:0">Outras escalas neste dia</div><div class="card" style="padding:4px 14px">${others}</div>`:''}
+  <button class="btn full" style="margin-top:12px" onclick="closeSheet();setTimeout(()=>editEv(null,'${k}'),250)">📌 + Reunião / curso / treinamento neste dia</button>
+  <div class="row" style="margin-top:14px"><button class="btn bad" onclick="delDay()">Limpar</button><div class="sp"></div><button class="btn pri" onclick="saveDay()">Salvar</button></div>`);
+  rDayChips();
+}
+function rDayX(){
+  const el=$('dx');if(!el)return;const work=edSel.some(id=>T(id)&&T(id).kind!=='off'),bank=edSel.some(id=>T(id)&&T(id).bank),hl=hol(edK);
+  const fake={ft:edFt,h:+edH||0},auto=pgDefault(fake,edK),cur=edPg||auto;
+  const hasX=work||!bank;
+  const opt=(v,ic,t,sub)=>`<button class="${cur===v?'sel':''}" onclick="edPg='${v}';rDayX()"><b>${ic}</b>${t}<br><span class="muted" style="font-size:10.5px">${sub}</span></button>`;
+  el.innerHTML=`${bank?`<div class="xcard bank"><b>⏳ Folga do banco de horas</b><label class="f" style="color:#fff">Quantas horas descontar do banco</label><input id="dbh" type="number" step="0.5" min="0" value="${edBh}" oninput="edBh=this.value"></div>`:''}
+  <div class="xcard">
+    ${work?`<div class="row" style="justify-content:space-between"><div><b>🔁 Trabalhei na minha folga</b><div class="muted">${edWasOff&&edFt&&!edFtTouched?'✨ Ligado sozinho: na sua escala este dia é folga':'Ligue se este dia era sua folga'}</div></div><button class="tgl ${edFt?'on':''}" onclick="edFt=!edFt;edFtTouched=true;rDayX()"></button></div>`:''}
+    <label class="f">Horas extras avulsas neste dia</label><input id="dh" type="number" step="0.5" min="0" inputmode="decimal" value="${edH}" placeholder="0" oninput="edH=this.value">
+    ${hasX?`<label class="f">Horas extras${hl&&work&&!edFt?' / feriado':''} deste dia: pagar ou compensar?</label><div class="pgc">${opt('p100','💰','Pagar 100%','em dobro')}${opt('p50','💵','Pagar '+S.pay.extraPct+'%','hora extra')}${opt('banco','⏳','Compensar','banco de horas')}</div>
+    <div class="muted" style="margin-top:6px">${edPg?'Escolhido por você neste dia.':'Automático: '+({p100:'pagar 100%',p50:'pagar '+S.pay.extraPct+'%',banco:'banco de horas'})[auto]+'.'}${edPg?` <a style="color:var(--ac)" onclick="edPg=null;rDayX()">voltar pro automático</a>`:''}</div>`:''}
+  </div>`;
+}
+function rDayChips(){$('dch').innerHTML=S.types.map(t=>`<button class="ch ${edSel.includes(t.id)?'sel':''}" style="--c:${t.color}" onclick="togSel('${t.id}')"><i style="background:${t.color}"></i>${esc(t.name)}${t.ini?` <span class="muted">${t.ini}</span>`:''}</button>`).join('');rDayX()}
+function togSel(id){vib(6);const i=edSel.indexOf(id);if(i>=0)edSel.splice(i,1);else{const t=T(id);if(t.kind==='off')edSel=[id];else{edSel=edSel.filter(x=>T(x).kind!=='off');edSel.push(id)}}
+  if(edWasOff&&!edFtTouched){edFt=edSel.some(x=>T(x)&&T(x).kind!=='off')}rDayChips()}
+function saveDay(){const p=prof(),n=$('dn').value.trim(),h=parseFloat(String(edH).replace(',','.'))||0,work=edSel.some(id=>T(id)&&T(id).kind!=='off'),bank=edSel.some(id=>T(id)&&T(id).bank);
+  const ftv=work?(edFt?1:(edWasOff?0:undefined)):undefined,bh=bank?(parseFloat(String(edBh).replace(',','.'))||0):null;
+  if(!edSel.length&&!n&&!h)delete p.days[edK];else p.days[edK]={s:edSel,...(n?{n}:{}),...(h?{h}:{}),...(ftv!==undefined?{ft:ftv}:{}),...(edPg?{pg:edPg}:{}),...(bh!=null?{bh}:{})};
+  save();closeSheet();render();toast('✅ Dia salvo')}
+function delDay(){delete prof().days[edK];save();closeSheet();render()}
+function clearMonth(){if(!confirm('Apagar toda a escala de '+MES[view.getMonth()]+'?'))return;const p=prof(),pre=view.getFullYear()+'-'+pad(view.getMonth()+1);
+  Object.keys(p.days).forEach(k=>{if(k.startsWith(pre))delete p.days[k]});save();rCal();toast('Mês limpo')}
+
+/* ===== GERADOR ===== */
+const PRESETS=[
+  {n:'12x36 Dia',d:'Trabalha 12h, folga 36h',seq:['D','F']},
+  {n:'12x36 Noite',d:'Noturno 12h / folga',seq:['N','F']},
+  {n:'12x36 Misto',d:'Dia, folga, noite, folga',seq:['D','F','N','F']},
+  {n:'24x48',d:'Plantão 24h, 2 folgas',seq:['P','F','F']},
+  {n:'24x72',d:'Plantão 24h, 3 folgas',seq:['P','F','F','F']},
+  {n:'6x1',d:'Proibida a partir de 16/12/2026',seq:['M','M','M','M','M','M','F']},
+  {n:'5x2',d:'Padrão da lei nova (2 folgas)',seq:['C','C','C','C','C','F','F'],mon:true},
+  {n:'4x2',d:'4 diurnos, 2 folgas',seq:['D','D','D','D','F','F']},
+  {n:'2D 2N 4F',d:'Rodízio clássico',seq:['D','D','N','N','F','F','F','F']},
+  {n:'Personalizada',d:'Monte do seu jeito',seq:[],custom:true}
+];
+let G={pi:0,seq:['D','F'],start:key(new Date()),months:3,mode:'all'};
+function rGen(){
+  const pr=PRESETS[G.pi];
+  const prev=[];const st=parse(G.start);for(let i=0;i<21;i++){const d=addD(st,i);const t=T(G.seq[i%G.seq.length]);prev.push(`<div>${DS[d.getDay()][0].toUpperCase()}${d.getDate()}${t?`<span class="tag" style="background:${t.color}">${esc(t.sig)}</span>`:''}</div>`)}
+  $('p-gen').innerHTML=`<div class="h2">1. Escolha o tipo de escala</div>
+  ${S.myP.length?`<div class="muted" style="margin:0 4px 8px;font-weight:700">⭐ Minhas escalas salvas</div><div class="preset" style="margin-bottom:12px">${S.myP.map(x=>`<button class="pr ${G.my===x.id?'sel':''}" style="border-color:${G.my===x.id?'':'#facc1566'}" onclick="pickMy('${x.id}')"><b>⭐ ${esc(x.n)}<span class="x" onclick="event.stopPropagation();delMy('${x.id}')">✕</span></b><span>${x.seq.length} dias: ${x.seq.map(id=>T(id)?.sig||'?').join(' ')}</span></button>`).join('')}</div><div class="muted" style="margin:0 4px 8px;font-weight:700">Modelos prontos</div>`:''}
+  <div class="preset">${PRESETS.map((x,i)=>`<button class="pr ${i===G.pi&&!G.my?'sel':''}" onclick="pickPreset(${i})"><b>${x.n}</b><span>${x.d}</span></button>`).join('')}</div>
+  <div class="h2">2. Sequência do ciclo (${G.seq.length} dias)</div>
+  <div class="card"><div class="seq">${G.seq.map((s,i)=>{const t=T(s);return t?`<span class="tag" style="background:${t.color};padding:6px 8px" onclick="G.seq.splice(${i},1);G.my=null;rGen()">${esc(t.sig)}</span>`:''}).join('')||'<span class="muted">toque nos turnos abaixo pra montar</span>'}</div>
+  <div class="chips" style="margin-bottom:0">${S.types.map(t=>`<button class="ch" style="--c:${t.color}" onclick="G.seq.push('${t.id}');G.pi=${PRESETS.length-1};G.my=null;rGen()"><i style="background:${t.color}"></i>${esc(t.sig)}</button>`).join('')}<button class="ch" onclick="G.seq.pop();G.my=null;rGen()">⌫</button></div>
+  ${G.seq.length?`<button class="btn full" style="margin-top:10px;border-color:#facc15" onclick="saveMy()">⭐ Salvar esta sequência como minha escala</button>`:''}
+  <p class="muted" style="margin-top:8px">Toque num item da sequência pra remover. Turno errado? Edite os horários em Ajustes.</p></div>
+  <div class="h2">3. Quando começa</div>
+  <div class="card"><div class="g2"><div><label class="f" style="margin-top:0">1º dia do ciclo</label><input type="date" value="${G.start}" onchange="G.start=this.value||G.start;rGen()"></div>
+  <div><label class="f" style="margin-top:0">Gerar por</label><select onchange="G.months=+this.value"> ${[1,2,3,6,12,24].map(m=>`<option value="${m}" ${G.months===m?'selected':''}>${m} ${m>1?'meses':'mês'}</option>`).join('')}</select></div></div>
+  <label class="f">Dias que já têm algo marcado</label><select onchange="G.mode=this.value"><option value="all" ${G.mode==='all'?'selected':''}>Substituir tudo</option><option value="empty" ${G.mode==='empty'?'selected':''}>Manter (preencher só vazios)</option></select>
+  <label class="f">Prévia</label><div class="prev">${prev.join('')}</div>
+  ${G.months>=24?'<p class="muted" style="margin-top:8px">🔄 Quando chegar perto do fim, ela renova sozinha (dá pra desligar).</p>':''}
+  <button class="btn pri full" style="margin-top:14px" onclick="applyGen()">⚡ Gerar escala para ${esc(prof().name)}</button></div>
+  ${(()=>{const p=prof();inferGen(p);const g=p.gen;if(!g)return'';const left=genDaysLeft(p);return`<div class="h2">🔄 Renovação da escala</div><div class="card">
+  <div class="row" style="justify-content:space-between"><div><b>Renovar sozinha (+${RENEW_MONTHS} meses)</b><div class="muted">Escala atual vai até ${parse(g.end).toLocaleDateString('pt-BR')}${left!=null?` · ${left>=0?'faltam '+left+' dias':'acabou'}`:''}</div></div><button class="tgl ${g.auto?'on':''}" onclick="setAuto('${p.id}',${!g.auto})"></button></div>
+  <p class="muted" style="margin-top:8px">Você recebe um aviso ${RENEW_WARN} dias antes. Faltando ${RENEW_AUTO} dias ela é renovada seguindo o mesmo ciclo (${g.seq.map(id=>T(id)?.sig||'?').join(' ')}), sem mexer nos dias que você ajustou.${g.last?' Última renovação: '+parse(g.last).toLocaleDateString('pt-BR')+'.':''}</p>
+  <button class="btn full" style="margin-top:8px" onclick="renewGen(prof());rGen()">🔄 Renovar agora (+${RENEW_MONTHS} meses)</button></div>`})()}
+  <div class="h2">Atalhos</div><div class="card"><div class="row" style="gap:8px;flex-wrap:wrap">
+  <button class="btn" onclick="shiftAll(1)">➡️ Empurrar tudo +1 dia</button><button class="btn" onclick="shiftAll(-1)">⬅️ Puxar tudo −1 dia</button></div>
+  <p class="muted" style="margin-top:8px">Útil quando a escala atrasou ou adiantou por troca.</p></div>`;
+}
+function pickMy(id){const x=S.myP.find(m=>m.id===id);if(!x)return;G.my=id;G.seq=[...x.seq];rGen()}
+function saveMy(){openSheet(`<h3>⭐ Salvar escala</h3><div class="muted">Fica guardada em "Minhas escalas" pra usar quando quiser.</div><label class="f">Nome da escala</label><input id="myn" placeholder="Ex.: Escala do hospital, Turno da fábrica" value="${esc(G.my?(S.myP.find(m=>m.id===G.my)||{}).n||'':'')}"><button class="btn pri full" style="margin-top:14px" onclick="doSaveMy()">Salvar</button>`);setTimeout(()=>$('myn').focus(),300)}
+function doSaveMy(){const n=$('myn').value.trim();if(!n){toast('Dá um nome pra escala');return}
+  const ex=S.myP.find(m=>m.n.toLowerCase()===n.toLowerCase());
+  if(ex){ex.seq=[...G.seq];G.my=ex.id}else{const o={id:uid(),n,seq:[...G.seq]};S.myP.push(o);G.my=o.id}
+  save();closeSheet();rGen();toast('⭐ Escala "'+n+'" salva')}
+function delMy(id){const x=S.myP.find(m=>m.id===id);if(!x||!confirm('Apagar a escala salva "'+x.n+'"? (os dias já gerados no calendário continuam)'))return;S.myP=S.myP.filter(m=>m.id!==id);if(G.my===id)G.my=null;save();rGen()}
+function pickPreset(i){G.my=null;G.pi=i;const p=PRESETS[i];if(!p.custom)G.seq=[...p.seq];else G.seq=[];
+  if(p.mon){const d=new Date();d.setDate(d.getDate()+((8-d.getDay())%7||0));G.start=key(d)}rGen()}
+function applyGen(){
+  if(!G.seq.length||!G.seq.every(T)){toast('Monte a sequência primeiro');return}
+  const p=prof(),st=parse(G.start),end=new Date(st);end.setMonth(end.getMonth()+G.months);
+  let n=0;for(let d=new Date(st),i=0;d<end;d=addD(d,1),i++){const k=key(d);if(G.mode==='empty'&&p.days[k])continue;
+    const old=p.days[k];const id=G.seq[i%G.seq.length];p.days[k]={...(old&&old.n?{n:old.n}:{}),...(old&&old.h?{h:old.h}:{}),s:[id]};(p.plan=p.plan||{})[k]=id;n++}
+  p.gen={seq:[...G.seq],start:G.start,end:key(end),auto:p.gen?p.gen.auto!==false:true,last:null};
+  save();vib(30);toast(`⚡ ${n} dias gerados!`);view=new Date(st);view.setDate(1);go('cal');
+}
+/* ===== RENOVAÇÃO AUTOMÁTICA ===== */
+const RENEW_MONTHS=24,RENEW_WARN=60,RENEW_AUTO=30; // avisa 60 dias antes, renova sozinho faltando 30
+function inferGen(p){ // pra escalas geradas antes da v2.1
+  if(p.gen||!p.plan)return;const ks=Object.keys(p.plan).sort();const L=p.cycleL;if(!L||ks.length<L*3)return;
+  const last=ks[ks.length-1],st=addD(parse(last),-(L-1));const seq=[];for(let i=0;i<L;i++){const id=p.plan[key(addD(st,i))];if(!id)return;seq.push(id)}
+  p.gen={seq,start:key(st),end:key(addD(parse(last),1)),auto:true,last:null,inf:true};
+}
+function genDaysLeft(p){if(!p.gen)return null;return Math.round((parse(p.gen.end)-parse(key(new Date())))/864e5)}
+function renewGen(p,silent){
+  const g=p.gen;if(!g)return 0;const st=parse(g.start),from=parse(g.end),to=new Date(from);to.setMonth(to.getMonth()+RENEW_MONTHS);
+  let n=0;for(let d=new Date(from);d<to;d=addD(d,1)){const k=key(d);const i=Math.round((d-st)/864e5);const id=g.seq[((i%g.seq.length)+g.seq.length)%g.seq.length];
+    if(!p.days[k]){p.days[k]={s:[id]};n++}(p.plan=p.plan||{})[k]=id}
+  g.prevEnd=g.end;g.end=key(to);g.last=key(new Date());save();
+  if(!silent)toast(`🔄 Escala renovada até ${to.toLocaleDateString('pt-BR')}`);return n;
+}
+function undoRenew(id){const p=S.profiles.find(x=>x.id===id)||prof(),g=p.gen;if(!g||!g.prevEnd)return;
+  for(const k of Object.keys(p.days)){if(k>=g.prevEnd&&k<g.end){const e=p.days[k];if(e&&e.s.length===1&&!e.n&&!e.h&&!e.ft&&!e.pg){delete p.days[k];if(p.plan)delete p.plan[k]}}}
+  g.end=g.prevEnd;delete g.prevEnd;g.auto=false;g.last=null;save();closeSheet();render();toast('↩️ Renovação desfeita e desligada')}
+function setAuto(id,v){const p=S.profiles.find(x=>x.id===id)||prof();if(p.gen){p.gen.auto=v;p.gen.snooze=null;save();render();toast(v?'🔄 Renovação automática ligada':'⏸️ Renovação automática desligada')}}
+function checkRenew(){
+  let done=[];
+  for(const p of S.profiles){inferGen(p);const g=p.gen;if(!g||!g.auto)continue;const left=genDaysLeft(p);
+    if(left!=null&&left<=RENEW_AUTO){renewGen(p,true);done.push(p)}}
+  if(done.length){save();const p=done[0];setTimeout(()=>openSheet(`<h3>🔄 Escala renovada!</h3>
+    <div class="alert ev" style="margin-top:10px"><span class="ic">✅</span><div><b>${done.map(x=>esc(x.name)).join(', ')}: mais ${RENEW_MONTHS} meses</b><span>Agora vai até ${parse(p.gen.end).toLocaleDateString('pt-BR')}, seguindo o mesmo ciclo. Dias que você já tinha ajustado não foram mexidos.</span></div></div>
+    <button class="btn pri full" style="margin-top:14px" onclick="closeSheet()">Beleza</button>
+    <div class="g2" style="margin-top:8px"><button class="btn" onclick="setAuto('${p.id}',false);closeSheet()">⏸️ Não renovar mais</button><button class="btn bad" onclick="undoRenew('${p.id}')">↩️ Desfazer</button></div>`),700)}
+}
+function renewCard(p){
+  const g=p.gen;if(!g)return'';const left=genDaysLeft(p);if(left==null||left>RENEW_WARN)return'';
+  const fim=parse(g.end).toLocaleDateString('pt-BR');
+  if(g.snooze===key(new Date()))return'';
+  return `<div class="alert ev" style="flex-wrap:wrap"><span class="ic">${left<0?'⚠️':'🔄'}</span><div style="flex:1;min-width:200px"><b>${left<0?'Sua escala acabou em '+fim:'Sua escala termina em '+fim+' ('+left+' dias)'}</b><span>${g.auto?`Vai ser renovada sozinha por mais ${RENEW_MONTHS} meses ${left>RENEW_AUTO?'daqui a '+(left-RENEW_AUTO)+' dias':'agora'}.`:'Renovação automática desligada.'}</span></div>
+  <div class="row" style="width:100%;gap:6px;margin-top:8px"><button class="btn pri" style="flex:1" onclick="renewGen(prof());render()">🔄 Renovar agora</button>${g.auto?`<button class="btn" style="flex:1" onclick="setAuto('${p.id}',false)">⏸️ Não renovar</button>`:`<button class="btn" style="flex:1" onclick="setAuto('${p.id}',true)">Ligar automático</button>`}</div></div>`;
+}
+function shiftAll(n){const p=prof(),nd={};for(const k in p.days)nd[key(addD(parse(k),n))]=p.days[k];p.days=nd;save();toast(n>0?'Escala empurrada +1 dia':'Escala puxada −1 dia')}
+
+/* ===== RESUMO ===== */
+// EC 141/2026: 44h até 15/12/2026 (divisor 220), 42h de 16/12/2026 a 15/12/2027 (210), 40h depois (200)
+function lawDiv(d){const k=key(d);return k<'2026-12-16'?220:k<'2027-12-16'?210:200}
+function divisor(y,mo){if(!S.pay.divAuto)return S.pay.carga||220;return lawDiv(new Date(y,mo+1,0))}
+function hourly(y,mo){const pp=S.pay;if(y==null){const n=new Date();y=n.getFullYear();mo=n.getMonth()}const dv=divisor(y,mo);return pp.valorHora>0?pp.valorHora:(pp.salario>0&&dv>0?pp.salario/dv:0)}
+// INSS empregado 2026 (Portaria Interministerial MPS/MF nº 13/2026): progressivo, teto R$ 8.475,55
+const INSS26=[[1621.00,.075],[2902.84,.09],[4354.27,.12],[8475.55,.14]];
+function inssCalc(b){let t=0,ant=0;for(const[lim,al]of INSS26){if(b<=ant)break;t+=(Math.min(b,lim)-ant)*al;ant=lim}return Math.round(t*100)/100}
+let resMode='prev';
+function calcMonth(p,y,mo,upto){
+  const r={hd:[],dias:0,min:0,nmin:0,xmin:0,turnos:0,folgas:0,noites:0,fer:0,by:{},avul:0,x50:0,x100:0,f100:0,f50:0,bIn:0,bOut:0,ftd:[]};
+  const dim=new Date(y,mo+1,0).getDate();
+  for(let i=1;i<=dim;i++){const k=y+'-'+pad(mo+1)+'-'+pad(i),e=p.days[k];if(!e)continue;if(upto&&k>upto)continue;
+    if(e.h)r.avul+=e.h;
+    if(shiftsOf(p,k).some(t=>t.kind!=='off'))r.dias++;
+    for(const t of shiftsOf(p,k)){
+      r.by[t.id]=r.by[t.id]||{t,c:0,m:0};r.by[t.id].c++;
+      if(t.kind==='off'){r.folgas++;continue}
+      const m=span(t),nm=nightMin(t);r.turnos++;r.by[t.id].m+=m;
+      r.nmin+=nm;if(nm>=120)r.noites++;
+    }
+    const x=dayX(p,k);if(!x)continue;
+    r.min+=x.norm;r.xmin+=x.ext-(e.h||0)*60;if(x.ft)r.ftd.push(k);
+    if(x.hl&&(x.norm||x.ext)){r.fer+=x.norm+x.ext;if(!r.hd.includes(k))r.hd.push(k)}
+    r.bOut+=x.bankUse;
+    if(x.pg==='banco'){r.bIn+=x.ext+x.holM}
+    else if(x.pg==='p100'){r.x100+=x.ext;r.f100+=x.holM}
+    else{r.x50+=x.ext;r.f50+=x.holM}
+  }
+  const vh=hourly(y,mo),pp=S.pay;
+  const nh=r.nmin/60*(pp.horaReduzida?60/52.5:1);
+  r.vNot=nh*vh*(pp.notPct/100);
+  r.vX50=r.x50/60*vh*(1+pp.extraPct/100);
+  r.vX100=r.x100/60*vh*2;
+  r.vExtra=r.vX50+r.vX100;
+  r.vFer=r.f100/60*vh+r.f50/60*vh*(pp.extraPct/100); // adicional sobre horas normais em feriado
+  r.base=pp.salario>0?pp.salario:(r.min/60)*vh;
+  r.total=vh>0?r.base+r.vNot+r.vExtra+r.vFer:0;
+  r.inss=pp.inss&&r.total>0?inssCalc(r.total):0;const bPct=pp.salario>0?pp.salario:r.total;
+  r.descs=r.total>0?(pp.desc||[]).filter(d=>d.v>0).map(d=>({n:d.n||'Desconto',t:d.t,v:d.v,val:Math.round((d.t==='%'?bPct*d.v/100:d.v)*100)/100})):[];
+  r.outros=r.descs.reduce((a,d)=>a+d.val,0);
+  r.liq=Math.max(0,r.total-r.inss-r.outros);
+  r.min+=r.xmin;return r;
+}
+function weeksOf(p,y,mo){
+  const ws=S.weekStart,first=new Date(y,mo,1),last=new Date(y,mo+1,0);
+  let st=addD(first,-((first.getDay()-ws+7)%7));const out=[];
+  while(st<=last){const w={st:new Date(st),en:addD(st,6),norm:0,ext:0,noct:0,dias:0,folgas:0,ft:0,fora:0,hol:0};
+    for(let i=0;i<7;i++){const d=addD(st,i),k=key(d);if(d.getMonth()!==mo)w.fora++;
+      const sh=shiftsOf(p,k);if(!sh.length)continue;
+      if(sh.some(t=>t.kind!=='off'))w.dias++;else w.folgas++;
+      const x=dayX(p,k);if(x){w.norm+=x.norm;w.ext+=x.ext;if(x.ft)w.ft++;if(x.hl&&(x.norm||x.ext))w.hol++}
+      for(const t of sh)if(t.kind!=='off')w.noct+=nightMin(t);}
+    w.lim=(S.pay.divAuto?lawDiv(w.en):(S.pay.carga||220))/5*60;
+    w.over=Math.max(0,w.norm-w.lim);out.push(w);st=addD(st,7)}
+  return out;
+}
+function rWeeks(p,y,mo){
+  const ws=weeksOf(p,y,mo);if(!ws.some(w=>w.dias||w.folgas))return'';
+  const mx=Math.max(...ws.map(w=>Math.max(w.lim,w.norm+w.ext)));
+  const tN=ws.reduce((a,w)=>a+w.norm,0),tO=ws.reduce((a,w)=>a+w.over,0);
+  const dm=d=>pad(d.getDate())+'/'+pad(d.getMonth()+1);
+  const is1236=p.gen&&p.gen.seq.length%2===0&&p.gen.seq.some(id=>span(T(id)||{})>=720);
+  return `<div class="h2">📆 Semana a semana</div><div class="card">
+  ${ws.map((w,i)=>`<div style="padding:10px 0;border-bottom:1px solid var(--ln)">
+    <div class="row" style="justify-content:space-between"><b>Semana ${i+1} <span class="muted" style="font-weight:500">${dm(w.st)} a ${dm(w.en)}</span></b><b style="${w.over?'color:#f59e0b':''}">${fh((w.norm+w.ext)/60)}</b></div>
+    <div style="position:relative;height:12px;background:var(--card2);border-radius:9px;overflow:hidden;margin:7px 0 5px">
+      <i style="position:absolute;left:0;top:0;bottom:0;width:${(Math.min(w.norm,w.lim)/mx*100).toFixed(1)}%;background:var(--ac)"></i>
+      <i style="position:absolute;top:0;bottom:0;left:${(Math.min(w.norm,w.lim)/mx*100).toFixed(1)}%;width:${(w.over/mx*100).toFixed(1)}%;background:#f59e0b"></i>
+      <i style="position:absolute;top:0;bottom:0;left:${(w.norm/mx*100).toFixed(1)}%;width:${(w.ext/mx*100).toFixed(1)}%;background:#ec4899"></i>
+      <i style="position:absolute;top:-2px;bottom:-2px;left:${(w.lim/mx*100).toFixed(1)}%;width:2px;background:var(--tx)"></i></div>
+    <div class="muted" style="font-size:12px">${w.dias} dia${w.dias!==1?'s':''} trabalhado${w.dias!==1?'s':''} · ${w.folgas} folga${w.folgas!==1?'s':''}${w.noct?' · '+fh(w.noct/60)+' noturnas':''}${w.ext?` · <span style="color:#ec4899">${fh(w.ext/60)} extras</span>`:''}${w.hol?' · 🎉 feriado':''}${w.fora?` · <i>${w.fora} dia${w.fora>1?'s':''} de outro mês</i>`:''}</div>
+    ${w.over?`<div style="font-size:12px;color:#f59e0b;margin-top:3px">⚠️ ${fh(w.over/60)} acima do limite de ${w.lim/60}h na semana</div>`:''}
+  </div>`).join('')}
+  <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--tx2)"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--ac)"></i> normais</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#f59e0b"></i> acima do limite</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#ec4899"></i> extras marcadas</span><span>┃ limite semanal</span></div>
+  ${tO?`<p class="muted" style="margin-top:8px;font-size:12px">${is1236?'Na 12x36 é normal alternar semanas de 36h e 48h: a lei olha a média. ':''}Horas acima do limite da semana viram hora extra se não forem compensadas na escala (banco de horas ou acordo). Confira com o RH.</p>`:''}
+  </div>`;
+}
+function rRes(){
+  const p=prof(),y=view.getFullYear(),mo=view.getMonth(),tk0=key(new Date()),ym=y+'-'+pad(mo+1);
+  const isCur=tk0.startsWith(ym),isPast=ym<tk0.slice(0,7),real=resMode==='real'&&isCur;
+  const r=calcMonth(p,y,mo,real?tk0:null);
+  const maxM=Math.max(1,...Object.values(r.by).map(b=>b.m||b.c*60));
+  const bars=Object.values(r.by).sort((a,b)=>b.c-a.c).map(b=>`<div class="hb"><span class="lb">${esc(b.t.name)}</span><span class="tr"><i style="width:${((b.m||b.c*60)/maxM*100).toFixed(0)}%;background:${b.t.color}"></i></span><span class="v">${b.t.kind==='off'?b.c+'d':fh(b.m/60)}</span></div>`).join('');
+  // folgas em comum
+  let comum='';if(S.profiles.length>1){const ks=[];const dim=new Date(y,mo+1,0).getDate();
+    for(let i=1;i<=dim;i++){const k=y+'-'+pad(mo+1)+'-'+pad(i);const all=S.profiles.every(o=>{const s=shiftsOf(o,k);return s.length&&s.every(t=>t.kind==='off')});if(all)ks.push(k)}
+    comum=`<div class="h2">💞 Folgas em comum (${S.profiles.map(o=>esc(o.name)).join(' + ')})</div><div class="card">${ks.length?`<div class="flist">${ks.map(k=>{const d=parse(k);return`<span>${DS[d.getDay()]} ${d.getDate()}</span>`}).join('')}</div>`:'<div class="muted">Nenhuma folga em comum neste mês 😢</div>'}</div>`}
+  const vh=hourly(y,mo),dv=divisor(y,mo);
+  $('p-res').innerHTML=`<div class="mhead"><button class="ib" onclick="moveMonth(-1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg></button><h1>${MES[mo]} <small>${y}</small></h1><button class="ib" onclick="moveMonth(1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg></button></div>
+  ${isCur?`<div class="pgc" style="grid-template-columns:1fr 1fr;margin:0 0 12px"><button class="${!real?'sel':''}" onclick="resMode='prev';rRes()"><b>📅</b>Mês inteiro<br><span class="muted" style="font-size:10.5px">previsão pela escala</span></button><button class="${real?'sel':''}" onclick="resMode='real';rRes()"><b>✅</b>Até hoje<br><span class="muted" style="font-size:10.5px">só o que já trabalhou</span></button></div>`:`<div class="muted" style="margin:-4px 4px 10px">${isPast?'✅ Mês fechado':'📅 Previsão pela escala'}</div>`}
+  <div class="stats"><div class="st"><b>${fh(r.min/60)}</b><span>horas no mês</span></div><div class="st"><b>${r.dias}</b><span>dias trabalhados${r.turnos>r.dias?' · '+(r.turnos-r.dias)+' dobra'+(r.turnos-r.dias>1?'s':''):''}</span></div>
+  <div class="st"><b>${r.noites}</b><span>noites</span></div><div class="st"><b>${r.folgas}</b><span>folgas / férias</span></div>
+  <div class="st"><b>${fh(r.xmin/60+r.avul)}</b><span>horas extras</span></div><div class="st" style="${r.hd.length?'border-color:#f43f5e':''}"><b>${r.hd.length}</b><span>🎉 feriados trabalhados</span></div><div class="st"><b>${(p.ev||[]).filter(e=>e.date.startsWith(y+'-'+pad(mo+1))).length}</b><span>📌 compromissos</span></div><div class="st"><b>${fh(r.nmin/60)}</b><span>horas noturnas (22h–5h)</span></div></div>
+  ${rWeeks(p,y,mo)}
+  <div class="h2">Por tipo de turno</div><div class="card">${bars||'<div class="empty">Sem escala neste mês.<br><br><button class="btn pri" onclick="go(\'gen\')">Gerar escala</button></div>'}</div>
+  <div class="h2">⏳ Banco de horas</div><div class="card bank">
+  <div style="font-size:12px;opacity:.85;font-weight:700;letter-spacing:.5px">SALDO ATÉ HOJE</div><div style="font-size:32px;font-weight:900">${fhs(bankSaldo(p,key(new Date())))}</div>
+  <div class="ln2" style="border-color:#ffffff40"><span>Entrou em ${MES[mo]}</span><b>+${fh(r.bIn/60)}</b></div>
+  <div class="ln2" style="border-color:#ffffff40"><span>Usado em ${MES[mo]} (folga do banco)</span><b>−${fh(r.bOut/60)}</b></div>
+  <div style="font-size:12px;opacity:.85;margin-top:6px">Saldo com a escala futura: ${fhs(bankSaldo(p))}. Pra usar o banco, marque o dia como "Folga do banco".</div></div>
+  <div class="h2">💰 ${real?'Ganho até hoje':'Estimativa do mês'}</div><div class="card">${vh>0?`<div class="muted" style="font-weight:700;font-size:12px;letter-spacing:.5px">LÍQUIDO ESTIMADO</div><div class="money">${brl(r.liq)}</div><div class="muted" style="margin-bottom:8px">bruto ${brl(r.total)} · valor hora ${brl(vh)}${S.pay.valorHora>0?' (manual)':` · divisor ${dv}${S.pay.divAuto?` (${dv/5}h/semana)`:''}`}</div>
+  <div class="ln2"><span>${S.pay.salario>0?'Salário base':'Horas normais'}</span><b>${brl(r.base)}</b></div>
+  <div class="ln2"><span>Adicional noturno ${S.pay.notPct}%</span><b>${brl(r.vNot)}</b></div>
+  <div class="ln2"><span>Extras +${S.pay.extraPct}% (${fh(r.x50/60)})</span><b>${brl(r.vX50)}</b></div>
+  <div class="ln2"><span>Extras +100% (${fh(r.x100/60)})${r.ftd.length?' · folgas trab. '+r.ftd.map(k=>+k.slice(8)).join(', '):''}</span><b>${brl(r.vX100)}</b></div>
+  <div class="ln2"><span>Adicional feriado${r.hd.length?' · '+r.hd.map(k=>+k.slice(8)).join(', '):''}</span><b>${brl(r.vFer)}</b></div>
+  <div class="ln2" style="border-bottom:2px solid var(--ln)"><span><b>Total bruto</b></span><b>${brl(r.total)}</b></div>
+  ${S.pay.inss?`<div class="ln2" style="color:#f87171"><span>− INSS ${r.total>0?'('+(r.inss/r.total*100).toFixed(2).replace('.',',')+'% efetivo)':''}</span><b>−${brl(r.inss)}</b></div>`:''}
+  ${r.descs.map(d=>`<div class="ln2" style="color:#f87171"><span>− ${esc(d.n)}${d.t==='%'?' ('+String(d.v).replace('.',',')+'%)':''}</span><b>−${brl(d.val)}</b></div>`).join('')}
+  ${r.descs.length>1||S.pay.inss?`<div class="ln2" style="color:#f87171"><span>Total de descontos</span><b>−${brl(r.inss+r.outros)}</b></div>`:''}
+  <div class="ln2"><span><b>Líquido estimado</b></span><b style="color:var(--ok)">${brl(r.liq)}</b></div>
+  ${!r.x100&&!r.x50?`<div class="alert ev" style="margin-top:10px"><span class="ic">💡</span><div><b>Trabalhou numa folga?</b><span>Abra o dia no calendário e ligue "🔁 Trabalhei na minha folga". As horas entram aqui como extra 100%.</span></div></div>`:''}
+  ${!real&&isCur?`<p class="muted" style="margin-top:8px">📅 Previsão: noturno e feriado já contam pela escala. Hora extra e folga trabalhada só entram quando você marca no dia.</p>`:''}
+  <button class="btn full" style="margin-top:10px" onclick="openPay()">✏️ Alterar salário e descontos</button><p class="muted" style="margin-top:10px">INSS pela tabela progressiva de 2026. Imposto de renda, faltas e outros descontos da empresa não estão no cálculo (adicione em "Alterar salário e descontos"). Confere sempre com o holerite.</p>`:`<div class="muted">Coloque seu salário ou valor da hora em Ajustes pra ver quanto vai receber.</div><button class="btn pri" style="margin-top:10px" onclick="openPay()">Configurar salário</button>`}</div>
+  ${comum}`;
+}
+
+/* ===== AGENDA ===== */
+let agPast=false;
+function rAg(){
+  const p=prof(),tk=key(new Date());
+  const all=(p.ev||[]).slice().sort((a,b)=>(a.date+(a.ini||'')).localeCompare(b.date+(b.ini||'')));
+  const fut=all.filter(e=>e.date>=tk),past=all.filter(e=>e.date<tk).reverse();
+  const item=ev=>{const d=parse(ev.date),t=EVT[ev.type]||EVT.outro,sh=shiftsOf(p,ev.date);
+    const conf=sh.some(x=>x.kind!=='off')?' · ⚠️ dia de trabalho':sh.some(x=>x.kind==='off')?' · 🌴 na folga':'';
+    return`<div class="evi ${ev.date<tk?'past':''}" style="--ec:${t.c}" onclick="editEv('${ev.id}')"><div class="dt"><small>${DS[d.getDay()]}</small><b>${d.getDate()}</b><small>${MES[d.getMonth()].slice(0,3)}</small></div><div class="t"><b>${t.i} ${esc(ev.title)}</b><span>${t.n}${ev.ini?' · '+ev.ini:''}${ev.fim?'–'+ev.fim:''}${ev.local?' · '+esc(ev.local):''}${conf}</span></div>${ev.al!==false&&S.al.on&&S.al.ev?'🔔':''}</div>`};
+  $('p-ag').innerHTML=`<div class="mhead"><h1>Agenda <small>${esc(p.name)}</small></h1></div>
+  <button class="btn pri full" onclick="editEv()">+ Novo compromisso</button>
+  ${!S.al.on?`<div class="alert ev" style="margin-top:10px" onclick="go('cfg')"><span class="ic">🔕</span><div><b>Alarmes desligados</b><span>Toque pra ligar em Ajustes</span></div></div>`:''}
+  <div class="h2">Próximos</div>${fut.length?fut.map(item).join(''):'<div class="card empty">Nada marcado.<br>Reuniões, cursos e treinamentos aparecem aqui e ficam destacados no calendário.</div>'}
+  ${past.length?`<button class="btn full" style="margin-top:6px" onclick="agPast=!agPast;rAg()">${agPast?'Esconder':'Ver'} anteriores (${past.length})</button>${agPast?'<div style="margin-top:8px">'+past.map(item).join('')+'</div>':''}`:''}`;
+}
+let evType='reuniao';
+function editEv(id,date){
+  const p=prof(),ev=id?p.ev.find(e=>e.id===id):{type:'reuniao',title:'',date:date||key(new Date()),ini:'09:00',fim:'',local:'',note:'',al:true,alMin:S.al.evMin};
+  if(!ev)return;evType=ev.type;
+  openSheet(`<h3>${id?'Editar':'Novo'} compromisso</h3>
+  <div class="chips" id="evch"></div>
+  <label class="f">Título</label><input id="et" value="${esc(ev.title)}" placeholder="Ex.: Reunião de equipe, Curso NR-10">
+  <label class="f">Data</label><input id="ed" type="date" value="${ev.date}"><div class="g2"><div><label class="f">Início</label>${tsel('ei',ev.ini||'')}</div><div><label class="f">Fim</label>${tsel('ef',ev.fim||'',1)}</div></div>
+  <label class="f">Local</label><input id="el" value="${esc(ev.local)}" placeholder="Ex.: Sala 2, online, auditório">
+  <label class="f">Observação</label><textarea id="en" rows="2" placeholder="Levar documento, link da chamada...">${esc(ev.note)}</textarea>
+  <div class="row" style="margin-top:12px;justify-content:space-between"><div><b>🔔 Alarme</b><div class="muted">${S.al.on?'':'(alarmes estão desligados em Ajustes)'}</div></div>
+  <select id="em" style="width:120px">${[0,10,15,30,60,120,1440].map(m=>`<option value="${m}" ${(ev.al===false?0:(ev.alMin??S.al.evMin))===m?'selected':''}>${m===0?'Sem alarme':m===1440?'1 dia antes':m<60?m+' min antes':m/60+'h antes'}</option>`).join('')}</select></div>
+  <div class="row" style="margin-top:16px">${id?`<button class="btn bad" onclick="delEv('${id}')">Excluir</button>`:''}<div class="sp"></div><button class="btn pri" onclick="saveEv('${id||''}')">Salvar</button></div>`);
+  rEvCh();
+}
+function rEvCh(){$('evch').innerHTML=Object.entries(EVT).map(([k,t])=>`<button class="ch ${evType===k?'sel':''}" style="--c:${t.c}" onclick="evType='${k}';rEvCh()">${t.i} ${t.n}</button>`).join('')}
+function saveEv(id){const p=prof(),title=$('et').value.trim()||EVT[evType].n,date=$('ed').value;if(!date){toast('Escolha a data');return}
+  const m=+$('em').value,o={type:evType,title,date,ini:$('ei').value,fim:$('ef').value,local:$('el').value.trim(),note:$('en').value.trim(),al:m>0,alMin:m||S.al.evMin};
+  if(id)Object.assign(p.ev.find(e=>e.id===id),o);else p.ev.push({id:uid(),...o});
+  save();closeSheet();render();toast('📌 Compromisso salvo')}
+function delEv(id){if(!confirm('Excluir este compromisso?'))return;const p=prof();p.ev=p.ev.filter(e=>e.id!==id);save();closeSheet();render()}
+
+/* ===== ALARMES ===== */
+function setOffT(v){S.al.offTime=v||'20:00';save()}
+function togAl(k){S.al[k]=!S.al[k];if(k==='on'&&S.al.on){if(hasA()&&Android.requestPerms)Android.requestPerms();else if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}save();rCfg();toast(S.al[k]?'🔔 Ligado':'🔕 Desligado')}
+function hashId(s){let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%2000000000}
+function buildAlarms(){
+  const out=[];if(!S.al.on)return out;const now=Date.now(),a=S.al;
+  for(const p of S.profiles){
+    const me=p.id===S.cur,who=me?'':` (${p.name})`;
+    if(!me&&S.profiles.length>1)continue; // alarmes só da escala ativa
+    for(let i=0;i<35;i++){const d=addD(new Date(),i),k=key(d),hl=hol(k);
+      if(a.work)for(const iv of intervals(p,k)){const at=iv.start.getTime()-a.workMin*60000;if(at>now)out.push({id:hashId('w'+k+iv.t.id),at,title:`🕖 Turno às ${iv.t.ini}${hl?' · 🎉 FERIADO':''}`,text:`${iv.t.name} ${iv.t.ini}–${iv.t.fim}${hl?' · '+hl+(S.pay.ferDobro?' (paga em dobro)':''):''}${who}`})}
+      const prev=key(addD(d,-1));const[oh,om]=(a.offTime||'20:00').split(':').map(Number);const vesp=addD(d,-1);vesp.setHours(oh,om,0,0);
+      if(a.off&&isOffDay(p,k)&&!isOffDay(p,prev)&&vesp.getTime()>now){let n=1;while(n<10&&isOffDay(p,key(addD(d,n))))n++;out.push({id:hashId('o'+k),at:vesp.getTime(),title:'🌴 Amanhã é folga!',text:n>1?`${n} dias de folga seguidos. Aproveita!`:`${shiftsOf(p,k)[0].name} amanhã${who}`})}
+      if(a.hol&&hl&&isWork(p,k)){const v=addD(d,-1);v.setHours(19,0,0,0);if(v.getTime()>now)out.push({id:hashId('h'+k),at:v.getTime(),title:`🎉 Amanhã é feriado e você trabalha`,text:`${hl} · ${S.pay.ferDobro?'direito a +100%':'compensado com folga'}`})}
+    }
+    if(p.gen&&p.gen.auto){const d=addD(parse(p.gen.end),-RENEW_AUTO-7);d.setHours(10,0,0,0);if(d.getTime()>now&&d.getTime()<now+60*864e5)out.push({id:hashId('rn'+p.gen.end),at:d.getTime(),title:'🔄 Sua escala vai ser renovada em 7 dias',text:`Mais ${RENEW_MONTHS} meses. Abra o KtTurnos se não quiser renovar.`})}
+    if(a.ev)for(const ev of p.ev||[]){if(ev.al===false)continue;const st=parse(ev.date);const[hh,mm]=(ev.ini||'08:00').split(':').map(Number);st.setHours(hh,mm,0,0);
+      const at=st.getTime()-(ev.alMin??a.evMin)*60000;if(at>now&&at<now+60*864e5)out.push({id:hashId('e'+ev.id),at,title:`${EVT[ev.type]?.i||'📌'} ${ev.title}${ev.ini?' às '+ev.ini:''}`,text:`${parse(ev.date).toLocaleDateString('pt-BR')}${ev.local?' · '+ev.local:''}${ev.note?' · '+ev.note:''}`})}
+  }
+  return out.sort((x,y)=>x.at-y.at).slice(0,150);
+}
+let webT=[];
+function syncAlarms(){
+  const list=buildAlarms();
+  if(hasA()&&Android.setAlarms){try{Android.setAlarms(JSON.stringify(list))}catch(e){}return}
+  webT.forEach(clearTimeout);webT=[];
+  list.filter(x=>x.at-Date.now()<864e5).forEach(x=>webT.push(setTimeout(()=>notifyWeb(x),x.at-Date.now())));
+}
+function notifyWeb(x){vib([300,100,300]);try{if(window.Notification&&Notification.permission==='granted'){new Notification(x.title,{body:x.text});return}}catch(e){}toast(x.title+' · '+x.text)}
+function testAlarm(){const x={id:999,at:Date.now()+10000,title:'🔔 Teste do KtTurnos',text:'Se apareceu, os alarmes estão funcionando!'};
+  if(hasA()&&Android.testAlarm){Android.testAlarm(JSON.stringify(x));toast('⏳ Vai tocar em 10 segundos… pode fechar o app')}else{setTimeout(()=>notifyWeb(x),10000);toast('⏳ Toca em 10 segundos (deixe o app aberto)')}}
+
+/* ===== SALÁRIO ===== */
+const DPRE=[{i:'🚌',n:'Vale-transporte',v:6,t:'%'},{i:'🏥',n:'Plano de saúde',v:0,t:'R$'},{i:'🦷',n:'Plano odontológico',v:0,t:'R$'},{i:'🍽️',n:'Vale-refeição',v:0,t:'R$'},{i:'🤝',n:'Sindicato',v:0,t:'R$'},{i:'💳',n:'Empréstimo consignado',v:0,t:'R$'},{i:'👨‍👧',n:'Pensão',v:0,t:'%'},{i:'📉',n:'Faltas / atrasos',v:0,t:'R$'}];
+let edDesc=[];
+function rDesc(){const el=$('dlist');if(!el)return;
+  el.innerHTML=edDesc.length?edDesc.map((d,i)=>`<div class="row" style="gap:6px;margin-top:8px">
+    <input style="flex:1.6;min-width:0;padding:9px" value="${esc(d.n)}" placeholder="Nome" oninput="edDesc[${i}].n=this.value">
+    <input style="flex:1;min-width:0;padding:9px" type="number" inputmode="decimal" value="${d.v||''}" placeholder="0" oninput="edDesc[${i}].v=parseFloat(this.value.replace(',','.'))||0">
+    <select style="width:62px;padding:9px 4px" onchange="edDesc[${i}].t=this.value"><option ${d.t==='R$'?'selected':''}>R$</option><option ${d.t==='%'?'selected':''}>%</option></select>
+    <button class="btn bad" style="padding:8px 10px" onclick="edDesc.splice(${i},1);rDesc()">✕</button></div>`).join(''):'<div class="muted" style="margin-top:8px">Nenhum. Toque no + pra adicionar.</div>'}
+function addDesc(i){const d=i!=null?{...DPRE[i]}:{n:'',v:0,t:'R$'};delete d.i;edDesc.push(d);rDesc();setTimeout(()=>{const ins=$('dlist').querySelectorAll('input');const k=ins[ins.length-(i!=null&&d.v?2:1)];k&&k.focus()},50)}
+function openPay(){const pp=S.pay;edDesc=(pp.desc||[]).map(d=>({...d}));
+  openSheet(`<h3>💰 Salário</h3><div class="muted">Usado só pra estimar quanto você vai receber no mês.</div>
+  <div class="g2"><div><label class="f">Salário base (R$)</label><input id="ys" type="number" inputmode="decimal" value="${pp.salario||''}" placeholder="Ex.: 2500"></div>
+  <div><label class="f">Divisor (horas/mês)</label><select id="yd" onchange="$('yc').style.display=this.value==='1'?'none':''"><option value="1" ${pp.divAuto?'selected':''}>Automático (lei nova)</option><option value="0" ${!pp.divAuto?'selected':''}>Manual</option></select><input id="yc" type="number" inputmode="numeric" value="${pp.carga}" style="margin-top:6px;${pp.divAuto?'display:none':''}"></div>
+  <div><label class="f">Ou valor da hora (R$)</label><input id="yh" type="number" inputmode="decimal" value="${pp.valorHora||''}" placeholder="opcional"></div>
+  <div><label class="f">Hora extra (%)</label><input id="ye" type="number" inputmode="numeric" value="${pp.extraPct}"></div>
+  <div><label class="f">Adic. noturno (%)</label><input id="yn" type="number" inputmode="numeric" value="${pp.notPct}"></div>
+  <div><label class="f">Hora noturna reduzida</label><select id="yr"><option value="1" ${pp.horaReduzida?'selected':''}>Sim</option><option value="0" ${!pp.horaReduzida?'selected':''}>Não</option></select></div></div>
+  <label class="f">Descontar INSS</label><select id="yi"><option value="1" ${pp.inss?'selected':''}>Sim (tabela progressiva 2026)</option><option value="0" ${!pp.inss?'selected':''}>Não</option></select>
+  <div class="xcard"><div class="row" style="justify-content:space-between"><b>➖ Outros descontos</b><button class="btn pri" style="padding:6px 14px;font-size:20px;line-height:1" onclick="addDesc()">+</button></div>
+  <div id="dlist"></div>
+  <div class="muted" style="margin:8px 0 4px;font-size:12px">Atalhos:</div><div class="chips" style="margin:0">${DPRE.map((d,i)=>`<button class="ch" style="padding:6px 9px;font-size:12px" onclick="addDesc(${i})">${d.i} ${d.n}</button>`).join('')}</div>
+  <p class="muted" style="margin-top:8px;font-size:12px">Desconto em % é calculado sobre o salário base (ex.: vale-transporte 6%).</p></div>
+  <label class="f">Feriado trabalhado</label><select id="yf"><option value="1" ${pp.ferDobro?'selected':''}>Pago em dobro (+100%)</option><option value="0" ${!pp.ferDobro?'selected':''}>Compensado com folga</option></select>
+  <p class="muted" style="margin-top:10px">Preencha o salário OU o valor da hora. No automático segue a EC 141/2026: divisor 220 até 15/12/2026, 210 (42h/semana) a partir de 16/12/2026 e 200 (40h) a partir de 16/12/2027.</p>
+  <button class="btn pri full" style="margin-top:12px" onclick="savePay()">Salvar</button>`);
+  rDesc();
+}
+function savePay(){const n=id=>parseFloat(String($(id).value).replace(',','.'))||0;
+  Object.assign(S.pay,{inss:$('yi').value==='1',outros:0,desc:edDesc.filter(d=>d.v>0||d.n).map(d=>({n:(d.n||'Desconto').trim(),v:d.v||0,t:d.t||'R$'})),ferDobro:$('yf').value==='1',divAuto:$('yd').value==='1',salario:n('ys'),carga:n('yc')||220,valorHora:n('yh'),extraPct:n('ye'),notPct:n('yn'),horaReduzida:$('yr').value==='1'});
+  save();closeSheet();render();toast(hourly()>0?'✅ Salário salvo':'Preencha salário ou valor da hora')}
+
+/* ===== PERFIS ===== */
+function openProfiles(){
+  openSheet(`<h3>Escalas</h3><div class="muted">Tenha várias escalas: a sua, do(a) parceiro(a), de um colega…</div>
+  <div class="card" style="padding:4px 14px;margin-top:12px">${S.profiles.map(o=>`<div class="li"><div class="sw" style="background:${o.color}">${esc(o.name[0].toUpperCase())}</div><div class="t" onclick="S.cur='${o.id}';save();closeSheet();render()"><b>${esc(o.name)} ${o.id===S.cur?'✓':''}</b><span>${Object.keys(o.days).length} dias marcados</span></div><button class="btn" onclick="editProf('${o.id}')">✏️</button></div>`).join('')}</div>
+  <div class="row" style="justify-content:space-between"><label class="muted">Mostrar outras escalas no calendário</label><button class="tgl ${S.showOthers?'on':''}" onclick="S.showOthers=!S.showOthers;save();this.classList.toggle('on')"></button></div>
+  <button class="btn pri full" style="margin-top:14px" onclick="editProf()">+ Nova escala</button>`);
+}
+function editProf(id){
+  const o=id?S.profiles.find(x=>x.id===id):{name:'',color:COLORS[S.profiles.length%COLORS.length]};
+  window._pc=o.color;
+  openSheet(`<h3>${id?'Editar':'Nova'} escala</h3><label class="f">Nome</label><input id="pn" value="${esc(o.name)}" placeholder="Ex.: Amor, João, Plantão HU">
+  <label class="f">Cor</label><div class="colors" id="pcs">${COLORS.map(c=>`<button style="background:${c}" class="${c===o.color?'sel':''}" onclick="_pc='${c}';document.querySelectorAll('#pcs button').forEach(b=>b.classList.remove('sel'));this.classList.add('sel')"></button>`).join('')}</div>
+  <div class="row" style="margin-top:18px">${id&&S.profiles.length>1?`<button class="btn bad" onclick="delProf('${id}')">Excluir</button>`:''}<div class="sp"></div><button class="btn pri" onclick="saveProf('${id||''}')">Salvar</button></div>`);
+}
+function saveProf(id){const n=$('pn').value.trim()||'Escala';if(id){const o=S.profiles.find(x=>x.id===id);o.name=n;o.color=_pc}else{const o={id:uid(),name:n,color:_pc,days:{},ev:[]};S.profiles.push(o);S.cur=o.id}save();closeSheet();render();toast('Escala salva')}
+function delProf(id){if(!confirm('Excluir esta escala e todos os dias?'))return;S.profiles=S.profiles.filter(x=>x.id!==id);if(S.cur===id)S.cur=S.profiles[0].id;save();closeSheet();render()}
+
+/* ===== AJUSTES ===== */
+function rCfg(){
+  const pp=S.pay;
+  $('p-cfg').innerHTML=`<div class="h2">Turnos</div><div class="card" style="padding:4px 14px">${S.types.map(t=>`<div class="li" onclick="editType('${t.id}')"><div class="sw" style="background:${t.color}">${esc(t.sig)}</div><div class="t"><b>${esc(t.name)}</b><span>${t.kind==='off'?'Folga / sem horas':`${t.ini} → ${t.fim} · ${fh(span(t)/60)}${t.kind==='extra'?' · conta como extra':''}`}</span></div><span class="muted">›</span></div>`).join('')}</div>
+  <button class="btn full" onclick="editType()">+ Novo tipo de turno</button>
+  <div class="h2">Salário (pra estimativa)</div><div class="card"><div class="g2">
+  <div><label class="f" style="margin-top:0">Salário base (R$)</label><input type="number" inputmode="decimal" value="${pp.salario||''}" placeholder="0" onchange="S.pay.salario=+this.value||0;save()"></div>
+  <div><label class="f" style="margin-top:0">Divisor</label><input type="number" value="${pp.divAuto?divisor(new Date().getFullYear(),new Date().getMonth()):pp.carga}" ${pp.divAuto?'disabled title="automático"':''} onchange="S.pay.carga=+this.value||220;save()"></div>
+  <div><label class="f">Ou valor da hora (R$)</label><input type="number" inputmode="decimal" value="${pp.valorHora||''}" placeholder="auto" onchange="S.pay.valorHora=+this.value||0;save()"></div>
+  <div><label class="f">Hora extra (%)</label><input type="number" value="${pp.extraPct}" onchange="S.pay.extraPct=+this.value||0;save()"></div>
+  <div><label class="f">Adic. noturno (%)</label><input type="number" value="${pp.notPct}" onchange="S.pay.notPct=+this.value||0;save()"></div>
+  <div><label class="f">Hora noturna reduzida</label><select onchange="S.pay.horaReduzida=this.value==='1';save()"><option value="1" ${pp.horaReduzida?'selected':''}>Sim (52min30)</option><option value="0" ${!pp.horaReduzida?'selected':''}>Não</option></select></div>
+  </div><button class="btn full" style="margin-top:10px" onclick="openPay()">✏️ Editar salário e divisor</button><p class="muted" style="margin-top:10px">${pp.divAuto?'Divisor automático pela lei nova (EC 141/2026). ':''}Com salário base, o app soma os adicionais por cima. Sem salário, calcula horas × valor da hora.</p></div>
+  <div class="h2">🔔 Alarmes e avisos</div><div class="card">
+  <div class="row" style="justify-content:space-between"><div><b>Alarmes ligados</b><div class="muted">Liga ou desliga todos de uma vez</div></div><button class="tgl ${S.al.on?'on':''}" onclick="togAl('on')"></button></div>
+  <div style="${S.al.on?'':'opacity:.4;pointer-events:none'}">
+  <div class="li"><div class="t"><b>🕖 Dias de trabalho</b><span>Avisar antes do turno</span></div><select style="width:110px" onchange="S.al.workMin=+this.value;save()">${[15,30,60,90,120,180].map(m=>`<option value="${m}" ${S.al.workMin===m?'selected':''}>${m<60?m+' min':m/60+'h'} antes</option>`).join('')}</select><button class="tgl ${S.al.work?'on':''}" onclick="togAl('work')"></button></div>
+  <div class="li"><div class="t"><b>🌴 Folgas</b><span>Aviso na véspera</span></div><div style="width:130px">${tsel('aot',S.al.offTime,0,'setOffT')}</div><button class="tgl ${S.al.off?'on':''}" onclick="togAl('off')"></button></div>
+  <div class="li"><div class="t"><b>📌 Reuniões / cursos</b><span>Padrão pra novos compromissos</span></div><select style="width:110px" onchange="S.al.evMin=+this.value;save()">${[10,15,30,60,120,1440].map(m=>`<option value="${m}" ${S.al.evMin===m?'selected':''}>${m===1440?'1 dia':m<60?m+' min':m/60+'h'} antes</option>`).join('')}</select><button class="tgl ${S.al.ev?'on':''}" onclick="togAl('ev')"></button></div>
+  <div class="li"><div class="t"><b>🎉 Feriado trabalhado</b><span>Aviso extra na véspera</span></div><button class="tgl ${S.al.hol?'on':''}" onclick="togAl('hol')"></button></div>
+  <button class="btn full" style="margin-top:10px" onclick="testAlarm()">🔊 Testar alarme (toca em 10 segundos)</button>
+  </div><p class="muted" style="margin-top:8px">${hasA()?'Os alarmes tocam mesmo com o app fechado.':'Alarmes com o app fechado só funcionam no app instalado (APK).'}</p></div>
+  <div class="h2">Aparência</div><div class="card">
+  <div class="row" style="justify-content:space-between"><span>Tema claro</span><button class="tgl ${S.theme==='light'?'on':''}" onclick="S.theme=S.theme==='light'?'dark':'light';save();render()"></button></div>
+  <label class="f">Cor de destaque</label><div class="colors">${COLORS.slice(0,10).map(c=>`<button style="background:${c}" class="${c===S.accent?'sel':''}" onclick="S.accent='${c}';save();render()"></button>`).join('')}</div>
+  <label class="f">Semana começa no</label><select onchange="S.weekStart=+this.value;save()"><option value="0" ${!S.weekStart?'selected':''}>Domingo</option><option value="1" ${S.weekStart?'selected':''}>Segunda</option></select></div>
+  <div class="h2">Backup</div><div class="card"><div class="g2"><button class="btn" onclick="exportData()">💾 Exportar</button><button class="btn" onclick="$('fileIn').click()">📂 Importar arquivo</button></div>
+  <button class="btn full" style="margin-top:8px" onclick="pasteImport()">📋 Importar colando o texto</button>
+  <p class="muted" style="margin-top:8px">Exporte e mande pra você no WhatsApp/Drive. Pra passar a escala pra outro celular, é só importar lá.</p>
+  <button class="btn bad full" style="margin-top:10px" onclick="resetAll()">Apagar tudo</button></div>
+  <div class="sig">KtTurnos v${VER} (By KtK)</div>`;
+}
+function editType(id){
+  const t=id?T(id):{id:'',sig:'',name:'',color:'#3b82f6',ini:'07:00',fim:'19:00',kind:'work',pausa:0};window._tc=t.color;
+  openSheet(`<h3>${id?'Editar':'Novo'} turno</h3><div class="g2"><div><label class="f">Nome</label><input id="tn" value="${esc(t.name)}" placeholder="Ex.: Plantão UTI"></div><div><label class="f">Sigla (até 3)</label><input id="ts" maxlength="3" value="${esc(t.sig)}" placeholder="U"></div></div>
+  <label class="f">Tipo</label><select id="tk" onchange="$('thr').style.display=this.value==='off'?'none':''"><option value="work" ${t.kind==='work'?'selected':''}>Trabalho normal</option><option value="extra" ${t.kind==='extra'?'selected':''}>Hora extra / dobra</option><option value="off" ${t.kind==='off'?'selected':''}>Folga / férias / atestado</option></select>
+  <div id="thr" style="${t.kind==='off'?'display:none':''}"><div class="g2"><div><label class="f">Início</label>${tsel('ti',t.ini||'07:00')}</div><div><label class="f">Fim</label>${tsel('tf',t.fim||'19:00')}</div></div><div><label class="f">Pausa (min)</label><input id="tp" type="number" value="${t.pausa||0}"></div></div></div>
+  <label class="f">Cor</label><div class="colors" id="tcs">${COLORS.map(c=>`<button style="background:${c}" class="${c===t.color?'sel':''}" onclick="_tc='${c}';document.querySelectorAll('#tcs button').forEach(b=>b.classList.remove('sel'));this.classList.add('sel')"></button>`).join('')}</div>
+  <div class="row" style="margin-top:18px">${id?`<button class="btn bad" onclick="delType('${id}')">Excluir</button>`:''}<div class="sp"></div><button class="btn pri" onclick="saveType('${id||''}')">Salvar</button></div>`);
+}
+function saveType(id){const name=$('tn').value.trim();if(!name){toast('Dá um nome pro turno');return}
+  const kind=$('tk').value,o={sig:($('ts').value.trim()||name[0]).slice(0,3),name,color:_tc,kind,ini:kind==='off'?'':$('ti').value,fim:kind==='off'?'':$('tf').value,pausa:+$('tp').value||0};
+  if(id)Object.assign(T(id),o);else S.types.push({id:uid(),...o});save();closeSheet();render();toast('Turno salvo')}
+function delType(id){if(!confirm('Excluir este turno? Os dias marcados com ele ficam vazios.'))return;S.types=S.types.filter(t=>t.id!==id);
+  S.profiles.forEach(p=>{for(const k in p.days){p.days[k].s=p.days[k].s.filter(x=>x!==id);if(!p.days[k].s.length&&!p.days[k].n&&!p.days[k].h)delete p.days[k]}});save();closeSheet();render()}
+
+/* ===== compartilhar / backup ===== */
+const hasA=()=>typeof Android!=='undefined';
+function shareText(txt,title){
+  if(hasA()){Android.share(txt,title||'KtTurnos');return}
+  if(navigator.share){navigator.share({title,text:txt}).catch(()=>{});return}
+  copyText(txt);window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+}
+function copyText(t){if(hasA()){Android.copy(t);toast('📋 Copiado');return}
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('📋 Copiado')).catch(()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();toast('📋 Copiado')})}
+function shareMonth(){
+  const p=prof(),y=view.getFullYear(),mo=view.getMonth(),dim=new Date(y,mo+1,0).getDate();
+  let t=`📅 *Escala de ${MES[mo]} ${y}* — ${p.name}\n\n`;
+  for(let i=1;i<=dim;i++){const k=y+'-'+pad(mo+1)+'-'+pad(i),s=shiftsOf(p,k),d=parse(k);if(!s.length)continue;
+    t+=`${pad(i)} ${DS[d.getDay()]} — ${s.map(x=>x.name+(x.ini?` ${x.ini}-${x.fim}`:'')).join(' + ')}${p.days[k].n?' ('+p.days[k].n+')':''}\n`}
+  const r=calcMonth(p,y,mo);t+=`\n⏱ ${fh(r.min/60)} · ${r.dias} dias trabalhados · ${r.folgas} folgas\n_feito no KtTurnos_`;
+  shareText(t,'Escala '+MES[mo]);
+}
+function exportData(){const j=JSON.stringify(S);const name='ktturnos-backup-'+key(new Date())+'.json';
+  if(hasA()&&Android.saveFile){Android.saveFile(name,j);return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download=name;a.click();toast('💾 Backup baixado')}catch(e){copyText(j)}}
+function importJSON(txt){try{const d=JSON.parse(txt);if(!d.types||!d.profiles)throw 0;if(!confirm('Substituir os dados atuais pelo backup?'))return;S=Object.assign(defaults(),d);save();render();toast('✅ Backup importado')}catch(e){toast('❌ Arquivo inválido')}}
+$('fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>importJSON(r.result);r.readAsText(f);e.target.value=''};
+function pasteImport(){openSheet(`<h3>Importar backup</h3><label class="f">Cole aqui o texto do backup</label><textarea id="pi" rows="6"></textarea><button class="btn pri full" style="margin-top:12px" onclick="importJSON($('pi').value)">Importar</button>`)}
+function resetAll(){if(!confirm('Apagar TODAS as escalas e configurações?'))return;S=defaults();save();render();toast('Tudo zerado')}
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+window.onBack=()=>{if($('sheet').classList.contains('on')){closeSheet();return true}if(paint){togglePaint();return true}if(page!=='hoje'){go('hoje');return true}return false};
+try{let ch=false;S.profiles.forEach(p=>{if(!p.plan){p.plan=inferPlan(p);ch=true}});if(ch)localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+checkRenew();
+render();syncAlarms();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkRenew();if(page==='hoje')rHoje()}});
+</script>
+</body>
+</html>

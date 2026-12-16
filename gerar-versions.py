@@ -3,7 +3,7 @@
 Uso: python3 gerar-versions.py  "nota da versão do cineleve" (opcional, via NOTAS_<APP>=...)"""
 import json, os, re, hashlib, datetime, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent
-APPS = {"cineleve": "Cineleve", "kttube": "KtTube", "ktchef": "KtChef"}
+APPS = {"cineleve": "Cineleve", "kttube": "KtTube", "ktchef": "KtChef", "ktturnos": "KtTurnos"}
 pat = re.compile(r"""(?:<meta\s+name=["']ktk-version["']\s+content=["']v?([\d.]+)["'])|(?:const\s+VERSION\s*=\s*["']v?([\d.]+)["'])""")
 old = {}
 vf = ROOT / "versions.json"

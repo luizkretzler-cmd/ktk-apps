@@ -85,7 +85,7 @@
   }
 
   // Aviso na frente ao abrir (celular, TV e PC). TV: setas + OK; Voltar = depois.
-  var NOMES = { cineleve: "CineLeve", kttube: "KtTube", ktchef: "KtChef" };
+  var NOMES = { cineleve: "CineLeve", kttube: "KtTube", ktchef: "KtChef", ktturnos: "KtTurnos" };
   function prompt() {
     if (modal || !remote) return;
     try { if (sessionStorage.getItem(K + "-depois") === remote.version) return; } catch (e) {}

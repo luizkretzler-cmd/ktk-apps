@@ -14,7 +14,7 @@ BLOCK_RE = re.compile(r'\n?<meta name="ktk-version" content="[^"]*">\n?<!--ktk-b
 TV_RE = re.compile(r'\n?<!--ktk-tv-->.*?<!--/ktk-tv-->\n?', re.S)
 CHARSET_RE = re.compile(r'<meta charset=["\']?utf-8["\']?\s*/?>', re.I)
 
-for app in ("cineleve", "kttube", "ktchef"):
+for app in ("cineleve", "kttube", "ktchef", "ktturnos"):
     f = ROOT / app / f"{app}.html"
     html = f.read_text(encoding="utf-8")
     m = VER_RE.search(html)
