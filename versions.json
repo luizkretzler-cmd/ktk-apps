@@ -3,30 +3,30 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.49",
+      "version": "1.50",
       "file": "cineleve/cineleve.html",
-      "sha256": "0834c11248720dfb2dde7f1affed13171a743825eff6d3a8fe83193685b19054",
-      "bytes": 283381,
-      "date": "2026-12-15",
-      "notes": "Sair: explica quando falta instalar o APK novo e mostra o endereço para baixar; Configurações mostram qual APK está instalado"
+      "sha256": "c7c9e6851e2ffdfce508bff47214c4ad295d20dcc26238e600dc6589b31e16e7",
+      "bytes": 283595,
+      "date": "2026-12-16",
+      "notes": "Sair: atalho curto para baixar o APK novo da TV (is.gd/s7LGU0)"
     },
     "kttube": {
       "name": "KtTube",
       "version": "4.2",
       "file": "kttube/kttube.html",
-      "sha256": "10e96451d236cc49a778c4b4be9992170948ff201703cc27d83b667187ead407",
-      "bytes": 267257,
-      "date": "2026-12-13",
-      "notes": "TV: setas do controle não adiantam/voltam mais a música nem mexem no volume; TV e celular acham o Servidor KtTube sozinhos na rede"
+      "sha256": "55afe9492fcd0ffd21e090361d31334ff0e1298cf09c105175ec2c4bde48cb72",
+      "bytes": 267279,
+      "date": "2026-12-16",
+      "notes": ""
     },
     "ktchef": {
       "name": "KtChef",
       "version": "3.4",
       "file": "ktchef/ktchef.html",
-      "sha256": "c3dbe57f7871aa30f91d6d20d8237c91603e014c70236e7661c003da33406cca",
-      "bytes": 12606985,
-      "date": "2026-12-11",
-      "notes": "v3.4: Bolacha Pintada de Natal (receita tradicional com mel e glacê colorido) no especial de Natal."
+      "sha256": "11c7531e18c2b640ee0e3bc79e832dd0cd6ec860f2713f397f8a38a97628fa63",
+      "bytes": 12607007,
+      "date": "2026-12-16",
+      "notes": ""
     },
     "ktturnos": {
       "name": "KtTurnos",
