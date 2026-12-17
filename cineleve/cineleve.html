@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.51">
+<meta name="ktk-version" content="1.52">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -978,23 +978,70 @@ function lcSet(url, d){
   }catch{}
 }
 let noHttpCache = false; // ligado após tocar em "Atualizar"
-async function netJSON(url){
-  const c = new AbortController(), t = setTimeout(()=>c.abort(), 15000);
+/* ---------- educação com os servidores dos addons ----------
+   Muitos addons bloqueiam o IP por um tempo quando recebem pedidos demais (aí só reiniciando o modem).
+   Então: poucos pedidos por vez em cada servidor, o que você abriu passa na frente da checagem de fundo,
+   e quando o servidor reclama (429/503) ou para de responder, o app dá um tempo só pra ele. */
+const HOSTS = new Map();
+const hostOf = u => { try{ return new URL(u).host; }catch{ return ""; } };
+const hostSt = h0 => { let x = HOSTS.get(h0); if (!x) HOSTS.set(h0, x = {run:0, fg:[], bg:[], until:0, strikes:0, back:0, told:0}); return x; };
+const HOST_MAX = 5, HOST_BG = 3; // por servidor: até 5 pedidos ao mesmo tempo; a checagem de fundo usa no máximo 3
+function hostTake(st, bg){
+  return new Promise(ok => {
+    const go = () => { st.run++; ok(); };
+    if (bg ? st.run < HOST_BG && !st.fg.length : st.run < HOST_MAX) go(); else (bg ? st.bg : st.fg).push(go);
+  });
+}
+function hostFree(st){
+  st.run--;
+  if (st.fg.length && st.run < HOST_MAX) st.fg.shift()();
+  else if (st.bg.length && st.run < HOST_BG) st.bg.shift()();
+}
+const coolLeft = u => Math.max(0, (HOSTS.get(hostOf(u))?.until || 0) - Date.now());
+function hostCool(u, ms, why){
+  const st = hostSt(hostOf(u));
+  st.back = Math.min(600000, st.back ? st.back * 2 : ms); st.until = Date.now() + Math.max(ms, st.back);
+  if (Date.now() - st.told > 60000){ st.told = Date.now();
+    const a = addons.find(a => hostOf(a.url) === hostOf(u)), n = a?.manifest?.name || hostOf(u);
+    toast("⏸ " + n + (why === "limite" ? " pediu uma pausa (muitos pedidos)" : " não está respondendo") + ". Volto a consultar em " + Math.ceil((st.until - Date.now()) / 60000) + " min."); }
+}
+async function netJSON(url, bg){
+  const st = hostSt(hostOf(url));
+  if (bg && st.until > Date.now()) throw new Error("pausa"); // servidor descansando: a checagem de fundo espera
+  await hostTake(st, bg);
+  const c = new AbortController(), t = setTimeout(()=>c.abort(), bg ? 9000 : 15000);
   try{
     const r = await fetch(url, {signal:c.signal, cache: noHttpCache ? "no-cache" : "default"});
+    if (r.status === 429 || r.status === 503){
+      const ra = Number(r.headers.get("retry-after")) || 0;
+      hostCool(url, ra ? Math.min(ra, 900) * 1000 : 120000, "limite");
+      throw new Error("HTTP " + r.status);
+    }
     if (!r.ok) throw new Error("HTTP " + r.status);
-    return await r.json();
-  } finally { clearTimeout(t); }
+    const d = await r.json();
+    st.strikes = 0; if (st.until < Date.now()) st.back = 0;
+    return d;
+  }catch(e){
+    if (e.name === "AbortError" || e.name === "TypeError"){ if (++st.strikes >= 4){ st.strikes = 0; hostCool(url, 90000, "mudo"); } }
+    throw e;
+  }finally{ clearTimeout(t); hostFree(st); }
 }
-async function getJSON(url){
+const inflight = new Map(); // o mesmo pedido feito duas vezes ao mesmo tempo vira um só
+async function getJSON(url, opt){
+  const bg = !!opt?.bg;
   const hit = cache.get(url);
   if (hit && Date.now() - hit.t < 300000) return hit.d;
+  if (inflight.has(url)) return inflight.get(url);
+  const p = getJSON2(url, bg); inflight.set(url, p);
+  try{ return await p; } finally { inflight.delete(url); }
+}
+async function getJSON2(url, bg){
   const isCat = /\/catalog\//.test(url) && !/search=/.test(url);
   const disk = isCat ? lcGet(url) : null;
   const fetchIt = async () => {
     let d;
-    try{ d = await netJSON(url); }
-    catch(e){ if (e.name === "AbortError" || e.name === "TypeError"){ await new Promise(r => setTimeout(r, 700)); d = await netJSON(url); } else throw e; }
+    try{ d = await netJSON(url, bg); }
+    catch(e){ if (!bg && (e.name === "AbortError" || e.name === "TypeError") && !coolLeft(url)){ await new Promise(r => setTimeout(r, 700)); d = await netJSON(url); } else throw e; }
     cache.set(url, {t:Date.now(), d});
     if (isCat) lcSet(url, d);
     return d;
@@ -1338,13 +1385,13 @@ addEventListener("pagehide", () => avSave(true));
 document.addEventListener("visibilitychange", () => { if (document.hidden) avSave(true); });
 const raceT = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
 let running = 0; const waiting = [];
-const slot = () => new Promise(ok => { if (running < 12){ running++; ok(); } else waiting.push(ok); });
+const slot = () => new Promise(ok => { if (running < 6){ running++; ok(); } else waiting.push(ok); });
 const release = () => { const next = waiting.shift(); if (next) next(); else running--; };
 
 /* consulta os addons de vídeo para saber se o título tem fonte / fonte dublada */
 async function availability(m, type, alive){
   const key = type + "|" + m.id, hit = avail.get(key);
-  if (hit && Date.now() - hit.t < 600000) return hit;
+  if (hit && Date.now() - hit.t < 600000 && (!filters.dub || hit.dub || !hit.early)) return hit;
   // guardado no aparelho: "tem fonte" vale 7 dias, "não tem" vale 6 h (pode aparecer fonte nova); dublado só se foi guardado
   const dk = avDisk[key];
   if (dk && Date.now() - dk[0] < (dk[1] ? 7 * 864e5 : 6 * 36e5) && (!filters.dub || dk.length > 2)){ const r = {src:!!dk[1], dub:!!dk[2], t:dk[0]}; avail.set(key, r); return r; }
@@ -1356,20 +1403,30 @@ async function availability(m, type, alive){
       if (/^tt\d+$/.test(m.id)) vid = m.id + ":1:1";
       else for (const a of addons.filter(a => supports(a,"meta",type,m.id))){
         try{
-          const v = ((await getJSON(resUrl(a,"meta",type,m.id))).meta?.videos || []).find(v => v.id && v.season !== 0);
+          const v = ((await getJSON(resUrl(a,"meta",type,m.id), {bg:true})).meta?.videos || []).find(v => v.id && v.season !== 0);
           if (v){ vid = v.id; break; }
         }catch{ failed = true; }
       }
     }
     const r = {src:false, dub:false, t:Date.now()};
-    await Promise.all(addons.filter(a => supports(a,"stream",type,vid)).map(async a => {
+    // pergunta um addon de cada vez e para no primeiro que tiver fonte (antes perguntava a todos juntos)
+    const srcAddons = addons.filter(a => supports(a,"stream",type,vid));
+    const pref = store.get("lastsrc", "");
+    srcAddons.sort((a, b) => (b.manifest.name === pref) - (a.manifest.name === pref) || coolLeft(a.url) - coolLeft(b.url));
+    let early = false;
+    for (const [i, a] of srcAddons.entries()){
+      if (!alive()) break;
       try{
-        const list = ((await raceT(getJSON(resUrl(a,"stream",type,vid)), 6000)).streams || []).filter(isUsable);
+        const list = ((await raceT(getJSON(resUrl(a,"stream",type,vid), {bg:true}), 9000)).streams || []).filter(isUsable);
         if (list.length) r.src = true;
         if (list.some(isDubbed)) r.dub = true;
       }catch{ failed = true; }
-    }));
-    if (!failed || r.src){ avail.set(key, r); avDisk[key] = [r.t, r.src ? 1 : 0, r.dub ? 1 : 0]; avSave(); }
+      if (r.src && (!filters.dub || r.dub)){ early = !r.dub && i < srcAddons.length - 1; break; }
+    }
+    // parou antes de olhar todos: "dublado" fica como não verificado (o filtro de dublado pergunta de novo)
+    r.early = early;
+    if (!failed || r.src){ avail.set(key, r); avDisk[key] = early ? [r.t, 1] : [r.t, r.src ? 1 : 0, r.dub ? 1 : 0]; avSave(); }
+    else if (failed && !r.src) return {src:true, dub:true, t:Date.now(), unk:true}; // não deu pra saber (addon em pausa): mostra em vez de sumir
     return r;
   } finally { release(); }
 }
@@ -2623,7 +2680,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.51";
+const VERSION = "1.52";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3625,6 +3682,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 

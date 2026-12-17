@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.51",
+      "version": "1.52",
       "file": "cineleve/cineleve.html",
-      "sha256": "341a44adc0c574b28f19276d3e2279d46a358134f85e73aa9f649a22372d81fa",
-      "bytes": 283600,
-      "date": "2026-12-16",
-      "notes": "Atalho do APK da TV mais fácil: is.gd/cinelevetv"
+      "sha256": "ae57bb87039e761d0cf31008cc1d8b8e76b03fdcc739a00c5d15f2a29f0ac45f",
+      "bytes": 287144,
+      "date": "2026-12-17",
+      "notes": "Menos bloqueio dos addons: poucos pedidos por vez em cada servidor, para no primeiro addon com fonte, e dá uma pausa no addon que reclama em vez de insistir"
     },
     "kttube": {
       "name": "KtTube",
