@@ -21,12 +21,12 @@
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "3.5",
+      "version": "3.6",
       "file": "ktchef/ktchef.html",
-      "sha256": "e73aefc49eaf4dbe8571099cdf0d278eb22fb47ead39c37148bf3ed82c52bb9f",
-      "bytes": 12637028,
+      "sha256": "73a70cd454adf4a6c75947f1b5853ae21b1ff05bceaffc29b92b401d6e788a84",
+      "bytes": 14498153,
       "date": "2026-12-17",
-      "notes": "v3.5: nova categoria Bolachas e Biscoitos (17), +12 licores (37 no total) e cucas alemãs, chineque, torta alemã e polenta frita."
+      "notes": "v3.6: +159 fotos novas (545 de 666 receitas com foto), fotos recomprimidas, app mais leve"
     },
     "ktturnos": {
       "name": "KtTurnos",
