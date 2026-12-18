@@ -14,7 +14,7 @@ const apps = [
   { id: 'ktchef',   name: 'KtChef',   file: 'ktchef.html',   src: 'ktchef/ktchef.html',       bg: '#ffffff', desc: 'Receitas e drinks' },
 ];
 const only = process.argv[2];
-const APPVER = '1.1.1';
+const APPVER = '1.2.0';
 
 for (const a of apps) {
   if (only && only !== a.id) continue;
