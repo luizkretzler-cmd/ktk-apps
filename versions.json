@@ -21,12 +21,12 @@
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "3.7",
+      "version": "3.8",
       "file": "ktchef/ktchef.html",
-      "sha256": "d15ca88a5fbbb2d2882725097649fa4b882be59b60636d0b01708701717f91af",
-      "bytes": 14538188,
+      "sha256": "07609c0cbab3daafa2f93b28e120d7c283ea1947d43e7d3eb381b5bbf0efe9df",
+      "bytes": 9416674,
       "date": "2026-12-18",
-      "notes": "v3.7: nova aba Premium (em teste) com Pra vender (8 nichos com custo, preço e lucro), Encomendas, Meu catálogo, Meus lotes, Calculadora e Guia pra vender"
+      "notes": "v3.8: preparo pra venda. Só fotos com licença comercial (Wikimedia Commons, com créditos), nomes de marcas trocados por genéricos, tela de termos, privacidade e créditos, aviso de bebida alcoólica, app mais leve (9 MB)"
     },
     "ktturnos": {
       "name": "KtTurnos",
