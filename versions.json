@@ -21,12 +21,12 @@
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "3.9",
+      "version": "4.0",
       "file": "ktchef/ktchef.html",
-      "sha256": "8a860d0eea4ab1b2dc6192b25adebd502c38e3d629a24565d15036688749eb3e",
-      "bytes": 14543296,
+      "sha256": "901872bfe0cc156928705302fd3cf33a49a4f7c157b6fb87b6c406d86840ad36",
+      "bytes": 14543394,
       "date": "2026-12-18",
-      "notes": "v3.9: versão pessoal de volta com todas as fotos e nomes originais, mantendo a aba Premium e a tela de termos"
+      "notes": "v4.0: ícone do Premium sempre em destaque na barra de baixo"
     },
     "ktturnos": {
       "name": "KtTurnos",
