@@ -21,12 +21,12 @@
     },
     "ktchef": {
       "name": "KtChef",
-      "version": "3.6",
+      "version": "3.7",
       "file": "ktchef/ktchef.html",
-      "sha256": "73a70cd454adf4a6c75947f1b5853ae21b1ff05bceaffc29b92b401d6e788a84",
-      "bytes": 14498153,
-      "date": "2026-12-17",
-      "notes": "v3.6: +159 fotos novas (545 de 666 receitas com foto), fotos recomprimidas, app mais leve"
+      "sha256": "d15ca88a5fbbb2d2882725097649fa4b882be59b60636d0b01708701717f91af",
+      "bytes": 14538188,
+      "date": "2026-12-18",
+      "notes": "v3.7: nova aba Premium (em teste) com Pra vender (8 nichos com custo, preço e lucro), Encomendas, Meu catálogo, Meus lotes, Calculadora e Guia pra vender"
     },
     "ktturnos": {
       "name": "KtTurnos",
