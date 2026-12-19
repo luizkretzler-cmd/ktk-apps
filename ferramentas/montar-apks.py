@@ -18,7 +18,6 @@ apps = [
     ('cineleve.apk',    'assets/index.html',  'cineleve/cineleve.html', 'Cineleve.apk',    []),
     ('cineleve-tv.apk', 'assets/index.html',  'cineleve/cineleve.html', 'Cineleve-TV.apk', []),
     ('kttube.apk',      'assets/index.html',  'kttube/kttube.html',     'KtTube.apk',      []),
-    ('ktchef.apk',      'assets/ktchef.html', 'ktchef/ktchef.html',     'KtChef.apk',      ['android.permission.INTERNET']),
 ]
 
 def patch_manifest(data, extra_perms):

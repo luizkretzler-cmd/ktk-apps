@@ -11,7 +11,6 @@ const ELECTRON_VERSION = require('./node_modules/electron/package.json').version
 const apps = [
   { id: 'cineleve', name: 'Cineleve', file: 'cineleve.html', src: 'cineleve/cineleve.html', bg: '#0e1014', desc: 'Filmes e séries', badgePos: 'left:282px' },
   { id: 'kttube',   name: 'KtTube',   file: 'kttube.html',   src: 'kttube/kttube.html',       bg: '#111111', desc: 'Músicas e vídeos' },
-  { id: 'ktchef',   name: 'KtChef',   file: 'ktchef.html',   src: 'ktchef/ktchef.html',       bg: '#ffffff', desc: 'Receitas e drinks' },
 ];
 const only = process.argv[2];
 const APPVER = '1.2.0';
