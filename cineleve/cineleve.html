@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.52">
+<meta name="ktk-version" content="1.53">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -919,10 +919,12 @@ html.tv .vw.fs .vbar.seeking .vtrack{height:9px}html.tv .vw.fs .vbar.seeking .vt
 </nav>
 <script>
 "use strict";
+const TV_ADDON = "https://cdn.jsdelivr.net/gh/luizkretzler-cmd/ktk-apps@main/tv/manifest.json";
 /* Addons que já vêm instalados. Para incluir outro por padrão, adicione o link do manifest aqui. */
 const DEFAULTS = [
   "https://v3-cinemeta.strem.io/manifest.json",          // catálogos e informações de filmes/séries
-  "https://opensubtitles-v3.strem.io/manifest.json"      // legendas (PT-BR priorizado pelo player)
+  "https://opensubtitles-v3.strem.io/manifest.json",     // legendas (PT-BR priorizado pelo player)
+  TV_ADDON                                               // TV aberta ao vivo (canais abertos e gratuitos, mantido no GitHub do KtK)
   // WatchHub não vem mais instalado: fica em Addons → Sugeridos, pra instalar manualmente
 ];
 const DEFAULT = DEFAULTS[0];
@@ -1256,6 +1258,11 @@ const selWrap = (label, el) => {
 const pick = (label, opts, val, on) => selWrap(label, h("select",{ariaLabel:label, title:label, onchange:e=>on(e.target.value)},
   opts.map(([v,t]) => h("option",{value:v, selected:v===val}, t))));
 const byRating = (a,b) => (parseFloat(b.imdbRating)||0) - (parseFloat(a.imdbRating)||0);
+/* atalho "TV ao vivo" no menu: catálogo do addon de TV aberta (se instalado) */
+function tvLink(){
+  const a = addons.find(a => a.url === TV_ADDON); const c = a?.manifest?.catalogs?.find(c => c.type === "tv");
+  return a && c ? [["TV ao vivo", link("catalogo", a.url, "tv", c.id, "", "", "TV ao vivo"), "📺"]] : [];
+}
 const catalogHref = it => it.href || link("catalogo", it.x.a.url, it.x.c.type, it.x.c.id, it.genre || "", it.sort ? "rating" : "", it.title);
 /* Populares, Lançamentos, Melhores de todos os tempos (por nota, da maior para a menor) + demais catálogos dos addons */
 function categories(){
@@ -2680,7 +2687,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.52";
+const VERSION = "1.53";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -2789,7 +2796,7 @@ function buildSide(){
   const out = [h("div",{className:"brand"}, h("span",{}, "Cine", h("b",{},"leve")), tg), h("div",{className:"sig"}, h("span",{className:"sg1"}, "CineLeve ", h("b",{}, "v" + VERSION)), h("span",{className:"sg2"}, "by KtK")),
     h("div",{className:"sec"}, h("h3",{},"Menu"),
       ...(IS_TV ? [h("a",{className:"sl", href:"#/", onclick:e=>{ e.preventDefault(); tvSearchOpen(); }}, h("span",{className:"ic"},"🔎"), "Buscar")] : []),
-      lk("Início","#/","🏠"), ...(IS_TV ? allCats().map(it => lk(it.title.replace(/^Tod[oa]s [oa]s /, ""), catalogHref(it), it.ic)) : []), lk("Biblioteca","#/biblioteca","📚"), lk("Assistir depois","#/biblioteca/later","🕒"), ...(IS_TV ? [] : [lk("Downloads","#/downloads","⬇️")]), (() => { const a = lk("Me surpreenda","#/","🎲"); a.classList.remove("on"); a.onclick = e => { e.preventDefault(); closeMenu(); surprise(); }; return a; })(), lk("Calendário","#/calendario","📅"), lk("Addons","#/addons","🧩"), lk("Configurações","#/config","⚙️"),
+      lk("Início","#/","🏠"), ...tvLink().map(x => lk(...x)), ...(IS_TV ? allCats().map(it => lk(it.title.replace(/^Tod[oa]s [oa]s /, ""), catalogHref(it), it.ic)) : []), lk("Biblioteca","#/biblioteca","📚"), lk("Assistir depois","#/biblioteca/later","🕒"), ...(IS_TV ? [] : [lk("Downloads","#/downloads","⬇️")]), (() => { const a = lk("Me surpreenda","#/","🎲"); a.classList.remove("on"); a.onclick = e => { e.preventDefault(); closeMenu(); surprise(); }; return a; })(), lk("Calendário","#/calendario","📅"), lk("Addons","#/addons","🧩"), lk("Configurações","#/config","⚙️"),
       ...(IS_TV ? [h("a",{className:"sl slexit", href:"#/", onclick:e => { e.preventDefault(); askExit(); }}, h("span",{className:"ic"},"⏻"), "Sair")] : []))];
 
   /* gavetas: começam fechadas (lembra o que o usuário abriu; abre sozinha a que contém a página atual) */
@@ -3678,10 +3685,15 @@ addEventListener("hashchange", render);
   } else if (!store.get("defaults_v1", 0)){
     store.set("defaults_v1", 1);
     installDefaults().then(n => { if (n) render(); });
+  } else if (!store.get("tvaberta_v1", 0) && !addons.some(a => a.url === TV_ADDON)){
+    // quem já usava o app ganha a TV aberta uma vez (se remover depois, não volta sozinha)
+    install(TV_ADDON).then(() => { store.set("tvaberta_v1", 1); render(); toast("📺 Nova categoria: TV ao vivo (canais abertos)"); }).catch(() => {});
   }
+  if (addons.some(a => a.url === TV_ADDON)) store.set("tvaberta_v1", 1);
   render();
 })();
 </script>
+
 
 
 
