@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.56",
+      "version": "1.57",
       "file": "cineleve/cineleve.html",
-      "sha256": "f756521f85f11107d31d1b97b3e6c461003b8bca6d252154c127d8a67d25f188",
-      "bytes": 296329,
+      "sha256": "db8e5b0c691dc7086952b538ce164c6b4d1ae2aa9a3303bcae5f8dac91769ea7",
+      "bytes": 296739,
       "date": "2026-12-23",
-      "notes": "TV ao vivo: o controle remoto agora comanda os canais do YouTube (botões Assistir/Pausar e Tela cheia; em tela cheia OK pausa, setas mudam o volume e Voltar sai)"
+      "notes": "TV: a faixa de filmes da coleção agora rola com o controle remoto até o último filme"
     },
     "kttube": {
       "name": "KtTube",

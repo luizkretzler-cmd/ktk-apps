@@ -25,12 +25,18 @@
 
   function rectOk(r) { return r.width >= 6 && r.height >= 6 && r.bottom > -innerHeight && r.top < innerHeight * 2; }
 
+  function hScroller(e) { // primeiro pai que rola na horizontal
+    for (var p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (p.scrollWidth > p.clientWidth + 4) { var ox = getComputedStyle(p).overflowX; if (ox === "auto" || ox === "scroll") return p; }
+    }
+    return null;
+  }
   function focusEl(e) {
     if (!e) return;
     e.focus({ preventScroll: true });
     if (inSide(e) || (modal() && modal().contains(e))) { e.scrollIntoView({ block: "nearest" }); return; }
     var r = e.getBoundingClientRect();
-    var row = e.closest(".row");
+    var row = e.closest(".row") || hScroller(e); // fileiras normais e outras faixas que rolam de lado (ex.: filmes da coleção)
     if (row) {
       var rr = row.getBoundingClientRect();
       if (r.left < rr.left + 8 || r.right > rr.right - 8) row.scrollLeft += (r.left + r.width / 2) - (rr.left + rr.width / 2);

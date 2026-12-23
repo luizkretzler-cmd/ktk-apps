@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.56">
+<meta name="ktk-version" content="1.57">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -2777,7 +2777,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.56";
+const VERSION = "1.57";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3889,6 +3889,7 @@ addEventListener("hashchange", render);
 
 
 
+
 <!--ktk-tv--><script>
 /* Navegação por controle remoto (setas) para o Cineleve na TV */
 (function () {
@@ -3917,12 +3918,18 @@ addEventListener("hashchange", render);
 
   function rectOk(r) { return r.width >= 6 && r.height >= 6 && r.bottom > -innerHeight && r.top < innerHeight * 2; }
 
+  function hScroller(e) { // primeiro pai que rola na horizontal
+    for (var p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (p.scrollWidth > p.clientWidth + 4) { var ox = getComputedStyle(p).overflowX; if (ox === "auto" || ox === "scroll") return p; }
+    }
+    return null;
+  }
   function focusEl(e) {
     if (!e) return;
     e.focus({ preventScroll: true });
     if (inSide(e) || (modal() && modal().contains(e))) { e.scrollIntoView({ block: "nearest" }); return; }
     var r = e.getBoundingClientRect();
-    var row = e.closest(".row");
+    var row = e.closest(".row") || hScroller(e); // fileiras normais e outras faixas que rolam de lado (ex.: filmes da coleção)
     if (row) {
       var rr = row.getBoundingClientRect();
       if (r.left < rr.left + 8 || r.right > rr.right - 8) row.scrollLeft += (r.left + r.width / 2) - (rr.left + rr.width / 2);
