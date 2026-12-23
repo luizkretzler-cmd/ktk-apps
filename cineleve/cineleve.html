@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.59">
+<meta name="ktk-version" content="1.60">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -426,6 +426,12 @@ html.tv nav a[data-tab="downloads"],html.tv .dlbtn,html.tv .dlmk,html.tv .dlseas
 .dlpick{cursor:pointer}.dlpick input{width:20px;height:20px;flex:none;accent-color:rgb(var(--ar))}
 .dlrow.sel{border-color:rgba(var(--ar),.6)!important;background:rgba(var(--ar),.1)!important}
 .dlpickall{align-self:flex-start;font-size:13px;padding:6px 12px}
+.poster.msel{background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.poster.msel .img{outline:3px solid transparent;outline-offset:-3px;transition:outline-color .15s}
+.poster.msel.on .img{outline-color:rgb(var(--ar))}.poster.msel.on .img img{opacity:.55}
+.selck{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.6);border:2px solid #fff;color:#fff;font-weight:700;z-index:2}
+.poster.msel.on .selck{background:rgb(var(--ar));border-color:rgb(var(--ar));color:#111}
+html.tv .poster.msel:focus .img{outline-color:#fff}
 .dlselbar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 24px;padding:12px 14px;border-radius:14px;background:rgba(20,22,28,.96);border:1px solid rgba(var(--ar),.45);box-shadow:0 16px 40px rgba(0,0,0,.5)}
 .dlselinfo{flex:1;min-width:180px;font-size:14px}
 .dlseldel.sure{background:#d33;border-color:#d33;color:#fff}
@@ -2521,8 +2527,45 @@ function libraryView(key){
         b.dataset.sure = "1"; b.textContent = "Confirmar exclusão";
         setTimeout(()=>{ if (b.isConnected){ delete b.dataset.sure; b.textContent = "Excluir lista"; } }, 3500); }},"Excluir lista")));
   }
-  $app.append(h("br"), items.length ? h("div",{className:"grid"}, items.map(m => poster(m, m.type)))
-    : msg(cur.id==="library" ? "Sua biblioteca está vazia. Toque no + de um título para salvar."
+  /* modo "Remover itens": tira um por um ou vários de uma vez (funciona no toque e no controle da TV) */
+  if (items.length){
+    const sel = new Set(), keyOf = m => m.type + ":" + m.id;
+    let man = false;
+    const grid = h("div",{className:"grid"});
+    const info = h("span",{className:"dlselinfo"});
+    const delB = h("button",{type:"button", className:"dlseldel"});
+    const allB = h("button",{type:"button"});
+    const manB = h("button",{type:"button", className:"btn", onclick:() => setMan(true)}, "🗑️ Remover itens");
+    const bar = h("div",{className:"dlselbar", hidden:true}, info, allB, delB, h("button",{type:"button", onclick:()=>setMan(false)},"Cancelar"));
+    const paintBar = () => {
+      info.textContent = sel.size ? sel.size + " selecionado(s)" : "Aperte nos títulos para marcar";
+      allB.textContent = sel.size === items.length ? "Desmarcar todos" : "Marcar todos";
+      delB.textContent = "Remover " + (sel.size || "") ; delB.disabled = !sel.size; delB.classList.remove("sure"); delete delB.dataset.sure;
+    };
+    const drawGrid = () => grid.replaceChildren(...items.map(m => {
+      if (!man) return poster(m, m.type);
+      const k = keyOf(m), c = cover(m.poster, m.name);
+      c.append(h("span",{className:"selck"}, sel.has(k) ? "✓" : ""));
+      return h("button",{type:"button", className:"poster msel" + (sel.has(k) ? " on" : ""), title:m.name || "", onclick:e => {
+        sel.has(k) ? sel.delete(k) : sel.add(k);
+        const b = e.currentTarget; b.classList.toggle("on", sel.has(k)); b.querySelector(".selck").textContent = sel.has(k) ? "✓" : ""; paintBar(); }},
+        c, h("p",{}, m.name || "Sem título"));
+    }));
+    function setMan(on){ man = on; sel.clear(); bar.hidden = !on; manB.hidden = on; drawGrid(); paintBar();
+      if (IS_TV) setTimeout(() => (on ? grid.querySelector("button") : manB)?.focus(), 30); }
+    allB.onclick = () => { if (sel.size === items.length) sel.clear(); else items.forEach(m => sel.add(keyOf(m))); drawGrid(); paintBar(); };
+    delB.onclick = () => {
+      if (!sel.size) return;
+      if (!delB.dataset.sure){ delB.dataset.sure = "1"; delB.classList.add("sure"); delB.textContent = "Confirmar: remover " + sel.size;
+        setTimeout(() => { if (delB.dataset.sure) paintBar(); }, 4000); return; }
+      const n = sel.size;
+      setItems(cur.id, listItems(cur.id).filter(m => !sel.has(keyOf(m))));
+      toast(n + (n > 1 ? " títulos removidos de " : " título removido de ") + cur.name); render();
+    };
+    $app.append(h("div",{className:"actions"}, manB), h("br"), grid, bar);
+    drawGrid();
+  } else $app.append(h("br"),
+    msg(cur.id==="library" ? "Sua biblioteca está vazia. Toque no + de um título para salvar."
       : "Esta lista está vazia. Toque no + de um título e escolha “" + cur.name + "”."));
   if (cur.id==="library" && store.get("history",[]).length) $app.append(h("div",{className:"msg"}, h("button",{onclick:()=>{ store.set("history",[]); toast("Histórico limpo"); render(); }},"Limpar “Continuar assistindo”")));
 }
@@ -2796,7 +2839,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.59";
+const VERSION = "1.60";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3798,6 +3841,8 @@ addEventListener("hashchange", render);
     // quem já usava o app ganha a TV aberta uma vez (se remover depois, não volta sozinha)
     install(TV_ADDON).then(() => { store.set("tvaberta_v1", 1); render(); toast("📺 Nova categoria: TV ao vivo (canais abertos)"); }).catch(() => {});
   }
+  // pedido do KtK: a lista "Turcas" passa a se chamar "Novelas" (uma vez)
+  if (!store.get("ren_turcas", 0)){ const ls = getLists(); let ch = false; ls.forEach(l => { if (/^turcas$/i.test((l.name || "").trim())){ l.name = "Novelas"; ch = true; } }); if (ch) store.set("lists", ls); store.set("ren_turcas", 1); }
   // TV aberta: troca o endereço antigo (jsDelivr) pelo novo e mantém a lista de canais em dia
   const tvi = addons.findIndex(a => a.url === TV_ADDON_OLD);
   if (tvi >= 0){ addons[tvi] = {url:TV_ADDON, manifest:addons[tvi].manifest}; store.set("addons", addons); }
@@ -3809,6 +3854,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 
