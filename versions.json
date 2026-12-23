@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.54",
+      "version": "1.55",
       "file": "cineleve/cineleve.html",
-      "sha256": "a29e2d6209abdc84030ab9a6974f75d9b23af1367c93b605e02777d1225fba89",
-      "bytes": 291485,
+      "sha256": "393ca2dc6b63222acca39b8b9e7a4c4829d10c0b80f3e5ac09602b2014f838b5",
+      "bytes": 292105,
       "date": "2026-12-23",
-      "notes": "TV ao vivo ganhou 26 canais oficiais do YouTube (CNN Brasil, Record News, Jovem Pan, CazéTV, ge tv, SBT, Band e outros) e a categoria Esportes; trailers voltam a tocar no app"
+      "notes": "Corrige a TV ao vivo que não mostrava os canais novos do YouTube (lista agora atualiza em minutos)"
     },
     "kttube": {
       "name": "KtTube",

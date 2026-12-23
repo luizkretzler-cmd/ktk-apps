@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.54">
+<meta name="ktk-version" content="1.55">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -922,7 +922,8 @@ html.tv .vw.fs .vbar.seeking .vtrack{height:9px}html.tv .vw.fs .vbar.seeking .vt
 </nav>
 <script>
 "use strict";
-const TV_ADDON = "https://cdn.jsdelivr.net/gh/luizkretzler-cmd/ktk-apps@main/tv/manifest.json";
+const TV_ADDON = "https://luizkretzler-cmd.github.io/ktk-apps/tv/manifest.json"; // GitHub Pages: atualiza em minutos (o jsDelivr segurava cópias velhas)
+const TV_ADDON_OLD = "https://cdn.jsdelivr.net/gh/luizkretzler-cmd/ktk-apps@main/tv/manifest.json";
 /* Addons que já vêm instalados. Para incluir outro por padrão, adicione o link do manifest aqui. */
 const DEFAULTS = [
   "https://v3-cinemeta.strem.io/manifest.json",          // catálogos e informações de filmes/séries
@@ -2730,7 +2731,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.54";
+const VERSION = "1.55";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3732,10 +3733,18 @@ addEventListener("hashchange", render);
     // quem já usava o app ganha a TV aberta uma vez (se remover depois, não volta sozinha)
     install(TV_ADDON).then(() => { store.set("tvaberta_v1", 1); render(); toast("📺 Nova categoria: TV ao vivo (canais abertos)"); }).catch(() => {});
   }
-  if (addons.some(a => a.url === TV_ADDON)) store.set("tvaberta_v1", 1);
+  // TV aberta: troca o endereço antigo (jsDelivr) pelo novo e mantém a lista de canais em dia
+  const tvi = addons.findIndex(a => a.url === TV_ADDON_OLD);
+  if (tvi >= 0){ addons[tvi] = {url:TV_ADDON, manifest:addons[tvi].manifest}; store.set("addons", addons); }
+  if (addons.some(a => a.url === TV_ADDON)){
+    store.set("tvaberta_v1", 1);
+    if (tvi >= 0 || Date.now() - store.get("tvman_t", 0) > 6*3600e3)
+      install(TV_ADDON).then(() => { store.set("tvman_t", Date.now()); if (tvi >= 0) render(); }).catch(() => {});
+  }
   render();
 })();
 </script>
+
 
 
 
