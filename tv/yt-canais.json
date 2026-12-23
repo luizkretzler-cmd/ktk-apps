@@ -180,5 +180,89 @@
   "g": "Religiosos",
   "cid": "UC_OaSsAydgSIjUtjYn9qLog",
   "img": "https://yt3.googleusercontent.com/T5HrAc6yi7Rq863HPNcmpZrV-v2LpUadeDLdJiQ1XRs6q_3gWqDsegZiqNbZsvqo1_aaH-jGE2g=s900-c-k-c0x00ffffff-no-rj"
+ },
+ {
+  "h": "@CBFTV",
+  "name": "CBF TV",
+  "g": "Esportes",
+  "cid": "UC2_o0esqRx-vHCZsmkLdfxg",
+  "img": "https://yt3.googleusercontent.com/ytc/AIdro_k-2Jljo5Y5gob74tByWYm8pk1vtFkTh0oQUs0P8qJPCQ=s900-c-k-c0x00ffffff-no-rj"
+ },
+ {
+  "h": "@kingsleaguebrasil",
+  "name": "Kings League Brasil",
+  "g": "Esportes",
+  "cid": "UCKedUZ1bnG4kdH07JgJC1Vw",
+  "img": "https://yt3.googleusercontent.com/xiZl84p1tE7S9ppQAhlDcOWhziJACipu55QT4ol2NFhSOSwaPovw7hST5ZqUgfgvSVJZuizvNQ=s900-c-k-c0x00ffffff-no-rj"
+ },
+ {
+  "h": "@jovempanesportes",
+  "name": "Jovem Pan Esportes",
+  "g": "Esportes",
+  "cid": "UCv-Nx8pSfG_LxbViMz14RWQ",
+  "img": "https://yt3.googleusercontent.com/oBgJPP0LOnImgTAk6TzhGdb-cENNNjuzdedazT6VGVZtagNc1pTmUZgw82pf_y3s73vCJ4-2Lg=s900-c-k-c0x00ffffff-no-rj"
+ },
+ {
+  "h": "@GoatBR",
+  "name": "GOAT Br",
+  "g": "Esportes",
+  "cid": "UCF1GPnfUJwl7nm6NLB_iggg",
+  "img": "https://yt3.googleusercontent.com/hMZkZJDGlqV6Sx2y79OJxQUV4Z7h28zhBJSrsXh5ywELigWdX3cH1HKsOAOcNTkbb-YkNKal=s900-c-k-c0x00ffffff-no-rj"
+ },
+ {
+  "h": "@paulistao",
+  "name": "Paulistão",
+  "g": "Esportes",
+  "cid": "UCaf4uhI8ItLyM_6kZ5I5Zdw",
+  "img": "https://yt3.googleusercontent.com/ivecqYD8VCxv432H9vDhzLPeJgorSXGs7dke0o6ku2PCqyQFQzBZnW4qizS6UFIg7ICej995DQ=s900-c-k-c0x00ffffff-no-rj"
+ },
+ {
+  "h": "@jornalismotvcultura",
+  "name": "Jornalismo TV Cultura",
+  "g": "Notícias",
+  "cid": "UCXdXYG8dUmEv6jhEji_lSHg",
+  "img": "https://yt3.googleusercontent.com/ytc/AIdro_lQZn1Gu7JCyHIkh8iqtsXC94DbwOpY0K1IOqsNPD5En4I=s900-c-k-c0x00ffffff-no-rj"
+ },
+ {
+  "h": "@bandnewsfm",
+  "name": "BandNews FM",
+  "g": "Notícias",
+  "cid": "UCWmUnaxIa-cLI8vVD_YEJDQ",
+  "img": "https://yt3.googleusercontent.com/ytc/AIdro_lMKAmuVVkjKysvYH6LgSWTEWoDEwZjkGDuI4So3AjuoA=s900-c-k-c0x00ffffff-no-rj"
+ },
+ {
+  "h": "@euronewspt",
+  "name": "Euronews em Português",
+  "g": "Notícias",
+  "cid": "UCUmEPYxmnyQDeRUcFkslmQw",
+  "img": "https://yt3.googleusercontent.com/mzF9dxkU1hpd_zUYk626Cz_GzyzMUjFjhbVauEiKazpyuOtOx8gRhiiLWpsdeVaD2TTFOBE=s900-c-k-c0x00ffffff-no-rj"
+ },
+ {
+  "h": "@cnnportugal",
+  "name": "CNN Portugal",
+  "g": "Portugal e África",
+  "cid": "UCbiirstEB3KnKhm7i91dKYg",
+  "img": "https://yt3.googleusercontent.com/beqvLCHvvdkl5WvFXc1CS0REpTSAV8GhdBnjMJvC7cB2IlpjskkfEscLHneBBlBaO9rGcFwmdw=s900-c-k-c0x00ffffff-no-rj"
+ },
+ {
+  "h": "@TVBrasilCentral",
+  "name": "TV Brasil Central",
+  "g": "Públicos e educativos",
+  "cid": "UCTRp0APA50MmSh9U03MDXSA",
+  "img": "https://yt3.googleusercontent.com/v90uWXHwm7VAE0C1I-gWNCe6MroovQ21f-u6IbwH1PPCPQ2VP16uV0V-kjF-jlVxfjaEHWad8A=s900-c-k-c0x00ffffff-no-rj"
+ },
+ {
+  "h": "@TVPaiEterno",
+  "name": "TV Pai Eterno",
+  "g": "Religiosos",
+  "cid": "UC84T8IgAYq-QPgD3aUPunCA",
+  "img": "https://yt3.googleusercontent.com/ccX2T7RlxU7Hw-P1XU7SLZbsjt64HFUCesSrOss4GiOGJMBG2JDihVUkn-O3foWY-LUk3qPV=s900-c-k-c0x00ffffff-no-rj"
+ },
+ {
+  "h": "@tvevangelizar",
+  "name": "TV Evangelizar",
+  "g": "Religiosos",
+  "cid": "UCTmPSGit7YcUlq9Z6Xprwiw",
+  "img": "https://yt3.googleusercontent.com/ytc/AIdro_mqaJUNFySsgwCy_WZDlBcY1jQ27qGNvdKNhSCZWWFceQ=s900-c-k-c0x00ffffff-no-rj"
  }
 ]

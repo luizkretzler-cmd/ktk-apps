@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.58",
+      "version": "1.59",
       "file": "cineleve/cineleve.html",
-      "sha256": "033d428accd60f97c77ff8656626d7518bf152103a29a62a5f2bdccd871abb85",
-      "bytes": 298754,
+      "sha256": "a55672c2e7c3fdb585398d9e704883312dd9cbcbe398d8b16c436a843e5c4ce4",
+      "bytes": 298757,
       "date": "2026-12-23",
-      "notes": "Tira do início os canais de TV de outros addons que não tocam; Séries com ícone próprio; na TV os canais do YouTube abrem direto em tela cheia e o botão Tela cheia ficou mais firme"
+      "notes": "TV ao vivo com 140 canais: 25 canais abertos novos (RTP, TV Cultura, Porto Canal, canais de Angola e Moçambique e mais) e 12 lives oficiais do YouTube (CBF TV, Paulistão, Kings League, CNN Portugal e outros); nova categoria Portugal e África"
     },
     "kttube": {
       "name": "KtTube",
