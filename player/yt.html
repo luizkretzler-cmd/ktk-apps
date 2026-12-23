@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Cineleve · player</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}</style>
+</head><body>
+<script>
+/* Ponte do Cineleve para tocar vídeos do YouTube dentro do app (APK e PC abrem o app por file:// e app://,
+   e o YouTube exige um site https de origem). Só aceita IDs de vídeo e repassa os comandos do player. */
+(function(){
+  var q = new URLSearchParams(location.search), v = q.get("v") || "";
+  if (!/^[\w-]{11}$/.test(v)) { document.body.textContent = ""; return; }
+  var mute = q.get("mute") === "1" ? 1 : 0, bg = q.get("bg") === "1";
+  var f = document.createElement("iframe");
+  f.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture";
+  f.allowFullscreen = true;
+  f.referrerPolicy = "strict-origin-when-cross-origin";
+  f.src = "https://www.youtube-nocookie.com/embed/" + v + "?autoplay=1&playsinline=1&enablejsapi=1&rel=0&mute=" + (bg ? 1 : mute) +
+    (bg ? "&controls=0&loop=1&playlist=" + v + "&modestbranding=1&disablekb=1" : "") + "&origin=" + encodeURIComponent(location.origin);
+  document.body.appendChild(f);
+  var YT = "https://www.youtube-nocookie.com";
+  f.addEventListener("load", function(){ // pede ao player para mandar os eventos (estado, erros)
+    [300, 1500, 4000].forEach(function(ms){ setTimeout(function(){
+      f.contentWindow && f.contentWindow.postMessage(JSON.stringify({event:"listening", id:1, channel:"widget"}), YT);
+    }, ms); });
+  });
+  addEventListener("message", function(e){
+    if (e.source === f.contentWindow) { // do YouTube para o app
+      if (parent !== window) parent.postMessage(e.data, "*");
+    } else if (e.source === parent) { // do app para o YouTube
+      f.contentWindow && f.contentWindow.postMessage(e.data, YT);
+    }
+  });
+})();
+</script>
+</body></html>
