@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.57">
+<meta name="ktk-version" content="1.58">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -874,6 +874,7 @@ html.tv #backbtn{font-size:15px;padding:9px 16px 9px 12px}
 #fshost .vw video{width:100%;height:100%;max-height:none;object-fit:contain}
 #fshost .vtop{padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 32px max(18px,env(safe-area-inset-left))}
 #fshost .fsload{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.82);color:#fff;font-size:20px;font-weight:600}
+body.ytfson *{visibility:hidden}body.ytfson .ytw.ytfs,body.ytfson .ytw.ytfs *{visibility:visible}
 .ytw{position:relative}
 .ytw.ytfs{position:fixed;inset:0;z-index:2147483000;background:#000;display:flex}
 .ytw.ytfs iframe{width:100%;height:100%;max-height:none;aspect-ratio:auto;margin:0;border-radius:0}
@@ -1307,8 +1308,10 @@ function categories(){
     if (b){ used.add(b); best.push({title:"Melhores de todos os tempos · "+T, x:b, sort:true, ic:"🏆"}); }
   }
   const skip = /popular|recent|\bnew\b|lan[cç]|featured|destaque|imdbrating/;
-  const others = base.filter(x => !used.has(x) && x.c.id!=="top" && !skip.test(nm(x)))
-    .map(x => ({title:catTitle(x), x, ic: x.c.type==="series" ? "📺" : "🎬"}));
+  // canais de TV de outros addons (Globo, Band… de listas que não tocam aqui) ficam fora; a TV ao vivo do Cineleve continua
+  const tvAlheia = x => (x.c.type === "tv" || x.c.type === "channel") && x.a?.url !== TV_ADDON;
+  const others = base.filter(x => !used.has(x) && x.c.id!=="top" && !skip.test(nm(x)) && !tvAlheia(x))
+    .map(x => ({title:catTitle(x), x, ic: x.c.type==="series" ? "🎞️" : "🎬"}));
   return [...pop, ...rec, ...best, ...others];
 }
 
@@ -1319,7 +1322,7 @@ function allCats(){
     const L = allSources(type);
     if (!L.length) return null;
     const x = L.find(x => x.c.id==="top") || L[0];
-    return {title: type==="movie" ? "Todos os Filmes" : "Todas as Séries", x, href:"#/todos/" + type, ic: type==="movie" ? "🎬" : "📺"};
+    return {title: type==="movie" ? "Todos os Filmes" : "Todas as Séries", x, href:"#/todos/" + type, ic: type==="movie" ? "🎬" : "🎞️"};
   }).filter(Boolean);
 }
 function allView(type){
@@ -2181,13 +2184,29 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
       const wrap = h("div",{className:"ytw"}, frame, fsKey, hint);
       const isYtFs = () => wrap.classList.contains("ytfs");
       const showHint = () => { hint.classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => hint.classList.remove("on"), 4000); };
+      /* tela cheia "de mentira" (a TV não tem tela cheia de verdade para o player do YouTube):
+         solta os pais que prenderiam o position:fixed e esconde o resto da página */
+      let unpin = [];
+      const pinFree = () => {
+        for (let p = wrap.parentElement; p && p !== document.body; p = p.parentElement){
+          const cs = getComputedStyle(p), st = p.getAttribute("style");
+          if (cs.transform !== "none" || cs.filter !== "none" || cs.backdropFilter !== "none" || cs.perspective !== "none" || /paint|layout|strict|content/.test(cs.contain) || cs.willChange !== "auto" || cs.overflow !== "visible" || cs.position === "sticky" || cs.zIndex !== "auto" || cs.isolation === "isolate"){
+            unpin.push([p, st]);
+            p.style.setProperty("transform","none","important"); p.style.setProperty("filter","none","important"); p.style.setProperty("backdrop-filter","none","important");
+            p.style.setProperty("perspective","none","important"); p.style.setProperty("contain","none","important"); p.style.setProperty("will-change","auto","important");
+            p.style.setProperty("overflow","visible","important"); p.style.setProperty("z-index","auto","important"); p.style.setProperty("isolation","auto","important");
+            if (cs.position === "sticky") p.style.setProperty("position","static","important");
+          }
+        }
+      };
+      const pinBack = () => { unpin.forEach(([p, st]) => st == null ? p.removeAttribute("style") : p.setAttribute("style", st)); unpin = []; };
       const fsBtn = h("button",{type:"button", className:"btn", onclick:() => {
         if (isYtFs()) return;
-        wrap.classList.add("ytfs"); wrap.setAttribute("data-tvmodal", ""); document.body.classList.add("fsfake");
+        pinFree(); wrap.classList.add("ytfs"); wrap.setAttribute("data-tvmodal", ""); document.body.classList.add("fsfake", "ytfson");
         history.pushState({ytfs:1}, ""); fsKey.focus({preventScroll:true}); showHint();
       }}, "⛶ Tela cheia");
       wrap._close = () => { if (isYtFs() && !wrap._closing){ wrap._closing = true; history.back(); } }; // o Voltar pode chegar por dois caminhos: volta uma vez só
-      const fsOut = () => { if (!isYtFs()) return; wrap._closing = false; wrap.classList.remove("ytfs"); wrap.removeAttribute("data-tvmodal"); document.body.classList.remove("fsfake"); fsBtn.focus({preventScroll:true}); };
+      const fsOut = () => { if (!isYtFs()) return; wrap._closing = false; wrap.classList.remove("ytfs"); wrap.removeAttribute("data-tvmodal"); document.body.classList.remove("fsfake", "ytfson"); pinBack(); fsBtn.focus({preventScroll:true}); };
       const onPopYt = () => fsOut();
       const onKeyYt = ev => {
         if (!isYtFs()) return;
@@ -2211,14 +2230,14 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
         if (e.source !== frame.contentWindow) return;
         let d; try{ d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; }catch{ return; }
         const stt = d?.event === "onStateChange" ? d.info : d?.event === "infoDelivery" ? d.info?.playerState : undefined;
-        if (typeof stt === "number" && stt !== ytState){ if (stt === 1 && !played){ played = true; bar.apply(); } ytState = stt; ytPlay.textContent = ppTxt(); }
+        if (typeof stt === "number" && stt !== ytState){ if (stt === 1 && !played){ played = true; bar.apply(); if (IS_TV && liveYt && ytPlay.isConnected && !isYtFs()) fsBtn.click(); } ytState = stt; ytPlay.textContent = ppTxt(); }
         if (d?.event === "onError" && !errd){ errd = true;
           if (liveYt) ytBox(null, "A live atual deste canal não pode ser vista fora do YouTube (código " + d.info + ").");
           else cbox.prepend(h("p",{className:"muted"},"O YouTube não deixou tocar este vídeo aqui (código " + d.info + "). Use o botão Abrir no YouTube.")); }
       };
       addEventListener("message", onMsg);
       frame.addEventListener("load", () => { timer = setTimeout(() => { bar.apply(); frame.contentWindow?.postMessage(JSON.stringify({event:"listening", id:1}), ytOrigin()); cmd("playVideo"); }, 800); });
-      cleanup.push(() => { clearTimeout(timer); clearTimeout(hintT); removeEventListener("message", onMsg); removeEventListener("keydown", onKeyYt, true); removeEventListener("popstate", onPopYt); removeEventListener("blur", onBlurYt); if (isYtFs()) document.body.classList.remove("fsfake"); });
+      cleanup.push(() => { clearTimeout(timer); clearTimeout(hintT); removeEventListener("message", onMsg); removeEventListener("keydown", onKeyYt, true); removeEventListener("popstate", onPopYt); removeEventListener("blur", onBlurYt); if (isYtFs()){ document.body.classList.remove("fsfake", "ytfson"); pinBack(); } });
       box.append(wrap); cbox.append(h("div",{className:"actions ytact"}, ytPlay, fsBtn), bar.el,
         h("div",{className:"actions"}, h("a",{className:"btn", target:"_blank", rel:"noopener", href:"https://www.youtube.com/watch?v="+v},"Abrir no YouTube")));
       if (IS_TV) setTimeout(() => { if (ytPlay.isConnected) ytPlay.focus({preventScroll:true}); }, 400);
@@ -2777,7 +2796,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.57";
+const VERSION = "1.58";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3790,6 +3809,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 

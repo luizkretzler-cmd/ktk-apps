@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.57",
+      "version": "1.58",
       "file": "cineleve/cineleve.html",
-      "sha256": "db8e5b0c691dc7086952b538ce164c6b4d1ae2aa9a3303bcae5f8dac91769ea7",
-      "bytes": 296739,
+      "sha256": "033d428accd60f97c77ff8656626d7518bf152103a29a62a5f2bdccd871abb85",
+      "bytes": 298754,
       "date": "2026-12-23",
-      "notes": "TV: a faixa de filmes da coleção agora rola com o controle remoto até o último filme"
+      "notes": "Tira do início os canais de TV de outros addons que não tocam; Séries com ícone próprio; na TV os canais do YouTube abrem direto em tela cheia e o botão Tela cheia ficou mais firme"
     },
     "kttube": {
       "name": "KtTube",
