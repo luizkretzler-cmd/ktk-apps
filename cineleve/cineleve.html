@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.60">
+<meta name="ktk-version" content="1.61">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -2839,7 +2839,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.60";
+const VERSION = "1.61";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3848,12 +3848,13 @@ addEventListener("hashchange", render);
   if (tvi >= 0){ addons[tvi] = {url:TV_ADDON, manifest:addons[tvi].manifest}; store.set("addons", addons); }
   if (addons.some(a => a.url === TV_ADDON)){
     store.set("tvaberta_v1", 1);
-    if (tvi >= 0 || Date.now() - store.get("tvman2_t", 0) > 6*3600e3)
-      install(TV_ADDON).then(() => { store.set("tvman2_t", Date.now()); if (tvi >= 0) render(); }).catch(() => {});
+    if (tvi >= 0 || Date.now() - store.get("tvman3_t", 0) > 6*3600e3)
+      install(TV_ADDON).then(() => { store.set("tvman3_t", Date.now()); if (tvi >= 0) render(); }).catch(() => {});
   }
   render();
 })();
 </script>
+
 
 
 
