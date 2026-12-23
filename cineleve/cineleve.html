@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.53">
+<meta name="ktk-version" content="1.54">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -874,6 +874,9 @@ html.tv #backbtn{font-size:15px;padding:9px 16px 9px 12px}
 #fshost .vw video{width:100%;height:100%;max-height:none;object-fit:contain}
 #fshost .vtop{padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 32px max(18px,env(safe-area-inset-left))}
 #fshost .fsload{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.82);color:#fff;font-size:20px;font-weight:600}
+.ytoff{width:100%;aspect-ratio:16/9;max-height:75vh;border-radius:12px;margin-top:8px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;background:#0b0b0f}
+.ytoff b{font-size:1.1rem}.ytoffi{font-size:2.4rem}
+.ytoff .spin{width:28px;height:28px;border:3px solid rgba(255,255,255,.25);border-top-color:rgb(var(--ar));border-radius:50%;animation:fsspin .8s linear infinite}
 #fshost .fsload .spin{width:28px;height:28px;border:3px solid rgba(255,255,255,.25);border-top-color:rgb(var(--ar));border-radius:50%;animation:fsspin .8s linear infinite}
 @keyframes fsspin{to{transform:rotate(360deg)}}
 #fshost .fsgo{position:absolute;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;font-weight:700;padding:18px 30px;border-radius:16px;background:rgb(var(--ar));color:#111;border:0;box-shadow:0 10px 40px rgba(0,0,0,.6)}
@@ -938,6 +941,20 @@ const TYPES = {movie:"Filmes", series:"Séries", channel:"Canais", tv:"TV", anim
 /* ---------- armazenamento ---------- */
 const mem = {};
 const IS_TV = (() => { let f = null; try{ f = localStorage.getItem("cineleve-tv"); }catch{} return f === "1" || (f !== "0" && /Android/i.test(navigator.userAgent || "") && !navigator.maxTouchPoints); })();
+/* YouTube: em file:// (APK) e app:// (PC) o YouTube recusa tocar (erro 153, sem site de origem).
+   Nesses casos o vídeo passa pela página-ponte https do Cineleve no GitHub Pages. */
+const YT_PONTE = "https://luizkretzler-cmd.github.io/ktk-apps/player/yt.html";
+const YT_DIRETO = location.protocol === "https:" || location.protocol === "http:";
+const ytSrc = (v, o = {}) => YT_DIRETO
+  ? `https://www.youtube-nocookie.com/embed/${v}?autoplay=1&playsinline=1&enablejsapi=1&rel=0` + (o.bg ? `&mute=1&controls=0&loop=1&playlist=${v}&modestbranding=1&disablekb=1` : "")
+  : `${YT_PONTE}?v=${v}` + (o.bg ? "&bg=1" : "");
+const ytOrigin = () => YT_DIRETO ? "https://www.youtube-nocookie.com" : new URL(YT_PONTE).origin;
+/* qual vídeo está ao vivo agora em cada canal oficial (atualizado a cada ~10 min por um robô no GitHub) */
+async function ytLiveNow(cid){
+  const u = "https://raw.githubusercontent.com/luizkretzler-cmd/ktk-apps/main/tv/yt-live.json?t=" + Math.floor(Date.now()/120000);
+  const r = await fetch(u, {cache:"no-store"}); if (!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json(); return j?.ch?.[cid] || null;
+}
 if (IS_TV) document.documentElement.classList.add("tv");
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("cl_"+k); return v ? JSON.parse(v) : (mem[k] ?? d); }catch{ return mem[k] ?? d; } },
@@ -1215,7 +1232,7 @@ const poster = (m, type) => {
         const tid = await trailerOf(t, m.id);
         if (!tid || !wrap.matches(":hover") || pv) return;
         pv = h("iframe",{className:"pv", tabIndex:-1, title:"Prévia", allow:"autoplay; encrypted-media", referrerPolicy:"strict-origin-when-cross-origin",
-          src:`https://www.youtube-nocookie.com/embed/${tid}?autoplay=1&mute=1&controls=0&loop=1&playlist=${tid}&modestbranding=1&playsinline=1&disablekb=1`});
+          src:ytSrc(tid,{bg:true})});
         c.append(pv);
       }, 900);
     });
@@ -1817,7 +1834,7 @@ async function itemView(type, id, videoId){
   const tbox = h("div",{className:"trailer"});
   const trailerBtn = !videoId && tid && h("button",{onclick:()=>{
     if (tbox.firstChild){ tbox.replaceChildren(); trailerBtn.textContent = "▶ Trailer"; return; }
-    tbox.append(h("iframe",{src:`https://www.youtube-nocookie.com/embed/${tid}?autoplay=1`, allow:"autoplay; fullscreen; encrypted-media", allowFullscreen:true, referrerPolicy:"strict-origin-when-cross-origin", title:"Trailer"}));
+    tbox.append(h("iframe",{src:ytSrc(tid), allow:"autoplay; fullscreen; encrypted-media", allowFullscreen:true, referrerPolicy:"strict-origin-when-cross-origin", title:"Trailer"}));
     trailerBtn.textContent = "✕ Fechar trailer"; tbox.scrollIntoView({behavior:"smooth", block:"center"});
   }}, "▶ Trailer");
 
@@ -2130,15 +2147,41 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   stopPlayer(); box.replaceChildren(); ctrl?.replaceChildren();
   const cbox = ctrl || box, narrow = !ctrl || innerWidth < 900;
   if (!s.url){
-    remember(mini, vid, ep, true);
-    const frame = h("iframe",{src:`https://www.youtube-nocookie.com/embed/${s.ytId}?autoplay=1&enablejsapi=1`, allow:"autoplay; fullscreen; encrypted-media", allowFullscreen:true, referrerPolicy:"strict-origin-when-cross-origin", title:"Player"});
-    const cmd = (func, ...args) => frame.contentWindow?.postMessage(JSON.stringify({event:"command", func, args}), "https://www.youtube-nocookie.com");
-    const bar = volumeBar((vol, muted) => { cmd("setVolume", Math.round(vol*100)); cmd(muted || !vol ? "mute" : "unMute"); });
-    let timer;
-    frame.addEventListener("load", () => { timer = setTimeout(bar.apply, 800); });
-    cleanup.push(() => clearTimeout(timer));
-    box.append(frame); cbox.append(bar.el,
-      h("div",{className:"actions"}, h("a",{className:"btn", target:"_blank", rel:"noopener", href:"https://www.youtube.com/watch?v="+s.ytId},"Abrir no YouTube")));
+    const liveYt = s.behaviorHints?.ktkYt;
+    const chUrl = liveYt ? "https://www.youtube.com/channel/" + liveYt + "/live" : "";
+    const ytBox = (v, msg) => {
+      box.replaceChildren(); cbox !== box && cbox.replaceChildren();
+      if (!v){ // canal oficial sem transmissão agora
+        box.append(h("div",{className:"ytoff"}, h("div",{className:"ytoffi"},"📴"),
+          h("b",{}, (mini?.name || "Este canal") + " não está ao vivo agora"),
+          h("span",{className:"muted"}, msg || "A emissora só transmite no YouTube em alguns horários. Tente de novo mais tarde.")));
+        cbox.append(h("div",{className:"actions"}, h("a",{className:"btn", target:"_blank", rel:"noopener", href:chUrl},"Abrir o canal no YouTube")));
+        return;
+      }
+      if (!liveYt) remember(mini, vid, ep, true);
+      const frame = h("iframe",{src:ytSrc(v), allow:"autoplay; fullscreen; encrypted-media", allowFullscreen:true, referrerPolicy:"strict-origin-when-cross-origin", title:"Player"});
+      const cmd = (func, ...args) => frame.contentWindow?.postMessage(JSON.stringify({event:"command", func, args}), ytOrigin());
+      const bar = volumeBar((vol, muted) => { cmd("setVolume", Math.round(vol*100)); cmd(muted || !vol ? "mute" : "unMute"); });
+      let timer, errd = false;
+      const onMsg = e => { // erro do player (vídeo não liberado para tocar fora do YouTube etc.)
+        if (e.source !== frame.contentWindow) return;
+        let d; try{ d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; }catch{ return; }
+        if (d?.event === "onError" && !errd){ errd = true;
+          if (liveYt) ytBox(null, "A live atual deste canal não pode ser vista fora do YouTube (código " + d.info + ").");
+          else cbox.prepend(h("p",{className:"muted"},"O YouTube não deixou tocar este vídeo aqui (código " + d.info + "). Use o botão Abrir no YouTube.")); }
+      };
+      addEventListener("message", onMsg);
+      frame.addEventListener("load", () => { timer = setTimeout(() => { bar.apply(); frame.contentWindow?.postMessage(JSON.stringify({event:"listening", id:1}), ytOrigin()); }, 800); });
+      cleanup.push(() => { clearTimeout(timer); removeEventListener("message", onMsg); });
+      box.append(frame); cbox.append(bar.el,
+        h("div",{className:"actions"}, h("a",{className:"btn", target:"_blank", rel:"noopener", href:"https://www.youtube.com/watch?v="+v},"Abrir no YouTube")));
+    };
+    if (liveYt){
+      box.append(h("div",{className:"ytoff"}, h("span",{className:"spin"}), h("span",{className:"muted"},"Procurando a live do canal…")));
+      const my = renderId;
+      ytLiveNow(liveYt).then(l => { if (my === renderId) ytBox(l?.v || null); })
+        .catch(() => { if (my === renderId) ytBox(/^[\w-]{11}$/.test(s.ytId || "") ? s.ytId : null); });
+    } else ytBox(s.ytId);
     if (narrow) box.scrollIntoView({behavior:"smooth", block:"center"});
     return;
   }
@@ -2687,7 +2730,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.53";
+const VERSION = "1.54";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3693,6 +3736,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 
