@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.55">
+<meta name="ktk-version" content="1.56">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -874,6 +874,14 @@ html.tv #backbtn{font-size:15px;padding:9px 16px 9px 12px}
 #fshost .vw video{width:100%;height:100%;max-height:none;object-fit:contain}
 #fshost .vtop{padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 32px max(18px,env(safe-area-inset-left))}
 #fshost .fsload{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.82);color:#fff;font-size:20px;font-weight:600}
+.ytw{position:relative}
+.ytw.ytfs{position:fixed;inset:0;z-index:2147483000;background:#000;display:flex}
+.ytw.ytfs iframe{width:100%;height:100%;max-height:none;aspect-ratio:auto;margin:0;border-radius:0}
+.ytkey{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+.ythint{display:none}
+.ytfs .ythint{display:block;position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px;opacity:0;transition:opacity .4s;pointer-events:none}
+.ytfs .ythint.on{opacity:1}
+.ytact .btn{margin-right:8px}
 .ytoff{width:100%;aspect-ratio:16/9;max-height:75vh;border-radius:12px;margin-top:8px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;background:#0b0b0f}
 .ytoff b{font-size:1.1rem}.ytoffi{font-size:2.4rem}
 .ytoff .spin{width:28px;height:28px;border:3px solid rgba(255,255,255,.25);border-top-color:rgb(var(--ar));border-radius:50%;animation:fsspin .8s linear infinite}
@@ -947,8 +955,9 @@ const IS_TV = (() => { let f = null; try{ f = localStorage.getItem("cineleve-tv"
 const YT_PONTE = "https://luizkretzler-cmd.github.io/ktk-apps/player/yt.html";
 const YT_DIRETO = location.protocol === "https:" || location.protocol === "http:";
 const ytSrc = (v, o = {}) => YT_DIRETO
-  ? `https://www.youtube-nocookie.com/embed/${v}?autoplay=1&playsinline=1&enablejsapi=1&rel=0` + (o.bg ? `&mute=1&controls=0&loop=1&playlist=${v}&modestbranding=1&disablekb=1` : "")
-  : `${YT_PONTE}?v=${v}` + (o.bg ? "&bg=1" : "");
+  ? `https://www.youtube-nocookie.com/embed/${v}?autoplay=1&playsinline=1&enablejsapi=1&rel=0&mute=1` + (o.bg ? `&controls=0&loop=1&playlist=${v}&modestbranding=1&disablekb=1` : "")
+  : `${YT_PONTE}?v=${v}&mute=1` + (o.bg ? "&bg=1" : "");
+/* começa sem som (o YouTube bloqueia autoplay com som em vários aparelhos) e o app liga o som logo depois */
 const ytOrigin = () => YT_DIRETO ? "https://www.youtube-nocookie.com" : new URL(YT_PONTE).origin;
 /* qual vídeo está ao vivo agora em cada canal oficial (atualizado a cada ~10 min por um robô no GitHub) */
 async function ytLiveNow(cid){
@@ -2160,22 +2169,59 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
         return;
       }
       if (!liveYt) remember(mini, vid, ep, true);
-      const frame = h("iframe",{src:ytSrc(v), allow:"autoplay; fullscreen; encrypted-media", allowFullscreen:true, referrerPolicy:"strict-origin-when-cross-origin", title:"Player"});
+      const frame = h("iframe",{src:ytSrc(v), allow:"autoplay; fullscreen; encrypted-media", allowFullscreen:true, referrerPolicy:"strict-origin-when-cross-origin", title:"Player", tabIndex:-1});
+      /* controle remoto: o player do YouTube é de outro site e o D-pad não entra nele,
+         então os comandos (assistir/pausar, volume, tela cheia) ficam em botões do próprio app */
+      let ytState = -1, hintT = 0, played = false;
+      const ppTxt = () => ytState === 1 || ytState === 3 ? "⏸ Pausar" : "▶ Assistir";
+      const toggle = () => { cmd(ytState === 1 || ytState === 3 ? "pauseVideo" : "playVideo"); };
+      const ytPlay = h("button",{type:"button", className:"btn primary ytpp", onclick:toggle}, ppTxt());
+      const fsKey = h("button",{type:"button", className:"ytkey", ariaLabel:"Player em tela cheia", onclick:toggle});
+      const hint = h("div",{className:"ythint"}, "OK: assistir/pausar · ▲▼ volume · Voltar: sair da tela cheia");
+      const wrap = h("div",{className:"ytw"}, frame, fsKey, hint);
+      const isYtFs = () => wrap.classList.contains("ytfs");
+      const showHint = () => { hint.classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => hint.classList.remove("on"), 4000); };
+      const fsBtn = h("button",{type:"button", className:"btn", onclick:() => {
+        if (isYtFs()) return;
+        wrap.classList.add("ytfs"); wrap.setAttribute("data-tvmodal", ""); document.body.classList.add("fsfake");
+        history.pushState({ytfs:1}, ""); fsKey.focus({preventScroll:true}); showHint();
+      }}, "⛶ Tela cheia");
+      wrap._close = () => { if (isYtFs() && !wrap._closing){ wrap._closing = true; history.back(); } }; // o Voltar pode chegar por dois caminhos: volta uma vez só
+      const fsOut = () => { if (!isYtFs()) return; wrap._closing = false; wrap.classList.remove("ytfs"); wrap.removeAttribute("data-tvmodal"); document.body.classList.remove("fsfake"); fsBtn.focus({preventScroll:true}); };
+      const onPopYt = () => fsOut();
+      const onKeyYt = ev => {
+        if (!isYtFs()) return;
+        const k = ev.key, vb = bar.el.querySelectorAll("button");
+        if (k === "Enter" || k === " " || k === "MediaPlayPause"){ toggle(); showHint(); }
+        else if (k === "ArrowUp") { vb[2]?.click(); showHint(); }
+        else if (k === "ArrowDown") { vb[1]?.click(); showHint(); }
+        else if (k === "Escape" || k === "GoBack" || k === "BrowserBack" || k === "Backspace") wrap._close();
+        else if (k === "ArrowLeft" || k === "ArrowRight") showHint();
+        else return;
+        ev.preventDefault(); ev.stopImmediatePropagation();
+      };
+      const onBlurYt = () => setTimeout(() => { // o foco caiu dentro do YouTube: traz de volta pro app (senão o controle "morre")
+        if (document.activeElement === frame) (isYtFs() ? fsKey : ytPlay).focus({preventScroll:true});
+      }, 60);
+      addEventListener("keydown", onKeyYt, true); addEventListener("popstate", onPopYt); addEventListener("blur", onBlurYt);
       const cmd = (func, ...args) => frame.contentWindow?.postMessage(JSON.stringify({event:"command", func, args}), ytOrigin());
       const bar = volumeBar((vol, muted) => { cmd("setVolume", Math.round(vol*100)); cmd(muted || !vol ? "mute" : "unMute"); });
       let timer, errd = false;
       const onMsg = e => { // erro do player (vídeo não liberado para tocar fora do YouTube etc.)
         if (e.source !== frame.contentWindow) return;
         let d; try{ d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; }catch{ return; }
+        const stt = d?.event === "onStateChange" ? d.info : d?.event === "infoDelivery" ? d.info?.playerState : undefined;
+        if (typeof stt === "number" && stt !== ytState){ if (stt === 1 && !played){ played = true; bar.apply(); } ytState = stt; ytPlay.textContent = ppTxt(); }
         if (d?.event === "onError" && !errd){ errd = true;
           if (liveYt) ytBox(null, "A live atual deste canal não pode ser vista fora do YouTube (código " + d.info + ").");
           else cbox.prepend(h("p",{className:"muted"},"O YouTube não deixou tocar este vídeo aqui (código " + d.info + "). Use o botão Abrir no YouTube.")); }
       };
       addEventListener("message", onMsg);
-      frame.addEventListener("load", () => { timer = setTimeout(() => { bar.apply(); frame.contentWindow?.postMessage(JSON.stringify({event:"listening", id:1}), ytOrigin()); }, 800); });
-      cleanup.push(() => { clearTimeout(timer); removeEventListener("message", onMsg); });
-      box.append(frame); cbox.append(bar.el,
+      frame.addEventListener("load", () => { timer = setTimeout(() => { bar.apply(); frame.contentWindow?.postMessage(JSON.stringify({event:"listening", id:1}), ytOrigin()); cmd("playVideo"); }, 800); });
+      cleanup.push(() => { clearTimeout(timer); clearTimeout(hintT); removeEventListener("message", onMsg); removeEventListener("keydown", onKeyYt, true); removeEventListener("popstate", onPopYt); removeEventListener("blur", onBlurYt); if (isYtFs()) document.body.classList.remove("fsfake"); });
+      box.append(wrap); cbox.append(h("div",{className:"actions ytact"}, ytPlay, fsBtn), bar.el,
         h("div",{className:"actions"}, h("a",{className:"btn", target:"_blank", rel:"noopener", href:"https://www.youtube.com/watch?v="+v},"Abrir no YouTube")));
+      if (IS_TV) setTimeout(() => { if (ytPlay.isConnected) ytPlay.focus({preventScroll:true}); }, 400);
     };
     if (liveYt){
       box.append(h("div",{className:"ytoff"}, h("span",{className:"spin"}), h("span",{className:"muted"},"Procurando a live do canal…")));
@@ -2731,7 +2777,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.55";
+const VERSION = "1.56";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3744,6 +3790,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 
