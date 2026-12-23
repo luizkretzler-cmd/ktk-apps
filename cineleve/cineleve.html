@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.61">
+<meta name="ktk-version" content="1.62">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1275,6 +1275,17 @@ const yearOf = m => { const y = String(m.releaseInfo || m.year || "").match(/\d{
 const YR = [["","Qualquer ano"],["2020","2020 em diante"],["2010","2010–2019"],["2000","2000–2009"],["1990","1990–1999"],["old","Antes de 1990"]];
 const RT = [["","Qualquer nota"],["5","Nota 5+"],["6","Nota 6+"],["7","Nota 7+"],["8","Nota 8+"]];
 const SORTS = [["","Ordem padrão"],["nota","Maior nota"],["novo","Mais recentes"],["antigo","Mais antigos"],["nome","Nome (A–Z)"]];
+/* filtros lembrados por tela (ficam salvos no aparelho) e lista/posição ao voltar (só enquanto o app está aberto) */
+const pageKey = () => location.hash || "#/";
+const loadF = () => store.get("vfilt", {})[pageKey()] || {};
+const saveF = o => { const a = store.get("vfilt", {}), k = pageKey(); delete a[k]; a[k] = o;
+  Object.keys(a).slice(0, -60).forEach(x => delete a[x]); store.set("vfilt", a); };
+const snaps = new Map(), scrollMem = new Map(), searchF = new Map();
+let navBack = false, isBack = false;
+const saveSnap = (sig, o) => { const k = pageKey(); snaps.delete(k); snaps.set(k, {sig, src:filters.src, t:Date.now(), ...o}); if (snaps.size > 8) snaps.delete(snaps.keys().next().value); };
+const getSnap = sig => { const x = isBack && snaps.get(pageKey()); return x && x.sig === sig && x.src === filters.src && Date.now() - x.t < 18e5 ? x : null; };
+const backScroll = () => { const y = isBack && scrollMem.get(pageKey()); if (!y) return;
+  const my = renderId, go = () => { if (my === renderId) scrollTo(0, y); }; go(); requestAnimationFrame(go); };
 const inYR = (y, k) => !k || (y > 0 && (k==="old" ? y < 1990 : k==="2020" ? y >= 2020 : y >= +k && y < +k + 10));
 const sortFn = k => k==="nota" ? (a,b) => (parseFloat(b.imdbRating)||0) - (parseFloat(a.imdbRating)||0)
   : k==="novo" ? (a,b) => yearOf(b) - yearOf(a) : k==="antigo" ? (a,b) => (yearOf(a)||9999) - (yearOf(b)||9999)
@@ -1337,11 +1348,12 @@ function allView(type){
   const my = renderId, alive = () => my === renderId;
   const grid = h("div",{className:"grid"}), status = msg(""), end = h("div",{className:"sentinel"});
   const more = h("button",{type:"button", hidden:true, onclick:()=>{ empty = 0; load(); }},"Carregar mais");
-  const f = {year:"", rate:"", sort:""}, active = () => f.year || f.rate || f.sort;
+  const sv = loadF(), f = {year:sv.year || "", rate:sv.rate || "", sort:sv.sort || ""}, active = () => f.year || f.rate || f.sort;
   // gêneros: todos os que algum addon oferece (o catálogo que não tem aquele gênero fica de fora quando ele é escolhido)
   const gset = new Map(); src0.forEach(x => (extras(x.c).find(e => e.name === "genre")?.options || []).forEach(o => { if (!/^\d{4}$/.test(o)) gset.set(o.toLowerCase(), gset.get(o.toLowerCase()) || o); }));
-  let gsel = "", srcs = [], token = 0, busy = false, empty = 0;
+  let gsel = [...gset.values()].includes(sv.genre) ? sv.genre : "", srcs = [], token = 0, busy = false, empty = 0;
   const seen = new Set(), items = [];
+  const keep = () => saveF({genre:gsel, ...f}), sig = src0.map(x => x.a.url + "|" + x.c.id).join(" ");
   const nk = m => (m.name || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "") + "|" + String(m.releaseInfo || m.year || "").slice(0, 4);
   const reset = () => {
     token++; busy = false; empty = 0; seen.clear(); items.length = 0; grid.replaceChildren(); more.hidden = true;
@@ -1379,24 +1391,32 @@ function allView(type){
     const shown = active() ? draw() : (grid.append(...kept.map(m => poster(m, type))), items.length);
     empty = kept.length ? 0 : empty + 1; busy = false;
     const left = srcs.some(s => !s.done);
+    saveSnap(sig, {genre:gsel, items:items.slice(), seen:[...seen], srcs:srcs.map(s => ({...s}))});
     status.textContent = !left ? (items.length ? (shown ? "Você chegou ao fim." : "Nenhum título com esses filtros.") : "Nada encontrado.") : (shown ? "" : "Nenhum título ainda com esses filtros…");
     if (!left) return io.disconnect();
     if (empty >= 5){ status.textContent = "Nada novo nas últimas buscas."; more.textContent = "Procurar mais"; more.hidden = false; return; }
     kick();
   }
   const T = type === "movie" ? "Todos os Filmes" : "Todas as Séries";
-  const ttl = h("span",{}, T);
+  const ttl = h("span",{}, T, gsel ? h("small",{}, " · " + gLabel(gsel)) : "");
   const names = [...new Set(src0.map(x => x.a.manifest.name))];
   $app.append(h("h2",{className:"ttl"}, ttl), h("p",{className:"muted allsrc"}, "Juntando " + src0.length + " catálogo(s) de " + names.length + " addon(s): " + names.join(", ")), filterBar());
-  const refilter = () => { const n = draw(); status.textContent = n ? "" : "Nenhum título ainda com esses filtros…"; kick(); };
+  const refilter = () => { keep(); const n = draw(); status.textContent = n ? "" : "Nenhum título ainda com esses filtros…"; kick(); };
   $app.append(h("div",{className:"filters"},
-    gset.size ? selWrap("Gênero", h("select",{ariaLabel:"Gênero", onchange:e => { gsel = e.target.value; ttl.replaceChildren(T, gsel ? h("small",{}, " · " + gLabel(gsel)) : ""); reset(); load(); }},
-      h("option",{value:""},"Todos"), [...gset.values()].sort((a, b) => gLabel(a).localeCompare(gLabel(b), "pt")).map(o => h("option",{value:o}, gLabel(o))))) : "",
-    pick("Ordenar", SORTS, "", v => { f.sort = v; refilter(); }),
-    pick("Ano", YR, "", v => { f.year = v; refilter(); }),
-    pick("Nota mínima", RT, "", v => { f.rate = v; refilter(); })), h("br"));
+    gset.size ? selWrap("Gênero", h("select",{ariaLabel:"Gênero", onchange:e => { gsel = e.target.value; keep(); ttl.replaceChildren(T, gsel ? h("small",{}, " · " + gLabel(gsel)) : ""); reset(); load(); }},
+      h("option",{value:""},"Todos"), [...gset.values()].sort((a, b) => gLabel(a).localeCompare(gLabel(b), "pt")).map(o => h("option",{value:o, selected:o===gsel}, gLabel(o))))) : "",
+    pick("Ordenar", SORTS, f.sort, v => { f.sort = v; refilter(); }),
+    pick("Ano", YR, f.year, v => { f.year = v; refilter(); }),
+    pick("Nota mínima", RT, f.rate, v => { f.rate = v; refilter(); })), h("br"));
   $app.append(grid, status, h("div",{className:"msg", style:"padding:0 0 20px"}, more), end);
-  reset(); load();
+  reset();
+  const sn = getSnap(sig);
+  if (!sn || sn.genre !== gsel) return load();
+  // voltou de um título: mostra a mesma lista, no mesmo ponto, sem carregar tudo de novo
+  items.push(...sn.items); sn.seen.forEach(k => seen.add(k)); srcs = sn.srcs.map(s => ({...s}));
+  const n = draw(), left = srcs.some(s => !s.done);
+  status.textContent = left ? (n ? "" : "Nenhum título ainda com esses filtros…") : (n ? "Você chegou ao fim." : "Nenhum título com esses filtros.");
+  backScroll(); if (left) kick();
 }
 
 function sdEl(m){
@@ -1649,8 +1669,10 @@ function catalogView(url, type, id, pre, srt, title){
   const my = renderId, alive = () => my === renderId;
   const grid = h("div",{className:"grid"}), status = msg(""), end = h("div",{className:"sentinel"});
   const more = h("button",{type:"button", hidden:true, onclick:()=>{ empty = 0; load(); }},"Carregar mais");
-  let skip = 0, sel = (pre && genre?.options?.includes(pre)) ? pre : (genre?.isRequired ? genre.options?.[0] : ""), token = 0, busy = false, hasMore = true, empty = 0;
-  const seen = new Set(), items = [], f = {year:"", rate:"", sort: srt ? "nota" : ""};
+  const sv = loadF(), sig = url + "|" + id;
+  let skip = 0, sel = (sv.genre != null && (sv.genre ? genre?.options?.includes(sv.genre) : !genre?.isRequired)) ? sv.genre : (pre && genre?.options?.includes(pre)) ? pre : (genre?.isRequired ? genre.options?.[0] : ""), token = 0, busy = false, hasMore = true, empty = 0;
+  const seen = new Set(), items = [], f = {year:sv.year || "", rate:sv.rate || "", sort:sv.sort ?? (srt ? "nota" : "")};
+  const keep = () => saveF({genre:sel || "", ...f});
   const active = () => f.year || f.rate || f.sort;
   const draw = () => { const r = applyFilters(items.slice(), f); grid.replaceChildren(...r.map(m => poster(m,type))); return r.length; };
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && hasMore && !busy && more.hidden) load(); }, {rootMargin:"0px 0px 600px 0px"});
@@ -1674,6 +1696,7 @@ function catalogView(url, type, id, pre, srt, title){
       hasMore = !!(paged && fresh.length);
       empty = kept.length ? 0 : empty + 1;
       busy = false;
+      saveSnap(sig, {genre:sel || "", items:items.slice(), seen:[...seen], skip, hasMore});
       status.textContent = !hasMore ? (seen.size ? (shown ? "Você chegou ao fim." : "Nenhum título com esses filtros.") : "Nada encontrado.") : (shown ? "" : "Nenhum título ainda com esses filtros…");
       if (!hasMore) return io.disconnect();
       // várias levas sem resultado (filtros): pausa para não consultar os addons sem parar
@@ -1684,17 +1707,22 @@ function catalogView(url, type, id, pre, srt, title){
     }
   }
   const ttl = h("span",{}, title || catTitle(x), sel && h("small",{}, " · " + gLabel(sel)));
-  const refilter = () => { const n = draw(); status.textContent = hasMore ? (n ? "" : "Nenhum título ainda com esses filtros…") : (n ? "Você chegou ao fim." : "Nenhum título com esses filtros."); kick(); };
+  const refilter = () => { keep(); const n = draw(); status.textContent = hasMore ? (n ? "" : "Nenhum título ainda com esses filtros…") : (n ? "Você chegou ao fim." : "Nenhum título com esses filtros."); kick(); };
   $app.append(h("h2",{className:"ttl"}, ttl), filterBar());
   $app.append(h("div",{className:"filters"},
-    genre?.options && selWrap("Gênero", h("select",{ariaLabel:"Gênero", onchange:e=>{ sel=e.target.value; skip=0; empty=0; hasMore=true; busy=false; token++; seen.clear(); items.length=0; grid.replaceChildren(); more.hidden=true; ttl.replaceChildren(title || catTitle(x), ...(sel ? [h("small",{}," · "+gLabel(sel))] : [])); load(); }},
+    genre?.options && selWrap("Gênero", h("select",{ariaLabel:"Gênero", onchange:e=>{ sel=e.target.value; keep(); skip=0; empty=0; hasMore=true; busy=false; token++; seen.clear(); items.length=0; grid.replaceChildren(); more.hidden=true; ttl.replaceChildren(title || catTitle(x), ...(sel ? [h("small",{}," · "+gLabel(sel))] : [])); load(); }},
       !genre.isRequired && h("option",{value:"", selected:!sel},"Todos"),
       genre.options.map(o => h("option",{value:o, selected:o===sel}, gLabel(o))))),
     pick("Ordenar", SORTS, f.sort, v => { f.sort = v; refilter(); }),
-    !isYear(x) && pick("Ano", YR, "", v => { f.year = v; refilter(); }),
-    pick("Nota mínima", RT, "", v => { f.rate = v; refilter(); })), h("br"));
+    !isYear(x) && pick("Ano", YR, f.year, v => { f.year = v; refilter(); }),
+    pick("Nota mínima", RT, f.rate, v => { f.rate = v; refilter(); })), h("br"));
   $app.append(grid, status, h("div",{className:"msg", style:"padding:0 0 20px"}, more), end);
-  load();
+  const sn = getSnap(sig);
+  if (!sn || sn.genre !== (sel || "")) return load();
+  items.push(...sn.items); sn.seen.forEach(k => seen.add(k)); skip = sn.skip; hasMore = sn.hasMore;
+  const n = draw();
+  status.textContent = hasMore ? (n ? "" : "Nenhum título ainda com esses filtros…") : (n ? "Você chegou ao fim." : "Nenhum título com esses filtros.");
+  backScroll(); if (hasMore) kick();
 }
 
 const pushHist = q => { const l = store.get("shist", []).filter(t => t.toLowerCase() !== q.toLowerCase()); l.unshift(q); store.set("shist", l.slice(0, 8)); };
@@ -1704,12 +1732,13 @@ async function searchView(q){
   const my = renderId, alive = () => my === renderId;
   const list = catalogs().filter(x => extras(x.c).some(e=>e.name==="search") && required(x.c).every(n=>n==="search"));
   const status = msg(list.length ? "Buscando…" : "Nenhum addon instalado oferece busca.");
-  const f = {type:"", year:"", rate:"", sort:""}, groups = [], out = h("div",{}), end = h("div",{className:"sentinel"});
+  const f = (isBack && searchF.get(pageKey())) || {type:"", year:"", rate:"", sort:""}, groups = [], out = h("div",{}), end = h("div",{className:"sentinel"});
+  searchF.set(pageKey(), f);
   const types = [...new Set(list.map(x => x.c.type))];
   const fl = h("div",{className:"filters", hidden:true},
-    types.length > 1 && pick("Tipo", [["","Filmes e séries"], ...types.map(t => [t, TYPES[t] || t])], "", v => { f.type = v; draw(); }),
-    pick("Ano", YR, "", v => { f.year = v; draw(); }), pick("Nota mínima", RT, "", v => { f.rate = v; draw(); }),
-    pick("Ordenar", SORTS, "", v => { f.sort = v; draw(); }));
+    types.length > 1 && pick("Tipo", [["","Filmes e séries"], ...types.map(t => [t, TYPES[t] || t])], f.type, v => { f.type = v; draw(); }),
+    pick("Ano", YR, f.year, v => { f.year = v; draw(); }), pick("Nota mínima", RT, f.rate, v => { f.rate = v; draw(); }),
+    pick("Ordenar", SORTS, f.sort, v => { f.sort = v; draw(); }));
   function draw(){
     if (!(f.type || f.year || f.rate || f.sort)){
       out.replaceChildren(...groups.filter(Boolean).map(g => h("section",{}, h("h2",{},g.title), h("div",{className:"row"}, g.metas.map(m => poster(m, m.type))))));
@@ -2563,7 +2592,7 @@ function libraryView(key){
       toast(n + (n > 1 ? " títulos removidos de " : " título removido de ") + cur.name); render();
     };
     $app.append(h("div",{className:"actions"}, manB), h("br"), grid, bar);
-    drawGrid();
+    drawGrid(); backScroll();
   } else $app.append(h("br"),
     msg(cur.id==="library" ? "Sua biblioteca está vazia. Toque no + de um título para salvar."
       : "Esta lista está vazia. Toque no + de um título e escolha “" + cur.name + "”."));
@@ -2839,7 +2868,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.61";
+const VERSION = "1.62";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3753,6 +3782,7 @@ async function downloadPlayView(key){
 
 /* ---------- rotas ---------- */
 function render(){
+  isBack = navBack; navBack = false;
   stopPlayer(); renderId++; $app.replaceChildren(); scrollTo(0,0); closeMenu(); buildSide();
   if (!location.hash.startsWith("#/busca/")) document.querySelector("#search input").value = "";
   let p;
@@ -3819,7 +3849,10 @@ window.cineGoBack = goBack;
 $back.addEventListener("click", goBack);
 addEventListener("hashchange", () => {
   const h = location.hash || "#/";
-  if (navStack.length > 1 && navStack[navStack.length - 2] === h) navStack.pop();
+  const from = navStack[navStack.length - 1];
+  if (from && from !== h) scrollMem.set(from, scrollY);
+  navBack = navStack.length > 1 && navStack[navStack.length - 2] === h;
+  if (navBack) navStack.pop();
   else if (navStack[navStack.length - 1] !== h) navStack.push(h);
   if (navStack.length > 60) navStack.splice(0, navStack.length - 60);
   drawBack();
@@ -3854,6 +3887,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 
