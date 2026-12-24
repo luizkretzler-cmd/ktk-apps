@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.66">
+<meta name="ktk-version" content="1.68">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -969,8 +969,8 @@ const IS_TV = (() => { let f = null; try{ f = localStorage.getItem("cineleve-tv"
 const YT_PONTE = "https://luizkretzler-cmd.github.io/ktk-apps/player/yt.html";
 const YT_DIRETO = location.protocol === "https:" || location.protocol === "http:";
 const ytSrc = (v, o = {}) => YT_DIRETO
-  ? `https://www.youtube-nocookie.com/embed/${v}?autoplay=1&playsinline=1&enablejsapi=1&rel=0&mute=1` + (o.bg ? `&controls=0&loop=1&playlist=${v}&modestbranding=1&disablekb=1` : "")
-  : `${YT_PONTE}?v=${v}&mute=1` + (o.bg ? "&bg=1" : "");
+  ? `https://www.youtube-nocookie.com/embed/${v}?autoplay=1&playsinline=1&enablejsapi=1&rel=0&mute=1` + (o.bg ? `&controls=0&loop=1&playlist=${v}&modestbranding=1&disablekb=1` : "") + (o.start ? "&start=" + o.start : "")
+  : `${YT_PONTE}?v=${v}&mute=1` + (o.bg ? "&bg=1" : "") + (o.start ? "&start=" + o.start : "");
 /* começa sem som (o YouTube bloqueia autoplay com som em vários aparelhos) e o app liga o som logo depois */
 const ytOrigin = () => YT_DIRETO ? "https://www.youtube-nocookie.com" : new URL(YT_PONTE).origin;
 /* qual vídeo está ao vivo agora em cada canal oficial (atualizado a cada ~10 min por um robô no GitHub) */
@@ -2227,8 +2227,14 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
         cbox.append(h("div",{className:"actions"}, h("a",{className:"btn", target:"_blank", rel:"noopener", href:chUrl},"Abrir o canal no YouTube")));
         return;
       }
-      if (!liveYt) remember(mini, vid, ep, true);
-      const frame = h("iframe",{src:ytSrc(v), allow:"autoplay; fullscreen; encrypted-media", allowFullscreen:true, referrerPolicy:"strict-origin-when-cross-origin", title:"Player", tabIndex:-1});
+      if (!liveYt) remember(mini, vid, ep); // não marca como visto já de cara: só aos 90%
+      // capítulos do YouTube (novelas) também guardam onde parou
+      const ytpk = "pos_" + vid, ytStart = liveYt ? 0 : Math.floor(Number(store.get(ytpk, 0)) || 0);
+      const ytDur0 = Number(store.get("dur_" + vid, 0)) || 0;
+      let ytT = 0, ytD = 0, ytLast = 0;
+      const ytSave = () => { if (liveYt || ytT < 5 || (ytStart > 10 && ytT < ytStart - 20 && ytT < 60)) return;
+        store.set(ytpk, ytT); if (ytD) store.set("dur_" + vid, ytD); progress(mini, vid, ytT, ytD || ytT); if (ytD && ytT / ytD > 0.9) markSeen(vid); };
+      const frame = h("iframe",{src:ytSrc(v, {start: ytStart > 10 && !(ytDur0 && ytStart > ytDur0 - 30) ? ytStart : 0}), allow:"autoplay; fullscreen; encrypted-media", allowFullscreen:true, referrerPolicy:"strict-origin-when-cross-origin", title:"Player", tabIndex:-1});
       /* controle remoto: o player do YouTube é de outro site e o D-pad não entra nele,
          então os comandos (assistir/pausar, volume, tela cheia) ficam em botões do próprio app */
       let ytState = -1, hintT = 0, played = false;
@@ -2285,6 +2291,10 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
       const onMsg = e => { // erro do player (vídeo não liberado para tocar fora do YouTube etc.)
         if (e.source !== frame.contentWindow) return;
         let d; try{ d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; }catch{ return; }
+        if (d?.event === "infoDelivery" && d.info){
+          if (typeof d.info.duration === "number" && d.info.duration > 0) ytD = d.info.duration;
+          if (typeof d.info.currentTime === "number"){ ytT = d.info.currentTime; if (Math.abs(ytT - ytLast) > 10){ ytLast = ytT; ytSave(); } }
+        }
         const stt = d?.event === "onStateChange" ? d.info : d?.event === "infoDelivery" ? d.info?.playerState : undefined;
         if (typeof stt === "number" && stt !== ytState){ if (stt === 1 && !played){ played = true; bar.apply(); if (IS_TV && liveYt && ytPlay.isConnected && !isYtFs()) fsBtn.click(); } ytState = stt; ytPlay.textContent = ppTxt(); }
         if (d?.event === "onError" && !errd){ errd = true;
@@ -2293,7 +2303,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
       };
       addEventListener("message", onMsg);
       frame.addEventListener("load", () => { timer = setTimeout(() => { bar.apply(); frame.contentWindow?.postMessage(JSON.stringify({event:"listening", id:1}), ytOrigin()); cmd("playVideo"); }, 800); });
-      cleanup.push(() => { clearTimeout(timer); clearTimeout(hintT); removeEventListener("message", onMsg); removeEventListener("keydown", onKeyYt, true); removeEventListener("popstate", onPopYt); removeEventListener("blur", onBlurYt); if (isYtFs()){ document.body.classList.remove("fsfake", "ytfson"); pinBack(); } });
+      cleanup.push(() => { ytSave(); clearTimeout(timer); clearTimeout(hintT); removeEventListener("message", onMsg); removeEventListener("keydown", onKeyYt, true); removeEventListener("popstate", onPopYt); removeEventListener("blur", onBlurYt); if (isYtFs()){ document.body.classList.remove("fsfake", "ytfson"); pinBack(); } });
       box.append(wrap); cbox.append(h("div",{className:"actions ytact"}, ytPlay, fsBtn), bar.el,
         h("div",{className:"actions"}, h("a",{className:"btn", target:"_blank", rel:"noopener", href:"https://www.youtube.com/watch?v="+v},"Abrir no YouTube")));
       if (IS_TV) setTimeout(() => { if (ytPlay.isConnected) ytPlay.focus({preventScroll:true}); }, 400);
@@ -2344,13 +2354,30 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   const pk = "pos_"+vid;
   let last = 0, hls = null;
   const urls = [];
-  v.addEventListener("loadedmetadata", ()=>{ if (v.duration === Infinity) setLive(); const p = live ? 0 : store.get(pk,0); if (p>10 && p < v.duration-30) v.currentTime = p; v.playbackRate = store.get("speed", 1); });
+  /* continuar de onde parou: algumas fontes ignoram o primeiro pulo (HLS, arquivos que ainda não deixam avançar),
+     então tenta de novo e NÃO grava a posição enquanto não chegar lá — antes uma fonte que começava do zero
+     apagava o ponto salvo assim que tocava alguns segundos ou quando você saía */
+  const resumeTo = Number(store.get(pk, 0)) || 0;
+  let resumed = !(resumeTo > 10), tries = 0, userSeek = false;
+  const tryResume = () => {
+    if (resumed || live || dead) return;
+    if (Math.abs(v.currentTime - resumeTo) < 20){ resumed = true; return; }
+    if (v.duration && isFinite(v.duration) && resumeTo >= v.duration - 30){ resumed = true; return; } // já tinha terminado: começa do início
+    if (tries++ < 8) try{ v.currentTime = resumeTo; }catch{}
+  };
+  const canSave = () => resumed || userSeek || v.currentTime >= resumeTo - 20;
+  v.addEventListener("loadedmetadata", ()=>{ if (v.duration === Infinity) setLive(); tryResume(); v.playbackRate = store.get("speed", 1); });
+  ["canplay","playing"].forEach(ev => v.addEventListener(ev, tryResume));
+  v.addEventListener("seeking", () => { if (resumed === false && tries > 0 && Math.abs(v.currentTime - resumeTo) > 20 && v.readyState >= 2 && !v.paused) userSeek = true; });
   v.addEventListener("playing", ()=>{ okStart = true; clearTimeout(failT); note.textContent=""; if (!live) remember(mini, vid, ep); if (key) store.set("lastsrc", key); if (SRCPREF && SRCPREF.vid === vid) store.set("srcpref_" + SRCPREF.id, SRCPREF.v); }, {once:true});
-  v.addEventListener("timeupdate", ()=>{ if (!live && Math.abs(v.currentTime-last)>5){
+  v.addEventListener("timeupdate", ()=>{
+    // ao sair, o player é esvaziado e volta a 0: esse "0" apagava o ponto salvo (era o bug do "não salva onde parei")
+    if (dead || (v.currentTime === 0 && last > 0)) return;
+    if (!resumed) tryResume(); if (!live && canSave() && Math.abs(v.currentTime-last)>5){
     last = v.currentTime; store.set(pk,last); store.set("dur_"+vid, v.duration || 0); progress(mini, vid, last, v.duration);
     if (v.duration > 0 && last / v.duration > 0.9) markSeen(vid);
   } });
-  v.addEventListener("ended", ()=>{ markSeen(vid); progress(mini, vid, v.duration, v.duration); if (ep?.next) autoNext(type, mini, ep.next); });
+  v.addEventListener("ended", ()=>{ if (dead) return; markSeen(vid); progress(mini, vid, v.duration, v.duration); if (ep?.next) autoNext(type, mini, ep.next); });
   v.addEventListener("error", () => fail("error"));
 
   /* controles extras */
@@ -2387,7 +2414,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
     loadHls().then(() => {
       if (dead) return;
       if (window.Hls?.isSupported()){
-        hls = new Hls(); hls.loadSource(s.url); hls.attachMedia(v);
+        hls = new Hls(resumeTo > 10 ? {startPosition: resumeTo} : {}); hls.loadSource(s.url); hls.attachMedia(v);
         hls.on(Hls.Events.ERROR, (_,d)=>{ if (d.fatal) fail("error"); });
         hls.on(Hls.Events.LEVEL_LOADED, (_,d)=>{ if (d.details?.live) setLive(); });
         const fa = () => fillAud(hls.audioTracks.map(t => t.name || t.lang || "Faixa"), hls.audioTrack, i => { hls.audioTrack = i; });
@@ -2397,7 +2424,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   } else direct();
   cleanup.push(()=>{
     dead = true; hls?.destroy();
-    if (v.currentTime>0 && !live){ store.set(pk, v.currentTime); store.set("dur_"+vid, v.duration || 0); progress(mini, vid, v.currentTime, v.duration); if (v.duration>0 && v.currentTime/v.duration>0.9) markSeen(vid); }
+    if (v.currentTime>0 && !live && canSave()){ store.set(pk, v.currentTime); store.set("dur_"+vid, v.duration || 0); progress(mini, vid, v.currentTime, v.duration); if (v.duration>0 && v.currentTime/v.duration>0.9) markSeen(vid); }
     v.pause(); v.removeAttribute("src"); v.load(); urls.forEach(URL.revokeObjectURL);
   });
   const bar = volumeBar((vol, muted) => { v.volume = vol; v.muted = muted; });
@@ -2911,7 +2938,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.66";
+const VERSION = "1.68";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3935,6 +3962,9 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
+
 
 
 

@@ -10,13 +10,13 @@
 (function(){
   var q = new URLSearchParams(location.search), v = q.get("v") || "";
   if (!/^[\w-]{11}$/.test(v)) { document.body.textContent = ""; return; }
-  var mute = q.get("mute") === "1" ? 1 : 0, bg = q.get("bg") === "1";
+  var mute = q.get("mute") === "1" ? 1 : 0, bg = q.get("bg") === "1", start = parseInt(q.get("start") || "0", 10) || 0;
   var f = document.createElement("iframe");
   f.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture";
   f.allowFullscreen = true;
   f.referrerPolicy = "strict-origin-when-cross-origin";
   f.src = "https://www.youtube-nocookie.com/embed/" + v + "?autoplay=1&playsinline=1&enablejsapi=1&rel=0&mute=" + (bg ? 1 : mute) +
-    (bg ? "&controls=0&loop=1&playlist=" + v + "&modestbranding=1&disablekb=1" : "") + "&origin=" + encodeURIComponent(location.origin);
+    (bg ? "&controls=0&loop=1&playlist=" + v + "&modestbranding=1&disablekb=1" : "") + (start > 0 ? "&start=" + start : "") + "&origin=" + encodeURIComponent(location.origin);
   document.body.appendChild(f);
   var YT = "https://www.youtube-nocookie.com";
   f.addEventListener("load", function(){ // pede ao player para mandar os eventos (estado, erros)

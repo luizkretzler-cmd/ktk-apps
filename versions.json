@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.66",
+      "version": "1.68",
       "file": "cineleve/cineleve.html",
-      "sha256": "44d6962b3c865a6b1957144afbda4d4fe52e8779e78dba9a05e66fc0b56824ee",
-      "bytes": 310101,
+      "sha256": "eac6dfa7e235db5946db6e0e68f07f0a44eecfab4d0760232ba64230e9a763b7",
+      "bytes": 312491,
       "date": "2026-12-24",
-      "notes": "Enviar addons do celular para a TV/PC: agora usa 4 servidores ao mesmo tempo (o principal estava bloqueando) e compacta links grandes; atualize o app nos dois aparelhos"
+      "notes": "Corrige: filmes e séries voltam a continuar de onde você parou (ao sair, o app estava gravando a posição zero por cima). Capítulos de novelas do YouTube agora também guardam onde parou"
     },
     "kttube": {
       "name": "KtTube",
