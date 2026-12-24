@@ -76,9 +76,19 @@ for pt,orig,pid in NOV:
     print(f"{pt}: {len(eps)} capítulos (de {len(vids)})")
     time.sleep(1)
 w(f"{OUT}/catalog/series/novelas.json",{"metas":metas})
-w(f"{OUT}/manifest.json",{"id":"ktk.novelas","version":"1.0.0","name":"Novelas (KtK)",
-  "description":"Novelas turcas dubladas em português, dos canais oficiais no YouTube.",
-  "resources":["catalog","meta","stream"],"types":["series"],"idPrefixes":["ktknov-"],
-  "catalogs":[{"type":"series","id":"novelas","name":"Novelas dubladas"}],
-  "behaviorHints":{"configurable":False}})
+# catálogos só de informação (TMDB, com código IMDb): o vídeo vem dos addons de vídeo que a pessoa tiver
+cats=[{"type":"series","id":"novelas","name":"Novelas dubladas"}]
+try:
+    extra=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"tmdb_cats.json"),encoding="utf-8"))
+except Exception: extra={}
+for cid,(name,lst) in extra.items():
+    for i in range(0,max(len(lst),1),100):
+        path=f"{OUT}/catalog/series/{cid}.json" if i==0 else f"{OUT}/catalog/series/{cid}/skip={i}.json"
+        w(path,{"metas":lst[i:i+100]})
+    cats.append({"type":"series","id":cid,"name":name,"extra":[{"name":"skip"}]})
+w(f"{OUT}/manifest.json",{"id":"ktk.novelas","version":"1.1.0","name":"Novelas (KtK)",
+  "description":"Novelas turcas dubladas dos canais oficiais no YouTube, e listas de novelas brasileiras, turcas e latinas (o vídeo destas vem dos seus addons de vídeo).",
+  "resources":["catalog",{"name":"meta","types":["series"],"idPrefixes":["ktknov-"]},{"name":"stream","types":["series"],"idPrefixes":["ktknov-"]}],
+  "types":["series"],"idPrefixes":["ktknov-"],
+  "catalogs":cats,"behaviorHints":{"configurable":False}})
 print(len(metas),"novelas")
