@@ -10,8 +10,8 @@
   var st = document.createElement("style");
   st.textContent =
     "*:focus{outline:3px solid #ffb020!important;outline-offset:3px;border-radius:12px}" +
-    ".poster:focus{outline:0!important;transform:scale(1.08);z-index:3}" +
-    ".poster:focus .img{box-shadow:0 0 0 3px #ffb020,0 10px 26px rgba(0,0,0,.6)}" +
+    ".poster:focus{outline:0!important;transform:scale(1.06);z-index:3}" +
+    ".poster:focus .img{box-shadow:0 0 0 4px #ffb020}.poster:focus>p{color:#ffb020}" +
     ".dot,.arr{display:none!important}";
   document.head.appendChild(st);
 
@@ -120,10 +120,17 @@
   function pick(dir, cur) {
     var md = modal(), root = md || document;
     if (md && cur && !md.contains(cur)) cur = null; // tela por cima aberta: navega só dentro dela
-    var all = root.querySelectorAll(SEL), cands = [];
+    // desempenho: fileiras longe da tela nem entram na conta (antes media centenas de pôsteres a cada tecla)
+    var far = [];
+    if (!md) [].forEach.call(document.querySelectorAll("#app section"), function (sc) {
+      var sr = sc.getBoundingClientRect(); if (sr.bottom < -innerHeight * 0.6 || sr.top > innerHeight * 1.6) far.push(sc);
+    });
+    var isFar = function (e) { for (var f = 0; f < far.length; f++) if (far[f].contains(e)) return true; return false; };
+    var all = root.querySelectorAll(SEL), cands = [], vw2 = innerWidth;
     for (var j = 0; j < all.length; j++) {
       var e = all[j]; if (e === cur || inSide(e) || hiddenBtn(e) || (e.classList.contains("slide") && !e.classList.contains("on"))) continue;
-      var r = e.getBoundingClientRect(); if (!rectOk(r)) continue;
+      if (far.length && isFar(e)) continue;
+      var r = e.getBoundingClientRect(); if (!rectOk(r) || r.right < -vw2 || r.left > vw2 * 2) continue;
       cands.push([e, r]);
     }
     if (!cur) {

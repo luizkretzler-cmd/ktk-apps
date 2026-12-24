@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.62">
+<meta name="ktk-version" content="1.63">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -742,6 +742,10 @@ html.rmot .vov{transition:none}
 .paircode{font:800 clamp(26px,4.2vw,46px)/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;white-space:nowrap;text-align:center;padding:16px;border-radius:16px;background:rgba(var(--ar),.14);border:2px dashed rgba(var(--ar),.6);color:rgb(var(--ar))}
 .pairst{margin:0;font-size:14px;opacity:.8}.pairlog{margin:0;padding-left:18px;font-size:14px;line-height:1.7}
 .pairchk{display:flex;flex-direction:column;gap:8px;max-height:220px;overflow:auto}
+/* TV: desempenho — fileiras fora da tela não são desenhadas, foco sem animação nem sombra pesada */
+html.tv #app section:not(.hero-s){content-visibility:auto;contain-intrinsic-size:auto 320px}
+html.tv .poster,html.tv .poster .img,html.tv .cw{transition:none!important}
+html.tv .row{contain:layout paint}
 html.tv *,html.tv *::before,html.tv *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html.tv header{background:#0e1117}html.tv nav{background:#10131a}html.tv .hero{background:#151924;box-shadow:none}
 html.tv .bd img{filter:none!important;transform:none!important;opacity:.3}
@@ -2872,7 +2876,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.62";
+const VERSION = "1.63";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4002,6 +4006,9 @@ addEventListener("hashchange", render);
 
 
 
+
+
+
 <!--ktk-tv--><script>
 /* Navegação por controle remoto (setas) para o Cineleve na TV */
 (function () {
@@ -4015,8 +4022,8 @@ addEventListener("hashchange", render);
   var st = document.createElement("style");
   st.textContent =
     "*:focus{outline:3px solid #ffb020!important;outline-offset:3px;border-radius:12px}" +
-    ".poster:focus{outline:0!important;transform:scale(1.08);z-index:3}" +
-    ".poster:focus .img{box-shadow:0 0 0 3px #ffb020,0 10px 26px rgba(0,0,0,.6)}" +
+    ".poster:focus{outline:0!important;transform:scale(1.06);z-index:3}" +
+    ".poster:focus .img{box-shadow:0 0 0 4px #ffb020}.poster:focus>p{color:#ffb020}" +
     ".dot,.arr{display:none!important}";
   document.head.appendChild(st);
 
@@ -4125,10 +4132,17 @@ addEventListener("hashchange", render);
   function pick(dir, cur) {
     var md = modal(), root = md || document;
     if (md && cur && !md.contains(cur)) cur = null; // tela por cima aberta: navega só dentro dela
-    var all = root.querySelectorAll(SEL), cands = [];
+    // desempenho: fileiras longe da tela nem entram na conta (antes media centenas de pôsteres a cada tecla)
+    var far = [];
+    if (!md) [].forEach.call(document.querySelectorAll("#app section"), function (sc) {
+      var sr = sc.getBoundingClientRect(); if (sr.bottom < -innerHeight * 0.6 || sr.top > innerHeight * 1.6) far.push(sc);
+    });
+    var isFar = function (e) { for (var f = 0; f < far.length; f++) if (far[f].contains(e)) return true; return false; };
+    var all = root.querySelectorAll(SEL), cands = [], vw2 = innerWidth;
     for (var j = 0; j < all.length; j++) {
       var e = all[j]; if (e === cur || inSide(e) || hiddenBtn(e) || (e.classList.contains("slide") && !e.classList.contains("on"))) continue;
-      var r = e.getBoundingClientRect(); if (!rectOk(r)) continue;
+      if (far.length && isFar(e)) continue;
+      var r = e.getBoundingClientRect(); if (!rectOk(r) || r.right < -vw2 || r.left > vw2 * 2) continue;
       cands.push([e, r]);
     }
     if (!cur) {
