@@ -1,0 +1,1 @@
+{"id":"ktk.novelas","version":"1.0.0","name":"Novelas (KtK)","description":"Novelas turcas dubladas em português, dos canais oficiais no YouTube.","resources":["catalog","meta","stream"],"types":["series"],"idPrefixes":["ktknov-"],"catalogs":[{"type":"series","id":"novelas","name":"Novelas dubladas"}],"behaviorHints":{"configurable":false}}
