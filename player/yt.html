@@ -15,7 +15,7 @@
   f.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture";
   f.allowFullscreen = true;
   f.referrerPolicy = "strict-origin-when-cross-origin";
-  f.src = "https://www.youtube-nocookie.com/embed/" + v + "?autoplay=1&playsinline=1&enablejsapi=1&rel=0&mute=" + (bg ? 1 : mute) +
+  f.src = "https://www.youtube-nocookie.com/embed/" + v + "?autoplay=1&playsinline=1&enablejsapi=1&rel=0&cc_load_policy=0&iv_load_policy=3&mute=" + (bg ? 1 : mute) +
     (bg ? "&controls=0&loop=1&playlist=" + v + "&modestbranding=1&disablekb=1" : "") + (start > 0 ? "&start=" + start : "") + "&origin=" + encodeURIComponent(location.origin);
   document.body.appendChild(f);
   var YT = "https://www.youtube-nocookie.com";

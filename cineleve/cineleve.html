@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.70">
+<meta name="ktk-version" content="1.71">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -969,7 +969,7 @@ const IS_TV = (() => { let f = null; try{ f = localStorage.getItem("cineleve-tv"
 const YT_PONTE = "https://luizkretzler-cmd.github.io/ktk-apps/player/yt.html";
 const YT_DIRETO = location.protocol === "https:" || location.protocol === "http:";
 const ytSrc = (v, o = {}) => YT_DIRETO
-  ? `https://www.youtube-nocookie.com/embed/${v}?autoplay=1&playsinline=1&enablejsapi=1&rel=0&mute=1` + (o.bg ? `&controls=0&loop=1&playlist=${v}&modestbranding=1&disablekb=1` : "") + (o.start ? "&start=" + o.start : "")
+  ? `https://www.youtube-nocookie.com/embed/${v}?autoplay=1&playsinline=1&enablejsapi=1&rel=0&mute=1&cc_load_policy=0&iv_load_policy=3` + (o.bg ? `&controls=0&loop=1&playlist=${v}&modestbranding=1&disablekb=1` : "") + (o.start ? "&start=" + o.start : "")
   : `${YT_PONTE}?v=${v}&mute=1` + (o.bg ? "&bg=1" : "") + (o.start ? "&start=" + o.start : "");
 /* começa sem som (o YouTube bloqueia autoplay com som em vários aparelhos) e o app liga o som logo depois */
 const ytOrigin = () => YT_DIRETO ? "https://www.youtube-nocookie.com" : new URL(YT_PONTE).origin;
@@ -2284,6 +2284,10 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
       const ppTxt = () => ytState === 1 || ytState === 3 ? "⏸ Pausar" : "▶ Assistir";
       const toggle = () => { cmd(ytState === 1 || ytState === 3 ? "pauseVideo" : "playVideo"); };
       const ytPlay = h("button",{type:"button", className:"btn primary ytpp", onclick:toggle}, ppTxt());
+      // legenda do YouTube: desligada por padrão (o YouTube liga sozinho em alguns vídeos); botão para ligar
+      let ccOn = !!store.get("yt_cc", 0);
+      const ccApply = () => { if (ccOn){ cmd("loadModule", "captions"); cmd("setOption", "captions", "track", {languageCode:"pt"}); } else { cmd("unloadModule", "captions"); cmd("unloadModule", "cc"); } };
+      const ccBtn = h("button",{type:"button", className:"btn", onclick:() => { ccOn = !ccOn; store.set("yt_cc", ccOn ? 1 : 0); ccBtn.textContent = ccOn ? "💬 Legenda: ligada" : "💬 Legenda: desligada"; ccApply(); }}, ccOn ? "💬 Legenda: ligada" : "💬 Legenda: desligada");
       const fsKey = h("button",{type:"button", className:"ytkey", ariaLabel:"Player em tela cheia", onclick:toggle});
       const hint = h("div",{className:"ythint"}, "OK: assistir/pausar · ▲▼ volume · Voltar: sair da tela cheia");
       const wrap = h("div",{className:"ytw"}, frame, fsKey, hint);
@@ -2339,15 +2343,15 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
           if (typeof d.info.currentTime === "number"){ ytT = d.info.currentTime; if (Math.abs(ytT - ytLast) > 10){ ytLast = ytT; ytSave(); } }
         }
         const stt = d?.event === "onStateChange" ? d.info : d?.event === "infoDelivery" ? d.info?.playerState : undefined;
-        if (typeof stt === "number" && stt !== ytState){ if (stt === 1 && !played){ played = true; bar.apply(); if (IS_TV && liveYt && ytPlay.isConnected && !isYtFs()) fsBtn.click(); } ytState = stt; ytPlay.textContent = ppTxt(); }
+        if (typeof stt === "number" && stt !== ytState){ if (stt === 1 && !played){ played = true; bar.apply(); ccApply(); setTimeout(ccApply, 1500); if (IS_TV && liveYt && ytPlay.isConnected && !isYtFs()) fsBtn.click(); } ytState = stt; ytPlay.textContent = ppTxt(); }
         if (d?.event === "onError" && !errd){ errd = true;
           if (liveYt) ytBox(null, "A live atual deste canal não pode ser vista fora do YouTube (código " + d.info + ").");
           else cbox.prepend(h("p",{className:"muted"},"O YouTube não deixou tocar este vídeo aqui (código " + d.info + "). Use o botão Abrir no YouTube.")); }
       };
       addEventListener("message", onMsg);
-      frame.addEventListener("load", () => { timer = setTimeout(() => { bar.apply(); frame.contentWindow?.postMessage(JSON.stringify({event:"listening", id:1}), ytOrigin()); cmd("playVideo"); }, 800); });
+      frame.addEventListener("load", () => { timer = setTimeout(() => { bar.apply(); frame.contentWindow?.postMessage(JSON.stringify({event:"listening", id:1}), ytOrigin()); cmd("playVideo"); ccApply(); }, 800); });
       cleanup.push(() => { ytSave(); clearTimeout(timer); clearTimeout(hintT); removeEventListener("message", onMsg); removeEventListener("keydown", onKeyYt, true); removeEventListener("popstate", onPopYt); removeEventListener("blur", onBlurYt); if (isYtFs()){ document.body.classList.remove("fsfake", "ytfson"); pinBack(); } });
-      box.append(wrap); cbox.append(h("div",{className:"actions ytact"}, ytPlay, fsBtn), bar.el,
+      box.append(wrap); cbox.append(h("div",{className:"actions ytact"}, ytPlay, fsBtn, liveYt ? "" : ccBtn), bar.el,
         h("div",{className:"actions"}, h("a",{className:"btn", target:"_blank", rel:"noopener", href:"https://www.youtube.com/watch?v="+v},"Abrir no YouTube")));
       if (IS_TV) setTimeout(() => { if (ytPlay.isConnected) ytPlay.focus({preventScroll:true}); }, 400);
     };
@@ -2981,7 +2985,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.70";
+const VERSION = "1.71";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4007,6 +4011,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 
