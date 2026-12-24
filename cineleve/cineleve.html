@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.71">
+<meta name="ktk-version" content="1.72">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1420,7 +1420,7 @@ function allView(type, opt){
   async function load(){
     if (busy || !alive()) return;
     const mine = ++token; busy = true; more.hidden = true;
-    status.textContent = filtering() ? "Verificando fontes…" : "Carregando de " + srcs.filter(s => !s.done).length + " catálogo(s)…";
+    status.textContent = "Carregando de " + srcs.filter(s => !s.done).length + " catálogo(s)…";
     // uma página de cada catálogo, em paralelo; depois intercala (1º de cada, 2º de cada…) para misturar os addons
     const pages = await Promise.all(srcs.map(async s => {
       if (s.done) return [];
@@ -1433,10 +1433,13 @@ function allView(type, opt){
       }catch{ s.done = true; return []; }
     }));
     if (mine !== token || !alive()) return;
+    // catálogo que devolve sempre a mesma página (ignora o "pular") ficava girando para sempre no fim da lista
+    pages.forEach((pg, i) => { if (pg.length && pg.every(m => seen.has(m.id) || seen.has(nk(m)))) srcs[i].done = true; });
     const mixed = [];
     for (let i = 0, n = Math.max(0, ...pages.map(p => p.length)); i < n; i++) pages.forEach(p => { if (p[i]) mixed.push(p[i]); });
     const fresh = mixed.filter(m => { const a = m.id, b = nk(m); if (seen.has(a) || seen.has(b)) return false; seen.add(a); seen.add(b); return true; })
       .map(m => ({...m, type: m.type || type}));
+    if (!fresh.length) status.textContent = "Procurando mais…";
     let put = 0; // títulos já colocados na tela durante a verificação
     const kept = await applyAvail(fresh, type, () => mine === token && alive(), (part, d, t) => {
       if (filtering()) status.textContent = "Verificando fontes… " + d + " de " + t;
@@ -2985,7 +2988,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.71";
+const VERSION = "1.72";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4011,6 +4014,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 

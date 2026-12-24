@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.71",
+      "version": "1.72",
       "file": "cineleve/cineleve.html",
-      "sha256": "f14047f10e375ff775319bec0cb68d45092cf38b945812b921158f5748cb3b25",
-      "bytes": 316531,
+      "sha256": "2b4ee0a323031d701ed1ccce9f291b40bfb2bb2e622273172388d61d1e92ffd7",
+      "bytes": 316795,
       "date": "2026-12-24",
-      "notes": "Vídeos do YouTube (novelas e canais ao vivo) começam sem legenda; nos capítulos tem o botão Legenda para ligar e desligar"
+      "notes": "Corrige o fim das listas (Novelas, Todos os Filmes/Séries) que ficava verificando para sempre e mexendo a tela quando um addon repetia a mesma página"
     },
     "kttube": {
       "name": "KtTube",
