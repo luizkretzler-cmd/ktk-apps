@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.72",
+      "version": "1.73",
       "file": "cineleve/cineleve.html",
-      "sha256": "2b4ee0a323031d701ed1ccce9f291b40bfb2bb2e622273172388d61d1e92ffd7",
-      "bytes": 316795,
+      "sha256": "ee82791f020d1ffe52876d435cb4ca88e875c180f4c67128588d5a572074874a",
+      "bytes": 317023,
       "date": "2026-12-24",
-      "notes": "Corrige o fim das listas (Novelas, Todos os Filmes/Séries) que ficava verificando para sempre e mexendo a tela quando um addon repetia a mesma página"
+      "notes": "Fim das listas com Somente com fonte: depois de algumas buscas com quase nada novo, para de verificar e mostra o botão Procurar mais (a tela não fica mais mexendo)"
     },
     "kttube": {
       "name": "KtTube",

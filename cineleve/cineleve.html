@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.72">
+<meta name="ktk-version" content="1.73">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -433,6 +433,7 @@ html.tv nav a[data-tab="downloads"],html.tv .dlbtn,html.tv .dlmk,html.tv .dlseas
 .poster.msel.on .selck{background:rgb(var(--ar));border-color:rgb(var(--ar));color:#111}
 html.tv .poster.msel:focus .img{outline-color:#fff}
 .dlselbar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 24px;padding:12px 14px;border-radius:14px;background:rgba(20,22,28,.96);border:1px solid rgba(var(--ar),.45);box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.grid ~ .msg{min-height:2.6em;overflow-anchor:none}.sentinel{overflow-anchor:none}
 html.tv .dlselbar.tvbar{position:static;margin:8px 0 4px}
 .dlselinfo{flex:1;min-width:180px;font-size:14px}
 .dlseldel.sure{background:#d33;border-color:#d33;color:#fff}
@@ -1388,8 +1389,8 @@ const tmNovSrc = (label, query, maxPages) => ({
 });
 function novelasView(){
   return allView("series", {title: "Novelas", sources: [...novSources(),
-    tmNovSrc("Novelas turcas", "with_origin_country=TR&with_genres=18&sort_by=popularity.desc&vote_count.gte=5", 15),
-    tmNovSrc("Novelas do Brasil e América Latina", "with_genres=10766&with_origin_country=BR|MX|CO|AR|PT&sort_by=popularity.desc", 10)]});
+    tmNovSrc("Novelas turcas", "with_origin_country=TR&with_genres=18&sort_by=popularity.desc&vote_count.gte=5", 8),
+    tmNovSrc("Novelas do Brasil e América Latina", "with_genres=10766&with_origin_country=BR|MX|CO|AR|PT&sort_by=popularity.desc", 6)]});
 }
 function allView(type, opt){
   const src0 = opt ? opt.sources.map(s => s.x) : allSources(type);
@@ -1448,12 +1449,13 @@ function allView(type, opt){
     if (mine !== token || !alive()) return;
     items.push(...kept);
     const shown = active() ? draw() : (put < kept.length && grid.append(...kept.slice(put).map(m => poster(m, m.type || type))), items.length);
-    empty = kept.length ? 0 : empty + 1; busy = false;
+    empty = kept.length >= 3 ? 0 : empty + 1; busy = false;
     const left = srcs.some(s => !s.done);
     saveSnap(sig, {genre:gsel, items:items.slice(), seen:[...seen], srcs:srcs.map(s => ({...s}))});
     status.textContent = !left ? (items.length ? (shown ? "Você chegou ao fim." : "Nenhum título com esses filtros.") : "Nada encontrado.") : (shown ? "" : "Nenhum título ainda com esses filtros…");
     if (!left) return io.disconnect();
-    if (empty >= 5){ status.textContent = "Nada novo nas últimas buscas."; more.textContent = "Procurar mais"; more.hidden = false; return; }
+    // no fim das listas quase nada passa no filtro: em vez de ficar verificando sem parar (e mexendo a tela), para e oferece o botão
+    if (empty >= 3){ status.textContent = "Quase nada novo nas últimas buscas."; more.textContent = "Procurar mais"; more.hidden = false; return; }
     kick();
   }
   const T = opt ? opt.title : type === "movie" ? "Todos os Filmes" : "Todas as Séries";
@@ -2988,7 +2990,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.72";
+const VERSION = "1.73";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4014,6 +4016,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 
