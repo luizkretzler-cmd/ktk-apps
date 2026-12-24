@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.68">
+<meta name="ktk-version" content="1.69">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1315,7 +1315,7 @@ function tvLink(){
   const a = addons.find(a => a.url === TV_ADDON); const c = a?.manifest?.catalogs?.find(c => c.type === "tv");
   const n = addons.find(a => a.url === NOV_ADDON); const nc = n?.manifest?.catalogs?.[0];
   return [...(a && c ? [["TV ao vivo", link("catalogo", a.url, "tv", c.id, "", "", "TV ao vivo"), "📺"]] : []),
-          ...(n && nc ? [["Novelas", link("catalogo", n.url, nc.type, nc.id, "", "", "Novelas dubladas"), "💞"]] : [])];
+          ...(n && nc || novSources().length ? [["Novelas", "#/novelas", "💞"]] : [])];
 }
 const catalogHref = it => it.href || link("catalogo", it.x.a.url, it.x.c.type, it.x.c.id, it.genre || "", it.sort ? "rating" : "", it.title);
 /* Populares, Lançamentos, Melhores de todos os tempos (por nota, da maior para a menor) + demais catálogos dos addons */
@@ -1351,27 +1351,47 @@ function allCats(){
     return {title: type==="movie" ? "Todos os Filmes" : "Todas as Séries", x, href:"#/todos/" + type, ic: type==="movie" ? "🎬" : "🎞️"};
   }).filter(Boolean);
 }
-function allView(type){
-  const src0 = allSources(type);
+/* aba Novelas: procura em TODOS os addons instalados os catálogos de novela (pelo nome do catálogo
+   ou por um gênero "Novela"/"Soap" que o catálogo ofereça) e junta tudo numa lista só */
+const NOV_RX = /novela|soap|turca|turkish|dizi/i;
+function novSources(){
+  const out = [];
+  catalogs().forEach(x => {
+    if (!["series","movie"].includes(x.c.type) || isYear(x)) return;
+    const req = required(x.c), g = extras(x.c).find(e => e.name === "genre");
+    if (NOV_RX.test((x.c.name || "") + " " + (x.c.id || ""))){
+      if (req.every(n => n === "genre") && (!req.length ? true : !!g?.options?.length)) out.push({x, fixed: req.length ? {genre:g.options[0]} : {}});
+      return;
+    }
+    if (req.some(n => n !== "genre")) return;
+    (g?.options || []).filter(o => /^(tele)?novelas?$|^soap( opera)?$|novela/i.test(o)).forEach(o => out.push({x, fixed:{genre:o}}));
+  });
+  return out;
+}
+function novelasView(){ return allView("series", {sources: novSources(), title: "Novelas"}); }
+function allView(type, opt){
+  const src0 = opt ? opt.sources.map(s => s.x) : allSources(type);
+  if (opt && !src0.length) return $app.append(h("h2",{className:"ttl"}, opt.title), msg("Nenhum addon instalado tem catálogo de novelas."));
   if (!src0.length) return $app.append(msg("Nenhum addon instalado tem catálogo de " + (type === "movie" ? "filmes" : "séries") + "."));
   const my = renderId, alive = () => my === renderId;
   const grid = h("div",{className:"grid"}), status = msg(""), end = h("div",{className:"sentinel"});
   const more = h("button",{type:"button", hidden:true, onclick:()=>{ empty = 0; load(); }},"Carregar mais");
   const sv = loadF(), f = {year:sv.year || "", rate:sv.rate || "", sort:sv.sort || ""}, active = () => f.year || f.rate || f.sort;
   // gêneros: todos os que algum addon oferece (o catálogo que não tem aquele gênero fica de fora quando ele é escolhido)
-  const gset = new Map(); src0.forEach(x => (extras(x.c).find(e => e.name === "genre")?.options || []).forEach(o => { if (!/^\d{4}$/.test(o)) gset.set(o.toLowerCase(), gset.get(o.toLowerCase()) || o); }));
+  const gset = new Map(); if (!opt) src0.forEach(x => (extras(x.c).find(e => e.name === "genre")?.options || []).forEach(o => { if (!/^\d{4}$/.test(o)) gset.set(o.toLowerCase(), gset.get(o.toLowerCase()) || o); }));
   let gsel = [...gset.values()].includes(sv.genre) ? sv.genre : "", srcs = [], token = 0, busy = false, empty = 0;
   const seen = new Set(), items = [];
-  const keep = () => saveF({genre:gsel, ...f}), sig = src0.map(x => x.a.url + "|" + x.c.id).join(" ");
+  const keep = () => saveF({genre:gsel, ...f}), sig = (opt ? "nov " : "") + (opt ? opt.sources.map(s => s.x.a.url + "|" + s.x.c.id + "|" + (s.fixed.genre || "")) : src0.map(x => x.a.url + "|" + x.c.id)).join(" ");
   const nk = m => (m.name || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "") + "|" + String(m.releaseInfo || m.year || "").slice(0, 4);
   const reset = () => {
     token++; busy = false; empty = 0; seen.clear(); items.length = 0; grid.replaceChildren(); more.hidden = true;
-    srcs = src0.filter(x => { const g = extras(x.c).find(e => e.name === "genre");
+    srcs = opt ? opt.sources.map(o => ({x:o.x, fixed:o.fixed, skip:0, done:false, paged:extras(o.x.c).some(e => e.name === "skip")}))
+      : src0.filter(x => { const g = extras(x.c).find(e => e.name === "genre");
         if (gsel) return (g?.options || []).some(o => o.toLowerCase() === gsel.toLowerCase());
         return !g?.isRequired; })
       .map(x => ({x, skip:0, done:false, paged:extras(x.c).some(e => e.name === "skip")}));
   };
-  const draw = () => { const r = applyFilters(items.slice(), f); grid.replaceChildren(...r.map(m => poster(m, type))); return r.length; };
+  const draw = () => { const r = applyFilters(items.slice(), f); grid.replaceChildren(...r.map(m => poster(m, m.type || type))); return r.length; };
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && !busy && more.hidden && srcs.some(s => !s.done)) load(); }, {rootMargin:"0px 0px 700px 0px"});
   const kick = () => { io.unobserve(end); io.observe(end); };
   cleanup.push(() => { token++; io.disconnect(); });
@@ -1382,11 +1402,11 @@ function allView(type){
     // uma página de cada catálogo, em paralelo; depois intercala (1º de cada, 2º de cada…) para misturar os addons
     const pages = await Promise.all(srcs.map(async s => {
       if (s.done) return [];
-      const extra = {}; if (gsel){ const g = extras(s.x.c).find(e => e.name === "genre"); extra.genre = g.options.find(o => o.toLowerCase() === gsel.toLowerCase()); } if (s.skip) extra.skip = s.skip;
+      const extra = {...(s.fixed || {})}; if (gsel){ const g = extras(s.x.c).find(e => e.name === "genre"); extra.genre = g.options.find(o => o.toLowerCase() === gsel.toLowerCase()); } if (s.skip) extra.skip = s.skip;
       try{
-        const metas = (await raceT(getJSON(resUrl(s.x.a, "catalog", type, s.x.c.id, extra)), 15000)).metas || [];
+        const metas = (await raceT(getJSON(resUrl(s.x.a, "catalog", s.x.c.type, s.x.c.id, extra)), 15000)).metas || [];
         s.skip += metas.length; if (!s.paged || !metas.length) s.done = true;
-        return metas.filter(m => m.id && m.name);
+        return metas.filter(m => m.id && m.name).map(m => ({...m, type: m.type || s.x.c.type}));
       }catch{ s.done = true; return []; }
     }));
     if (mine !== token || !alive()) return;
@@ -1397,11 +1417,11 @@ function allView(type){
     let put = 0; // títulos já colocados na tela durante a verificação
     const kept = await applyAvail(fresh, type, () => mine === token && alive(), (part, d, t) => {
       if (filtering()) status.textContent = "Verificando fontes… " + d + " de " + t;
-      if (!active() && part.length){ grid.append(...part.map(m => poster(m, type))); put += part.length; }
+      if (!active() && part.length){ grid.append(...part.map(m => poster(m, m.type || type))); put += part.length; }
     });
     if (mine !== token || !alive()) return;
     items.push(...kept);
-    const shown = active() ? draw() : (put < kept.length && grid.append(...kept.slice(put).map(m => poster(m, type))), items.length);
+    const shown = active() ? draw() : (put < kept.length && grid.append(...kept.slice(put).map(m => poster(m, m.type || type))), items.length);
     empty = kept.length ? 0 : empty + 1; busy = false;
     const left = srcs.some(s => !s.done);
     saveSnap(sig, {genre:gsel, items:items.slice(), seen:[...seen], srcs:srcs.map(s => ({...s}))});
@@ -1410,7 +1430,7 @@ function allView(type){
     if (empty >= 5){ status.textContent = "Nada novo nas últimas buscas."; more.textContent = "Procurar mais"; more.hidden = false; return; }
     kick();
   }
-  const T = type === "movie" ? "Todos os Filmes" : "Todas as Séries";
+  const T = opt ? opt.title : type === "movie" ? "Todos os Filmes" : "Todas as Séries";
   const ttl = h("span",{}, T, gsel ? h("small",{}, " · " + gLabel(gsel)) : "");
   const names = [...new Set(src0.map(x => x.a.manifest.name))];
   $app.append(h("h2",{className:"ttl"}, ttl), h("p",{className:"muted allsrc"}, "Juntando " + src0.length + " catálogo(s) de " + names.length + " addon(s): " + names.join(", ")), filterBar());
@@ -2938,7 +2958,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.68";
+const VERSION = "1.69";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3861,6 +3881,7 @@ function render(){
   if (p[0]==="item") itemView(p[1],p[2],p[3]);
   else if (p[0]==="catalogo") catalogView(p[1],p[2],p[3],p[4],p[5],p[6]);
   else if (p[0]==="todos") allView(p[1] === "series" ? "series" : "movie");
+  else if (p[0]==="novelas") novelasView();
   else if (p[0]==="busca") searchView(p[1]||"");
   else if (p[0]==="biblioteca") libraryView(p[1]);
   else if (p[0]==="calendario") calendarView();
@@ -3900,6 +3921,7 @@ function routeLabel(hs){
   if (!p[0]) return "Início";
   if (p[0] === "catalogo") return p.filter(Boolean).pop() || "Catálogo";
   if (p[0] === "todos") return p[1] === "series" ? "Todas as Séries" : "Todos os Filmes";
+  if (p[0] === "novelas") return "Novelas";
   return ({busca:"Busca", biblioteca:"Biblioteca", downloads:"Downloads", calendario:"Calendário", addons:"Addons", config:"Configurações", item:"Voltar"})[p[0]] || "Voltar";
 }
 const $back = document.getElementById("backbtn");
@@ -3962,6 +3984,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 

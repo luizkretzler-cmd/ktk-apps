@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.68",
+      "version": "1.69",
       "file": "cineleve/cineleve.html",
-      "sha256": "eac6dfa7e235db5946db6e0e68f07f0a44eecfab4d0760232ba64230e9a763b7",
-      "bytes": 312491,
+      "sha256": "3efa84133ed2496857c62f207b8c1812535d8de4b2013bac6e05649d99d65b4d",
+      "bytes": 314091,
       "date": "2026-12-24",
-      "notes": "Corrige: filmes e séries voltam a continuar de onde você parou (ao sair, o app estava gravando a posição zero por cima). Capítulos de novelas do YouTube agora também guardam onde parou"
+      "notes": "Aba Novelas agora junta as novelas de todos os addons instalados (catálogos de novela e gênero Novela/Soap), além das turcas dubladas"
     },
     "kttube": {
       "name": "KtTube",
