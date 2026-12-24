@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.73">
+<meta name="ktk-version" content="1.74">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1388,7 +1388,10 @@ const tmNovSrc = (label, query, maxPages) => ({
   }
 });
 function novelasView(){
-  return allView("series", {title: "Novelas", sources: [...novSources(),
+  // as listas de novelas brasileiras, turcas e latinas agora vêm prontas do addon Novelas (KtK) (mais rápido que buscar no TMDB na hora);
+  // se o addon não estiver instalado, busca no TMDB como antes
+  const src = novSources(), temKtk = src.some(x => x.x.a.url === NOV_ADDON && x.x.c.id !== "novelas");
+  return allView("series", {title: "Novelas", sources: temKtk ? src : [...src,
     tmNovSrc("Novelas turcas", "with_origin_country=TR&with_genres=18&sort_by=popularity.desc&vote_count.gte=5", 8),
     tmNovSrc("Novelas do Brasil e América Latina", "with_genres=10766&with_origin_country=BR|MX|CO|AR|PT&sort_by=popularity.desc", 6)]});
 }
@@ -2990,7 +2993,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.73";
+const VERSION = "1.74";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4003,6 +4006,9 @@ addEventListener("hashchange", render);
     store.set("novelas_v1", 1);
     if (!addons.some(a => a.url === NOV_ADDON)) install(NOV_ADDON).then(() => { render(); toast("💞 Nova categoria: Novelas dubladas"); }).catch(() => store.set("novelas_v1", 0));
   }
+  // addon Novelas: mantém a lista de catálogos em dia (ganhou brasileiras, turcas e latinas)
+  if (addons.some(a => a.url === NOV_ADDON) && Date.now() - store.get("novman1_t", 0) > 6*3600e3)
+    install(NOV_ADDON).then(() => { store.set("novman1_t", Date.now()); render(); }).catch(() => {});
   // pedido do KtK: a lista "Turcas" passa a se chamar "Novelas" (uma vez)
   if (!store.get("ren_turcas", 0)){ const ls = getLists(); let ch = false; ls.forEach(l => { if (/^turcas$/i.test((l.name || "").trim())){ l.name = "Novelas"; ch = true; } }); if (ch) store.set("lists", ls); store.set("ren_turcas", 1); }
   // TV aberta: troca o endereço antigo (jsDelivr) pelo novo e mantém a lista de canais em dia
@@ -4016,6 +4022,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 

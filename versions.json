@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.73",
+      "version": "1.74",
       "file": "cineleve/cineleve.html",
-      "sha256": "ee82791f020d1ffe52876d435cb4ca88e875c180f4c67128588d5a572074874a",
-      "bytes": 317023,
+      "sha256": "14c02a48a101c311665f63edf88acaf7bd430d448a29f2ae08b24265bb9834a4",
+      "bytes": 317635,
       "date": "2026-12-24",
-      "notes": "Fim das listas com Somente com fonte: depois de algumas buscas com quase nada novo, para de verificar e mostra o botão Procurar mais (a tela não fica mais mexendo)"
+      "notes": "Addon Novelas ganhou listas de novelas brasileiras (422), turcas (298) e mexicanas/latinas (272); a aba Novelas carrega bem mais rápido"
     },
     "kttube": {
       "name": "KtTube",
