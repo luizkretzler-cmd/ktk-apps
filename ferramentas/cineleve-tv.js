@@ -166,6 +166,11 @@
       // aqui a distância vertical pesa mais (fica o mais perto possível da mesma altura)
       hits.forEach(function (x) { var t = x[1]; x[1] = x[2]; x[2] = t; });
     }
+    if ((dir === "ArrowLeft" || dir === "ArrowRight") && cur.closest) {
+      // ⬅️➡️ dentro de uma grade de pôsteres: fica na grade enquanto houver item dela daquele lado
+      var gr = cur.closest(".grid");
+      if (gr) { var hg = hits.filter(function (x) { return gr.contains(x[0]); }); if (hg.length) hits = hg; }
+    }
     if (dir === "ArrowUp" || dir === "ArrowDown") {
       // ⬆️⬇️ dos filmes: pula o "Ver tudo" e o topo enquanto houver filme/botão do conteúdo naquela direção
       var isMore = function (e) { return !!(e.closest && e.closest("section > h2")); };

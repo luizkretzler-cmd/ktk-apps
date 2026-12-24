@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.63">
+<meta name="ktk-version" content="1.65">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -433,6 +433,7 @@ html.tv nav a[data-tab="downloads"],html.tv .dlbtn,html.tv .dlmk,html.tv .dlseas
 .poster.msel.on .selck{background:rgb(var(--ar));border-color:rgb(var(--ar));color:#111}
 html.tv .poster.msel:focus .img{outline-color:#fff}
 .dlselbar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 24px;padding:12px 14px;border-radius:14px;background:rgba(20,22,28,.96);border:1px solid rgba(var(--ar),.45);box-shadow:0 16px 40px rgba(0,0,0,.5)}
+html.tv .dlselbar.tvbar{position:static;margin:8px 0 4px}
 .dlselinfo{flex:1;min-width:180px;font-size:14px}
 .dlseldel.sure{background:#d33;border-color:#d33;color:#fff}
 @media(min-width:900px){.dlselbar{bottom:16px}}
@@ -1393,10 +1394,14 @@ function allView(type){
     for (let i = 0, n = Math.max(0, ...pages.map(p => p.length)); i < n; i++) pages.forEach(p => { if (p[i]) mixed.push(p[i]); });
     const fresh = mixed.filter(m => { const a = m.id, b = nk(m); if (seen.has(a) || seen.has(b)) return false; seen.add(a); seen.add(b); return true; })
       .map(m => ({...m, type: m.type || type}));
-    const kept = await applyAvail(fresh, type, () => mine === token && alive());
+    let put = 0; // títulos já colocados na tela durante a verificação
+    const kept = await applyAvail(fresh, type, () => mine === token && alive(), (part, d, t) => {
+      if (filtering()) status.textContent = "Verificando fontes… " + d + " de " + t;
+      if (!active() && part.length){ grid.append(...part.map(m => poster(m, type))); put += part.length; }
+    });
     if (mine !== token || !alive()) return;
     items.push(...kept);
-    const shown = active() ? draw() : (grid.append(...kept.map(m => poster(m, type))), items.length);
+    const shown = active() ? draw() : (put < kept.length && grid.append(...kept.slice(put).map(m => poster(m, type))), items.length);
     empty = kept.length ? 0 : empty + 1; busy = false;
     const left = srcs.some(s => !s.done);
     saveSnap(sig, {genre:gsel, items:items.slice(), seen:[...seen], srcs:srcs.map(s => ({...s}))});
@@ -1474,7 +1479,7 @@ async function availability(m, type, alive){
       if (/^tt\d+$/.test(m.id)) vid = m.id + ":1:1";
       else for (const a of addons.filter(a => supports(a,"meta",type,m.id))){
         try{
-          const v = ((await getJSON(resUrl(a,"meta",type,m.id), {bg:true})).meta?.videos || []).find(v => v.id && v.season !== 0);
+          const v = ((await raceT(getJSON(resUrl(a,"meta",type,m.id), {bg:true}), 9000)).meta?.videos || []).find(v => v.id && v.season !== 0);
           if (v){ vid = v.id; break; }
         }catch{ failed = true; }
       }
@@ -1502,13 +1507,17 @@ async function availability(m, type, alive){
   } finally { release(); }
 }
 /* devolve só os títulos que passam nos filtros, mantendo a ordem */
-async function applyAvail(metas, type, alive){
+/* onPart(parte, feitos, total): entrega os aprovados aos poucos, na ordem, assim a tela não fica parada em
+   "Verificando fontes…" esperando a leva inteira; cada título tem no máximo 15 s (depois aparece mesmo sem saber) */
+async function applyAvail(metas, type, alive, onPart){
   if (!filtering()) return metas;
-  const ok = await Promise.all(metas.map(async m => {
-    const r = await availability(m, m.type || type, alive);
-    return (!filters.src || r.src) && (!filters.dub || r.dub);
+  const res = new Array(metas.length); let ptr = 0, done = 0;
+  const flush = () => { const part = []; while (ptr < metas.length && res[ptr] !== undefined){ if (res[ptr]) part.push(metas[ptr]); ptr++; } if (onPart && alive()) onPart(part, done, metas.length); };
+  await Promise.all(metas.map(async (m, i) => {
+    let r; try{ r = await raceT(availability(m, m.type || type, alive), 15000); }catch{ r = {src:true, dub:true, unk:true}; }
+    res[i] = ((!filters.src || r.src) && (!filters.dub || r.dub)) ? 1 : 0; done++; flush();
   }));
-  return metas.filter((_,i) => ok[i]);
+  return metas.filter((_,i) => res[i]);
 }
 function filterBar(){
   const btn = (key, text) => h("button",{type:"button", ariaPressed:String(filters[key]), onclick:()=>{
@@ -1696,11 +1705,15 @@ function catalogView(url, type, id, pre, srt, title){
       if (mine !== token || !alive()) return;
       const fresh = metas.filter(m => m.id && !seen.has(m.id) && seen.add(m.id));
       skip += metas.length;
-      const kept = await applyAvail(fresh.map(m => ({...m, type:m.type || type})), type, () => mine === token && alive());
+      let put = 0;
+      const kept = await applyAvail(fresh.map(m => ({...m, type:m.type || type})), type, () => mine === token && alive(), (part, d, t) => {
+        if (filtering()) status.textContent = "Verificando fontes… " + d + " de " + t;
+        if (!active() && part.length){ grid.append(...part.map(m => poster(m,type))); put += part.length; }
+      });
       if (mine !== token || !alive()) return;
       items.push(...kept);
       let shown;
-      if (active()) shown = draw(); else { grid.append(...kept.map(m => poster(m,type))); shown = items.length; }
+      if (active()) shown = draw(); else { if (put < kept.length) grid.append(...kept.slice(put).map(m => poster(m,type))); shown = items.length; }
       hasMore = !!(paged && fresh.length);
       empty = kept.length ? 0 : empty + 1;
       busy = false;
@@ -2589,7 +2602,7 @@ function libraryView(key){
         c, h("p",{}, m.name || "Sem título"));
     }));
     function setMan(on){ man = on; sel.clear(); bar.hidden = !on; manB.hidden = on; drawGrid(); paintBar();
-      if (IS_TV) setTimeout(() => (on ? grid.querySelector("button") : manB)?.focus(), 30); }
+      if (IS_TV) setTimeout(() => (on ? allB : manB)?.focus(), 30); }
     allB.onclick = () => { if (sel.size === items.length) sel.clear(); else items.forEach(m => sel.add(keyOf(m))); drawGrid(); paintBar(); };
     delB.onclick = () => {
       if (!sel.size) return;
@@ -2599,7 +2612,9 @@ function libraryView(key){
       setItems(cur.id, listItems(cur.id).filter(m => !sel.has(keyOf(m))));
       toast(n + (n > 1 ? " títulos removidos de " : " título removido de ") + cur.name); render();
     };
-    $app.append(h("div",{className:"actions"}, manB), h("br"), grid, bar);
+    // TV: a barra fica em cima da lista (fixa embaixo, o controle não alcançava "Marcar todos")
+    if (IS_TV){ bar.classList.add("tvbar"); $app.append(h("div",{className:"actions"}, manB), bar, h("br"), grid); }
+    else $app.append(h("div",{className:"actions"}, manB), h("br"), grid, bar);
     drawGrid(); backScroll();
   } else $app.append(h("br"),
     msg(cur.id==="library" ? "Sua biblioteca está vazia. Toque no + de um título para salvar."
@@ -2876,7 +2891,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.63";
+const VERSION = "1.65";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4009,6 +4024,9 @@ addEventListener("hashchange", render);
 
 
 
+
+
+
 <!--ktk-tv--><script>
 /* Navegação por controle remoto (setas) para o Cineleve na TV */
 (function () {
@@ -4177,6 +4195,11 @@ addEventListener("hashchange", render);
       });
       // aqui a distância vertical pesa mais (fica o mais perto possível da mesma altura)
       hits.forEach(function (x) { var t = x[1]; x[1] = x[2]; x[2] = t; });
+    }
+    if ((dir === "ArrowLeft" || dir === "ArrowRight") && cur.closest) {
+      // ⬅️➡️ dentro de uma grade de pôsteres: fica na grade enquanto houver item dela daquele lado
+      var gr = cur.closest(".grid");
+      if (gr) { var hg = hits.filter(function (x) { return gr.contains(x[0]); }); if (hg.length) hits = hg; }
     }
     if (dir === "ArrowUp" || dir === "ArrowDown") {
       // ⬆️⬇️ dos filmes: pula o "Ver tudo" e o topo enquanto houver filme/botão do conteúdo naquela direção

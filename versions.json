@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.63",
+      "version": "1.65",
       "file": "cineleve/cineleve.html",
-      "sha256": "e9b4e88d4842c9c567b72ac9c95f665b92bb862040b2a2bee16a96db4db1c371",
-      "bytes": 306932,
+      "sha256": "801582b5f011257d165f7f0f25765f5e3dbadc4d63267afccd6cb7f35a362e45",
+      "bytes": 308732,
       "date": "2026-12-24",
-      "notes": "TV mais rápida: as fileiras fora da tela não são mais desenhadas nem calculadas a cada aperto do controle (cerca de 60% menos trabalho de tela por tecla)"
+      "notes": "Somente com fonte: os títulos aparecem aos poucos enquanto verifica (com contador), e um addon travado não segura mais a lista; na TV, a barra Marcar todos/Remover das listas fica em cima e o controle alcança"
     },
     "kttube": {
       "name": "KtTube",
