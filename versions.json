@@ -5,10 +5,10 @@
       "name": "Cineleve",
       "version": "1.62",
       "file": "cineleve/cineleve.html",
-      "sha256": "6ddb18b79d056366dd7c52f318007256678ce6432574356677a35d44d93d24f1",
-      "bytes": 305185,
-      "date": "2026-12-23",
-      "notes": "Filtros ficam salvos em Filmes, Séries e TV; ao voltar de um título a lista continua no mesmo ponto"
+      "sha256": "a1424896b5673da111af40d3a3d86cb34e15bc543609560d44329f79b6c93739",
+      "bytes": 306045,
+      "date": "2026-12-24",
+      "notes": "Nova categoria Novelas: 8 novelas turcas dubladas e completas (Amor Sem Fim, Ezel, Mãe, Será Isso Amor?, A Filha do Embaixador e mais), dos canais oficiais no YouTube"
     },
     "kttube": {
       "name": "KtTube",
