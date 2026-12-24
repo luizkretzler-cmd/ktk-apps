@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.65">
+<meta name="ktk-version" content="1.66">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -2742,30 +2742,50 @@ function pairKey(code){
   })());
   return pairKeys.get(c);
 }
+/* vários servidores ntfy públicos: manda pra todos e escuta todos (se um bloquear ou cair, os outros entregam) */
+const NTFYS = [NTFY, "https://ntfy.adminforge.de/", "https://ntfy.hostux.net/", "https://ntfy.envs.net/"];
+async function zip(u8, on){ // gzip/gunzip quando o aparelho suporta (links grandes, ex.: MediaFusion, cabem na mensagem)
+  const S = on ? window.CompressionStream : window.DecompressionStream; if (!S) return null;
+  return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new S("gzip"))).arrayBuffer());
+}
 async function pairSend(code, obj){
   const {topic, key} = await pairKey(code), iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, new TextEncoder().encode(JSON.stringify(obj))));
-  const r = await fetch(NTFY + topic, {method:"POST", body:b64e(iv) + "." + b64e(ct)});
-  if (r.status === 429) throw new Error("O servidor gratuito de envio atingiu o limite de hoje. Tente mais tarde ou cole o link do addon.");
-  if (!r.ok) throw new Error("Falha ao enviar (" + r.status + ")");
+  let data = new TextEncoder().encode(JSON.stringify(obj)), pre = "";
+  try{ const z = await zip(data, true); if (z && z.length < data.length){ data = z; pre = "z."; } }catch{}
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, data));
+  const body = pre + b64e(iv) + "." + b64e(ct);
+  const res = await Promise.allSettled(NTFYS.map(base => raceT(fetch(base + topic, {method:"POST", body}), 12000)));
+  if (res.some(r => r.status === "fulfilled" && r.value.ok)) return;
+  const st = res.find(r => r.status === "fulfilled")?.value?.status;
+  if (st === 429) throw new Error("Os servidores gratuitos de envio atingiram o limite de hoje. Tente mais tarde ou cole o link do addon.");
+  throw new Error(st ? "Falha ao enviar (" + st + ")" : "Sem conexão com o servidor de envio. Tente de novo.");
 }
 function pairListen(code, onMsg){
-  let stop = false, since = Math.floor(Date.now() / 1000) - 5; const seen = new Set();
-  (async () => {
+  let stop = false; const seen = new Set(), t0 = Math.floor(Date.now() / 1000) - 5;
+  NTFYS.forEach((base, i) => { let since = t0; (async () => {
+    await new Promise(r => setTimeout(r, i * 400));
     while (!stop){
       try{
         const {topic, key} = await pairKey(code);
-        const txt = await (await fetch(NTFY + topic + "/json?poll=1&since=" + since, {cache:"no-store"})).text();
+        const txt = await (await raceT(fetch(base + topic + "/json?poll=1&since=" + since, {cache:"no-store"}), 12000)).text();
         for (const line of txt.split("\n")){
           if (!line.trim() || stop) continue;
-          const m = JSON.parse(line); if (m.event !== "message" || seen.has(m.id)) continue;
-          seen.add(m.id); since = Math.max(since, m.time);
-          try{ const [iv, ct] = m.message.split("."); const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:b64d(iv)}, key, b64d(ct)); await onMsg(JSON.parse(new TextDecoder().decode(pt))); }catch{}
+          const m = JSON.parse(line); if (m.event !== "message") continue;
+          since = Math.max(since, m.time);
+          if (seen.has(m.message)) continue; // a mesma mensagem chega por mais de um servidor
+          seen.add(m.message);
+          try{
+            let txt2 = m.message, z = false; if (txt2.startsWith("z.")){ z = true; txt2 = txt2.slice(2); }
+            const [iv, ct] = txt2.split(".");
+            let pt = new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM", iv:b64d(iv)}, key, b64d(ct)));
+            if (z) pt = await zip(pt, false);
+            await onMsg(JSON.parse(new TextDecoder().decode(pt)));
+          }catch{}
         }
       }catch{}
       await new Promise(r => setTimeout(r, 2500));
     }
-  })();
+  })(); });
   return () => { stop = true; };
 }
 let pairRx = null; // {code, stop, log:[]}
@@ -2825,14 +2845,14 @@ function pairPanels(){
     if (!list.length){ toast("Escolha ao menos um addon"); return; }
     sendBtn.disabled = true; st.replaceChildren(h("li",{},"Enviando " + list.length + " addon(s)…"));
     const lots = []; let curLot = [];
-    for (const it of list){ if (curLot.length && JSON.stringify([...curLot, it]).length > 2600){ lots.push(curLot); curLot = []; } curLot.push(it); }
+    for (const it of list){ if (curLot.length && JSON.stringify([...curLot, it]).length > 2000){ lots.push(curLot); curLot = []; } curLot.push(it); }
     if (curLot.length) lots.push(curLot);
     let n = 0; const stopAck = pairListen(code, async msg => { if (msg.t === "ack"){ (msg.lines || [msg.line]).forEach(l => l && st.append(h("li",{}, "🖥️ " + l))); if (++n >= lots.length){ stopAck(); st.append(h("li",{},"Pronto!")); } } });
     setTimeout(stopAck, 90000); cleanup.push(stopAck);
     try{
       for (const lot of lots) await pairSend(code, {t:"addons", list:lot});
       st.append(h("li",{},"📨 Enviado. Aguardando o outro aparelho confirmar…"));
-    }catch(err){ stopAck(); st.append(h("li",{}, "✗ " + (/fetch|network/i.test(String(err.message)) ? "Sem conexão com o servidor de envio. Tente de novo." : (err.message || "Falha ao enviar")))); }
+    }catch(err){ stopAck(); st.append(h("li",{}, "✗ " + (/fetch|network|timeout/i.test(String(err.message)) ? "Sem conexão com o servidor de envio. Tente de novo." : (err.message || "Falha ao enviar")))); }
     sendBtn.disabled = false;
   }},
     h("p",{className:"muted"},"Na TV ou no PC, abra Addons → Receber do celular → Mostrar código. Digite aqui o código e escolha o que mandar."),
@@ -2891,7 +2911,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.65";
+const VERSION = "1.66";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3915,6 +3935,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 

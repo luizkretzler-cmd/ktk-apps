@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.65",
+      "version": "1.66",
       "file": "cineleve/cineleve.html",
-      "sha256": "801582b5f011257d165f7f0f25765f5e3dbadc4d63267afccd6cb7f35a362e45",
-      "bytes": 308732,
+      "sha256": "44d6962b3c865a6b1957144afbda4d4fe52e8779e78dba9a05e66fc0b56824ee",
+      "bytes": 310101,
       "date": "2026-12-24",
-      "notes": "Somente com fonte: os títulos aparecem aos poucos enquanto verifica (com contador), e um addon travado não segura mais a lista; na TV, a barra Marcar todos/Remover das listas fica em cima e o controle alcança"
+      "notes": "Enviar addons do celular para a TV/PC: agora usa 4 servidores ao mesmo tempo (o principal estava bloqueando) e compacta links grandes; atualize o app nos dois aparelhos"
     },
     "kttube": {
       "name": "KtTube",
