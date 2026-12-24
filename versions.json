@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.69",
+      "version": "1.70",
       "file": "cineleve/cineleve.html",
-      "sha256": "3efa84133ed2496857c62f207b8c1812535d8de4b2013bac6e05649d99d65b4d",
-      "bytes": 314091,
+      "sha256": "d6dc89edb2b64bedcd170bf842d59c211c9f02d83e88d192ec0e142ce3d0f941",
+      "bytes": 315783,
       "date": "2026-12-24",
-      "notes": "Aba Novelas agora junta as novelas de todos os addons instalados (catálogos de novela e gênero Novela/Soap), além das turcas dubladas"
+      "notes": "Aba Novelas mais completa: soma as séries turcas e as novelas do Brasil e América Latina pelo TMDB, mesmo quando o addon marca o gênero como Ação ou Drama (ex.: Meu Nome é Farah)"
     },
     "kttube": {
       "name": "KtTube",
