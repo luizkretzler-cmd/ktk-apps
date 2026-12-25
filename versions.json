@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.74",
+      "version": "1.75",
       "file": "cineleve/cineleve.html",
-      "sha256": "14c02a48a101c311665f63edf88acaf7bd430d448a29f2ae08b24265bb9834a4",
-      "bytes": 317635,
-      "date": "2026-12-24",
-      "notes": "Addon Novelas ganhou listas de novelas brasileiras (422), turcas (298) e mexicanas/latinas (272); a aba Novelas carrega bem mais rápido"
+      "sha256": "1a9fa0511375d8f7093c03b402211a7c5a9b0c90eea6088e41129479aaddcc67",
+      "bytes": 319896,
+      "date": "2026-12-25",
+      "notes": "Filmes que travavam no meio: o player agora percebe quando a fonte para de mandar o vídeo, reconecta sozinho no mesmo ponto e, se a fonte não voltar, troca para outra guardando onde parou; HLS com buffer maior"
     },
     "kttube": {
       "name": "KtTube",

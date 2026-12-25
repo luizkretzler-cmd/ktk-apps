@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.74">
+<meta name="ktk-version" content="1.75">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -2433,7 +2433,37 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
     if (v.duration > 0 && last / v.duration > 0.9) markSeen(vid);
   } });
   v.addEventListener("ended", ()=>{ if (dead) return; markSeen(vid); progress(mini, vid, v.duration, v.duration); if (ep?.next) autoNext(type, mini, ep.next); });
-  v.addEventListener("error", () => fail("error"));
+  v.addEventListener("error", () => { if (okStart) recover("erro"); else fail("error"); });
+
+  /* travou no meio: a conexão com a fonte (servidor do addon/debrid) às vezes cai ou para de mandar dados.
+     Antes o vídeo ficava congelado pra sempre; agora o app reconecta na mesma fonte, no mesmo ponto,
+     e se não voltar depois de algumas tentativas troca de fonte guardando onde parou */
+  let recs = 0, lastT = -1, stuckSince = 0, recBusy = false;
+  const recover = why => {
+    if (dead || recBusy) return;
+    if (++recs > 4){
+      if (autoNextSrc && !live){ store.set(pk, v.currentTime || resumeTo); toast("Esta fonte parou de responder, trocando…"); okStart = false; failed = false; fail("error"); }
+      else toast("A fonte parou de mandar o vídeo. Tente outra fonte.");
+      return;
+    }
+    recBusy = true; const t = v.currentTime;
+    toast(live ? "Sinal travou, reconectando…" : "Travou, reconectando no mesmo ponto…");
+    if (hls){
+      if (why === "media") hls.recoverMediaError(); else hls.startLoad(live ? -1 : t);
+      setTimeout(() => { recBusy = false; }, 6000);
+    } else {
+      const back = () => { v.removeEventListener("loadedmetadata", back); if (!live && t > 1) try{ v.currentTime = t; }catch{} v.play().catch(()=>{}); recBusy = false; };
+      v.addEventListener("loadedmetadata", back); v.src = s.url; v.load();
+      setTimeout(() => { recBusy = false; }, 15000);
+    }
+  };
+  const watchT = setInterval(() => {
+    if (dead || !okStart || v.paused || v.ended || v.seeking){ stuckSince = 0; lastT = v.currentTime; return; }
+    if (v.currentTime !== lastT){ lastT = v.currentTime; stuckSince = 0; if (recs && v.currentTime > 0) recs = Math.max(0, recs - 0.05); return; }
+    if (!stuckSince) stuckSince = Date.now();
+    if (Date.now() - stuckSince > 12000){ stuckSince = 0; recover("parado"); }
+  }, 2000);
+  cleanup.push(() => clearInterval(watchT));
 
   /* controles extras */
   const skip = d => { v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + d)); };
@@ -2469,8 +2499,13 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
     loadHls().then(() => {
       if (dead) return;
       if (window.Hls?.isSupported()){
-        hls = new Hls(resumeTo > 10 ? {startPosition: resumeTo} : {}); hls.loadSource(s.url); hls.attachMedia(v);
-        hls.on(Hls.Events.ERROR, (_,d)=>{ if (d.fatal) fail("error"); });
+        // buffer maior e mais tentativas: segura melhor quando a internet ou a fonte oscila
+        hls = new Hls({...(resumeTo > 10 ? {startPosition: resumeTo} : {}), maxBufferLength: 60, maxMaxBufferLength: 120, backBufferLength: 30,
+          fragLoadingMaxRetry: 6, manifestLoadingMaxRetry: 4, levelLoadingMaxRetry: 4, fragLoadingRetryDelay: 1000});
+        hls.loadSource(s.url); hls.attachMedia(v);
+        hls.on(Hls.Events.ERROR, (_,d)=>{ if (!d.fatal) return;
+          if (!okStart) return fail("error");
+          recover(d.type === Hls.ErrorTypes.MEDIA_ERROR ? "media" : "rede"); });
         hls.on(Hls.Events.LEVEL_LOADED, (_,d)=>{ if (d.details?.live) setLive(); });
         const fa = () => fillAud(hls.audioTracks.map(t => t.name || t.lang || "Faixa"), hls.audioTrack, i => { hls.audioTrack = i; });
         hls.on(Hls.Events.MANIFEST_PARSED, fa); hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, fa);
@@ -2993,7 +3028,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.74";
+const VERSION = "1.75";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4022,6 +4057,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 
