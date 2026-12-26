@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KtTube - Servidor no PC (v2.2)
+KtTube - Servidor no PC (v2.3)
 O app KtTube (celular, TV ou PC) pede, este programa baixa com o yt-dlp
 usando a internet da sua casa e entrega o arquivo.
 
@@ -12,7 +12,7 @@ Uso manual:     pip install -U yt-dlp imageio-ffmpeg
 import atexit, json, os, re, shutil, socket, sys, tempfile, threading, time, uuid, urllib.parse, urllib.request
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "2.2"
+VERSION = "2.3"
 PORT = 8765
 
 try:
@@ -43,6 +43,23 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 BASE = {"quiet": True, "no_warnings": True, "noplaylist": True}
 if FFMPEG:
     BASE["ffmpeg_location"] = FFMPEG
+
+# Desde o fim de 2025 o YouTube exige um "motor de JavaScript" pro yt-dlp conseguir as músicas.
+# Usa o que tiver: deno (instalado pelo pip no PC), node ou quickjs (TV box / Termux).
+JS = {}
+try:
+    import deno as _deno
+    _d = _deno.find_deno_bin()
+    if _d and os.path.exists(_d):
+        JS["deno"] = {"path": _d}
+except Exception:
+    pass
+for _nome, _exe in (("deno", "deno"), ("node", "node"), ("quickjs", "qjs")):
+    if _nome not in JS and shutil.which(_exe):
+        JS[_nome] = {"path": shutil.which(_exe)}
+if JS:
+    BASE["js_runtimes"] = JS
+    BASE["remote_components"] = ["ejs:github"]   # baixa o "resolvedor" do YouTube se o pacote yt-dlp-ejs faltar
 
 
 def clean(s):
@@ -323,7 +340,7 @@ class H(BaseHTTPRequestHandler):
                         return self.wfile.write(b)
                 return self.json({"ok": True, "msg": "Servidor KtTube rodando. Abra o app KtTube."})
             if u.path == "/api/status":
-                return self.json({"ok": True, "app": "kttube-pc", "version": VERSION, "ffmpeg": bool(FFMPEG),
+                return self.json({"ok": True, "app": "kttube-pc", "version": VERSION, "ffmpeg": bool(FFMPEG), "js": list(JS),
                                   "ytdlp": yt_dlp.version.__version__, "pc": socket.gethostname(),
                                   "local": self.local(), "home": pasta_padrao() if self.local() else "", "sep": os.sep})
             if u.path == "/api/resolve":
@@ -413,6 +430,7 @@ if __name__ == "__main__":
             print(f"   Fora de casa (Tailscale) http://{ts}:{PORT}   <- funciona em casa E no 4G")
         print("\n   No app: ⚙️ -> 'Seu PC como servidor' -> cole o endereço acima")
     print(f"\n   ffmpeg: {'OK' if FFMPEG else 'NÃO encontrado (sem MP3 e qualidade limitada)'}   |   yt-dlp {yt_dlp.version.__version__}")
+    print(f"   JavaScript: {', '.join(JS) if JS else 'NENHUM (o YouTube pode recusar: instale o deno ou o node)'}")
     print("   Deixe esta janela aberta. Ctrl+C pra fechar.\n")
     try:
         srv.serve_forever()

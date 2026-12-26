@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "4.2",
+      "version": "4.3",
       "file": "kttube/kttube.html",
-      "sha256": "55afe9492fcd0ffd21e090361d31334ff0e1298cf09c105175ec2c4bde48cb72",
-      "bytes": 267279,
-      "date": "2026-12-16",
-      "notes": ""
+      "sha256": "fa4c3fb1d2c0c129f3039e28bf2ab9d45c7c91c0747947b9c172b348888b5efc",
+      "bytes": 267378,
+      "date": "2026-12-26",
+      "notes": "Servidor lento (TV box) não segura mais a música: depois de 15 s toca pelo YouTube"
     },
     "ktturnos": {
       "name": "KtTurnos",

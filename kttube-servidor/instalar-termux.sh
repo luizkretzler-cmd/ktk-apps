@@ -16,10 +16,10 @@ echo ""
 echo "[1/4] Atualizando o Termux (essa é a parte mais demorada)..."
 # precisa atualizar TUDO antes (senão o ffmpeg reclama de biblioteca velha)
 yes | pkg upgrade -y -o Dpkg::Options::="--force-confnew" || true
-echo "[2/4] Instalando Python e ffmpeg..."
-pkg install -y -o Dpkg::Options::="--force-confnew" python ffmpeg curl </dev/null
+echo "[2/4] Instalando Python, ffmpeg e Node (o YouTube exige um motor de JavaScript)..."
+pkg install -y -o Dpkg::Options::="--force-confnew" python ffmpeg curl nodejs </dev/null || pkg install -y python ffmpeg curl quickjs </dev/null
 echo "[3/4] Instalando o yt-dlp..."
-pip install -U --quiet --disable-pip-version-check yt-dlp
+pip install -U --quiet --disable-pip-version-check yt-dlp yt-dlp-ejs
 
 echo "[4/4] Baixando o servidor..."
 mkdir -p "$PASTA" "$HOME/.termux/boot"
@@ -30,7 +30,7 @@ cat > "$PASTA/iniciar.sh" <<'EOS'
 #!/data/data/com.termux/files/usr/bin/bash
 termux-wake-lock 2>/dev/null || true          # não deixa a box "dormir" e derrubar o servidor
 cd "$HOME/kttube-servidor"
-pip install -U --quiet --disable-pip-version-check yt-dlp >/dev/null 2>&1 || true   # yt-dlp sempre em dia
+pip install -U --quiet --disable-pip-version-check yt-dlp yt-dlp-ejs >/dev/null 2>&1 || true   # yt-dlp sempre em dia
 curl -sfL "https://raw.githubusercontent.com/luizkretzler-cmd/ktk-apps/main/kttube-servidor/server.py" -o server.py.novo && mv server.py.novo server.py || rm -f server.py.novo
 while true; do
   python server.py --lan
@@ -50,8 +50,12 @@ chmod +x "$HOME/.termux/boot/kttube.sh"
 # e também quando você abrir o Termux
 grep -q "kttube.sh" "$HOME/.bashrc" 2>/dev/null || echo 'bash "$HOME/.termux/boot/kttube.sh"' >> "$HOME/.bashrc"
 
+# se já tinha um servidor rodando (instalação antiga), reinicia com a versão nova
+pkill -f "kttube-servidor/iniciar.sh" 2>/dev/null || true
+pkill -f "server.py --lan" 2>/dev/null || true
+sleep 1
 bash "$HOME/.termux/boot/kttube.sh"
-sleep 4
+sleep 6
 IP=$(python - <<'EOP'
 import socket
 s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
