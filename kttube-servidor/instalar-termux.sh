@@ -13,8 +13,9 @@ echo "   (demora uns minutos na primeira vez, deixa rodar)"
 echo " ====================================================="
 echo ""
 
-echo "[1/4] Atualizando o Termux..."
-pkg update -y -o Dpkg::Options::="--force-confnew" </dev/null >/dev/null 2>&1 || true
+echo "[1/4] Atualizando o Termux (essa é a parte mais demorada)..."
+# precisa atualizar TUDO antes (senão o ffmpeg reclama de biblioteca velha)
+yes | pkg upgrade -y -o Dpkg::Options::="--force-confnew" || true
 echo "[2/4] Instalando Python e ffmpeg..."
 pkg install -y -o Dpkg::Options::="--force-confnew" python ffmpeg curl </dev/null
 echo "[3/4] Instalando o yt-dlp..."
