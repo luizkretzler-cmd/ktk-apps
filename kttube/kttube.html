@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="4.5">
+<meta name="ktk-version" content="4.6">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -950,7 +950,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v4.5</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v4.6</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px;align-items:center"><button class="tvpl" id="tvPl" title="Ir pro player">🎵 Tocando agora</button><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -1021,7 +1021,7 @@
 
   <h4 id="dlHead"><span>Downloads</span><span><button id="cancelAll" hidden>✕ cancelar tudo</button> <button id="clr">limpar</button></span></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v4.5 · By KtK</div>
+  <div class="foot">KtTube v4.6 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -1176,7 +1176,7 @@
 </div>
 
 <script>
-const VERSION = '4.5';
+const VERSION = '4.6';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -1993,10 +1993,17 @@ async function tryInst(inst, t){
   const a = await audioOn(inst, ytId);
   return {inst, ytId, a};
 }
-async function resolveFull(t, skip=new Set(), force=false){
+async function resolveFull(t, skip=new Set(), force=false, rapido=false){
   if(t._full && !skip.has(t._full.inst)) return t._full;
   if(t.src === 'ia'){ try{ return t._full = await iaResolve(t); }catch{ return null; } }
-  if(pcOK && !skip.has('pc')){ try{ return t._full = await pcResolve(t); }catch{} }
+  if(pcOK && !skip.has('pc')){
+    // a box/PC pode demorar: com você esperando, dá 4 s pra ela; passou disso toca pelo YouTube na hora
+    // (o pedido pra box continua e fica guardado pra próxima vez que tocar essa música)
+    if(t._pcRes) return t._full = t._pcRes;
+    if(!t._yt && !t.vid){ const m = store.get('ytIds', {})['yt:' + nrm(t.artist) + '|' + nrm(t.title)]; if(m?.ids?.[0]) t._yt = m.ids[0]; }
+    const pj = t._pcJob || (t._pcJob = pcResolve(t).then(r => (t._pcRes = r)).finally(() => { t._pcJob = null; }));
+    try{ return t._full = rapido ? await withTO(pj, 4000) : await pj; }catch{}
+  }
   if(!skip.has('yt')){ try{ return t._full = await ytResolve(t); }catch{} }
   if(!force && Date.now() < outageUntil) return null;
   if(t._pending && !skip.size) return t._pending;
@@ -2175,7 +2182,7 @@ async function playCurrent(skip){
   setPP('load'); updFav(); markPlaying(); setMedia(t); addRecent(t); renderQueue();
   document.title = `${t.title} · ${t.artist} — KtTube`;
   audio.pause(); audio.removeAttribute('src');
-  const full = await resolveFull(t, skip || new Set());
+  const full = await resolveFull(t, skip || new Set(), false, true);
   if(my !== playToken) return;
   if(!full){
     setPP('play');
@@ -3154,7 +3161,8 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden && pcC
 /* tocar pelo PC */
 async function pcResolve(t){
   const base = pcAddr(pcCfg());
-  const p = t.vid ? `id=${encodeURIComponent(t.vid)}` : `q=${encodeURIComponent(`${t.artist} ${t.title}`)}&dur=${t.dur||0}`;
+  const vid = t.vid || t._yt;
+  const p = vid ? `id=${encodeURIComponent(vid)}` : `q=${encodeURIComponent(`${t.artist} ${t.title}`)}&dur=${t.dur||0}`;
   // servidor lento (TV box fraca): não segura a música mais que 15 s, cai pro player do YouTube
   const d = await getJSON(`${base}/api/resolve?${p}`, 15000);
   if(!d?.key) throw new Error(d?.error || 'pc falhou');

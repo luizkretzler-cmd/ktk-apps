@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KtTube - Servidor no PC (v2.4)
+KtTube - Servidor no PC (v2.5)
 O app KtTube (celular, TV ou PC) pede, este programa baixa com o yt-dlp
 usando a internet da sua casa e entrega o arquivo.
 
@@ -12,7 +12,7 @@ Uso manual:     pip install -U yt-dlp imageio-ffmpeg
 import atexit, json, os, re, shutil, socket, sys, tempfile, threading, time, uuid, urllib.parse, urllib.request
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "2.4"
+VERSION = "2.5"
 PORT = 8765
 
 try:
@@ -111,10 +111,17 @@ def busca_ou_url(body):
 
 
 # ---------------- tocar (streaming pelo PC) ----------------
+RESOLVIDOS = {}   # mesma música de novo em até 3 h: responde na hora (o link do YouTube vale ~6 h)
+
+
 def resolver(params):
     vid = params.get("id", [""])[0]
     q = params.get("q", [""])[0]
     dur = float(params.get("dur", ["0"])[0] or 0)
+    chave = vid or params.get("url", [""])[0] or q.lower()
+    c = RESOLVIDOS.get(chave)
+    if c and time.time() - c["t"] < 3 * 3600 and c["key"] in PLAY:
+        return c["res"]
     url = params.get("url", [""])[0] or (f"https://www.youtube.com/watch?v={vid}" if vid else "")
     if not url:
         url, _ = busca_ou_url({"q": q, "dur": dur})
@@ -126,8 +133,12 @@ def resolver(params):
     PLAY[key] = {"url": i.get("url"), "headers": i.get("http_headers") or {}, "t": time.time()}
     for k in [k for k, v in PLAY.items() if time.time() - v["t"] > 4 * 3600]:
         PLAY.pop(k, None)
-    return {"key": key, "id": i.get("id"), "title": i.get("title"), "duration": i.get("duration"),
-            "ext": i.get("ext") or "m4a", "webpage": i.get("webpage_url")}
+    res = {"key": key, "id": i.get("id"), "title": i.get("title"), "duration": i.get("duration"),
+           "ext": i.get("ext") or "m4a", "webpage": i.get("webpage_url")}
+    RESOLVIDOS[chave] = {"res": res, "key": key, "t": time.time()}
+    for k in [k for k, v in RESOLVIDOS.items() if time.time() - v["t"] > 3 * 3600]:
+        RESOLVIDOS.pop(k, None)
+    return res
 
 
 # ---------------- baixar (com progresso) ----------------
