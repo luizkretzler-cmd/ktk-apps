@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="4.3">
+<meta name="ktk-version" content="4.4">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -415,6 +415,11 @@
 
   /* downloads */
   .job{background:var(--card);border-radius:16px;padding:14px}
+  .job .xcan{background:none;border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;margin-left:8px}
+  .job .xcan:hover,.job .xcan:focus-visible{background:#ff4d6d33;color:#ff8a98;border-color:transparent}
+  .job.done .xcan,.job.fail .xcan,.job.canc .xcan{display:none}
+  .job.canc{opacity:.55}
+  #cancelAll{color:#ff8a98}
   .bar{height:5px;background:rgba(255,255,255,.08)}
   .bar div{background:var(--grad)}
   .empty{border-radius:16px;border-color:var(--line);background:var(--card)}
@@ -945,7 +950,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v4.3</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v4.4</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px;align-items:center"><button class="tvpl" id="tvPl" title="Ir pro player">🎵 Tocando agora</button><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -1014,9 +1019,9 @@
     <div id="ytcard"></div>
   </section>
 
-  <h4 id="dlHead"><span>Downloads</span><button id="clr">limpar</button></h4>
+  <h4 id="dlHead"><span>Downloads</span><span><button id="cancelAll" hidden>✕ cancelar tudo</button> <button id="clr">limpar</button></span></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v4.3 · By KtK</div>
+  <div class="foot">KtTube v4.4 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -1171,7 +1176,7 @@
 </div>
 
 <script>
-const VERSION = '4.3';
+const VERSION = '4.4';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -1780,9 +1785,12 @@ window.downloadAll = btn => {
 async function downloadMany(list, d){
   toast(`⬇ Baixando ${list.length} música${list.length>1?'s':''}${d?.sub?` em 📁 ${esc(d.sub)}`:''}`);
   let i = 0, ok = 0, semVersao = 0;
-  const quiet = !pcOK;
-  const worker = async () => { while(i < list.length){ const t = list[i++]; try{ (await downloadTrack(t, d, quiet)) ? ok++ : semVersao++; }catch{ semVersao++; } } };
+  const quiet = !pcOK, tok = dlTok;
+  dlFila += list.length; updCancelAll();
+  const worker = async () => { while(i < list.length && tok === dlTok){ const t = list[i++]; dlFila = Math.max(0, dlFila-1); try{ (await downloadTrack(t, d, quiet)) ? ok++ : semVersao++; }catch{ semVersao++; } } };
   await Promise.all([worker(), worker()]);
+  if(tok !== dlTok) return;
+  dlFila = Math.max(0, dlFila - (list.length - i)); updCancelAll();
   if(quiet && semVersao){
     const msg = ok ? `✔ ${ok} baixada${ok>1?'s':''} grátis · ${semVersao} só com o PC ligado` : `💻 Nenhuma dessas tem versão grátis: pra baixar, liga o Servidor KtTube no PC`;
     toast(msg); showMsg('sMsg', msg + (pcCfg() ? '' : ' <button class="chip" onclick="$(\'cfgBtn\').click()">⚙️ Configurar PC</button>'), ok ? 'info' : 'err');
@@ -3159,9 +3167,13 @@ async function pcDownload(body, name, icon, dest){
   try{
     const r = await fetch(base + '/api/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}).then(x=>x.json());
     if(!r.id) throw new Error(r.error || 'o PC recusou');
+    el._onCancel = () => fetch(base + '/api/cancel', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:r.id})}).catch(()=>{});
+    if(el.cancelado){ el._onCancel(); return false; }
     for(;;){
       await new Promise(res => setTimeout(res, 1000));
+      if(el.cancelado) return false;
       const p = await getJSON(`${base}/api/progress?id=${r.id}`, 8000);
+      if(el.cancelado || p.status === 'cancelado') return false;
       if(p.status === 'pronto' && p.saved){
         bar.classList.remove('ind'); fill.style.width = '100%'; el.classList.add('done');
         info.textContent = '✔ salvo em 📁 ' + destLabel(dest) + (p.size ? ' · ' + fmtSize(p.size) : '');
@@ -3177,7 +3189,7 @@ async function pcDownload(body, name, icon, dest){
       if(p.status === 'baixando'){ bar.classList.remove('ind'); fill.style.width = (p.progress||0) + '%'; info.textContent = `💻 PC baixando ${Math.round(p.progress||0)}%${p.speed?' · '+p.speed:''}${p.eta?' · faltam '+p.eta:''}`; }
       else info.textContent = { 'procurando':'💻 PC procurando…', 'convertendo':'💻 PC convertendo…', 'na fila':'💻 na fila do PC…' }[p.status] || '💻 ' + p.status;
     }
-  }catch(e){ failJob(el, 'PC: ' + String(e.message||e).replace(/^ERROR:\s*/,'').slice(0,140)); }
+  }catch(e){ if(!el.cancelado) failJob(el, 'PC: ' + String(e.message||e).replace(/^ERROR:\s*/,'').slice(0,140)); }
 }
 function semPc(oque){
   toast(`💻 Pra ${oque}, liga o Servidor KtTube no PC e coloca o endereço no ⚙️`);
@@ -3240,6 +3252,7 @@ const appJobs = {};
 function appDownload(el, src, name, icon, dest){
   const id = 'j' + Date.now() + Math.random().toString(36).slice(2,6);
   appJobs[id] = {el, name, icon, dest, t0: Date.now()};
+  el._onCancel = () => { delete appJobs[id]; try{ KtAndroid.cancel?.(id); }catch{} };
   el.querySelector('.s2').textContent = 'baixando…';
   try{ KtAndroid.download(id, src, name, JSON.stringify(dest)); }
   catch(e){ failJob(el, 'erro no app: ' + e.message); }
@@ -3376,8 +3389,9 @@ async function directDownload(src, name, icon='⬇', preferOpen=false, dest){
   if(dest) el.querySelector('.s').textContent = icon + ' 📁 ' + destLabel(dest);
   if(isApp && dest) return appDownload(el, src, name, icon, dest);
   if(preferOpen && !(hasFS && dest)) return fallbackOpen(el, src, name, icon);
+  const ac = new AbortController(); el._onCancel = () => ac.abort();
   try{
-    const r = await fetch(src);
+    const r = await fetch(src, {signal: ac.signal});
     if(!r.ok) throw new Error('HTTP '+r.status);
     const total = +r.headers.get('Content-Length') || 0;
     if(total) bar.classList.remove('ind');
@@ -3400,6 +3414,7 @@ async function directDownload(src, name, icon='⬇', preferOpen=false, dest){
     el.querySelector('.act').innerHTML = `<a href="${link}" download="${esc(name)}">⬇ Salvar de novo</a>`;
     addHist(name, icon);
   }catch(e){
+    if(el.cancelado) return;
     // servidor respondeu com erro (403/502…): o link morreu, abrir no navegador só criaria abas de erro
     if(/^HTTP \d/.test(e?.message||'') || /videoplayback|\/latest_version\?/.test(src)){ failJob(el, 'O servidor recusou esse download ('+(e?.message||'erro')+'). Liga o Servidor KtTube no PC pra baixar.'); return; }
     fallbackOpen(el, src, name, icon);
@@ -3421,15 +3436,32 @@ function addJob(name, icon='⬇'){
   if($('jobs').querySelector('.empty')) $('jobs').innerHTML='';
   const el=document.createElement('div'); el.className='job';
   el.innerHTML=`<div class="r"><span class="n">${esc(name)}</span><span class="s">${icon}</span></div>
-    <div class="bar ind"><div></div></div><div class="r"><span class="s s2">conectando…</span><span class="act"></span></div>`;
-  $('jobs').prepend(el); return el;
+    <div class="bar ind"><div></div></div><div class="r"><span class="s s2">conectando…</span><span class="act"></span><button class="xcan" title="Cancelar este download">✕ cancelar</button></div>`;
+  el.querySelector('.xcan').onclick = () => cancelJob(el);
+  $('jobs').prepend(el); updCancelAll(); return el;
 }
+/* cancelar: para o download (no PC/box o servidor também para e apaga o pedaço baixado) */
+function cancelJob(el){
+  if(el.cancelado || el.classList.contains('done') || el.classList.contains('fail')) return;
+  el.cancelado = true; el.classList.add('canc');
+  try{ el._onCancel?.(); }catch{}
+  const bar = el.querySelector('.bar'); bar.classList.remove('ind');
+  el.querySelector('.s2').textContent = '✕ cancelado';
+  updCancelAll();
+}
+function updCancelAll(){
+  const ativos = [...$('jobs').querySelectorAll('.job')].filter(j => !j.classList.contains('done') && !j.classList.contains('fail') && !j.cancelado);
+  $('cancelAll').hidden = ativos.length < 2 && !dlFila;
+}
+let dlTok = 0, dlFila = 0;
+setInterval(() => { if(!$('cancelAll').hidden) updCancelAll(); }, 1500);
 function failJob(el, txt){ el.classList.add('fail'); el.querySelector('.bar').classList.remove('ind'); el.querySelector('.s2').textContent='✖ '+txt; }
 function addHist(name, icon){ history.unshift({name, icon, t:Date.now()}); history=history.slice(0,40); store.set('hist', history); }
 function renderHist(){
   if(!history.length) return;
   $('jobs').innerHTML = history.map(h=>`<div class="job done"><div class="r"><span class="n">${esc(h.icon||'')} ${esc(h.name)}</span><span class="s">${new Date(h.t).toLocaleDateString('pt-BR')}</span></div></div>`).join('');
 }
+$('cancelAll').onclick = () => { dlTok++; dlFila = 0; $('jobs').querySelectorAll('.job').forEach(cancelJob); toast('✕ Downloads cancelados'); updCancelAll(); };
 $('clr').onclick = () => { history=[]; store.set('hist',[]); $('jobs').innerHTML='<div class="empty">Nada baixado ainda.</div>'; };
 
 

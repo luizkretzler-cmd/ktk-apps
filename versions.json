@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "4.3",
+      "version": "4.4",
       "file": "kttube/kttube.html",
-      "sha256": "fa4c3fb1d2c0c129f3039e28bf2ab9d45c7c91c0747947b9c172b348888b5efc",
-      "bytes": 267378,
+      "sha256": "2c4f79933a38e2da5817fe55886a57f2c6b372f01303021f517dee2894590d02",
+      "bytes": 269653,
       "date": "2026-12-26",
-      "notes": "Servidor lento (TV box) não segura mais a música: depois de 15 s toca pelo YouTube"
+      "notes": "Botão cancelar em cada download e cancelar tudo (o servidor para e apaga o que já tinha baixado)"
     },
     "ktturnos": {
       "name": "KtTurnos",

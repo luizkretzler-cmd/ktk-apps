@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KtTube - Servidor no PC (v2.3)
+KtTube - Servidor no PC (v2.4)
 O app KtTube (celular, TV ou PC) pede, este programa baixa com o yt-dlp
 usando a internet da sua casa e entrega o arquivo.
 
@@ -12,7 +12,7 @@ Uso manual:     pip install -U yt-dlp imageio-ffmpeg
 import atexit, json, os, re, shutil, socket, sys, tempfile, threading, time, uuid, urllib.parse, urllib.request
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "2.3"
+VERSION = "2.4"
 PORT = 8765
 
 try:
@@ -156,6 +156,8 @@ def rodar_job(jid, body):
     os.makedirs(pasta, exist_ok=True)
 
     def hook(s):
+        if job.get("cancel"):
+            raise yt_dlp.utils.DownloadCancelled("cancelado")
         if s["status"] == "downloading":
             total = s.get("total_bytes") or s.get("total_bytes_estimate")
             if total:
@@ -170,6 +172,8 @@ def rodar_job(jid, body):
     try:
         job["status"] = "procurando"
         url, _ = busca_ou_url(body)
+        if job.get("cancel"):
+            raise yt_dlp.utils.DownloadCancelled("cancelado")
         with yt_dlp.YoutubeDL(opcoes(body.get("kind", "audio"), body.get("quality", "720"), pasta, hook)) as y:
             y.download([url])
         arqs = [f for f in os.listdir(pasta) if not f.endswith((".part", ".ytdl", ".temp"))]
@@ -177,11 +181,19 @@ def rodar_job(jid, body):
             raise RuntimeError("nenhum arquivo gerado")
         arqs.sort(key=lambda f: os.path.getsize(os.path.join(pasta, f)), reverse=True)
         job.update(file=os.path.join(pasta, arqs[0]), name=arqs[0], size=os.path.getsize(os.path.join(pasta, arqs[0])))
+        if job.get("cancel"):
+            raise yt_dlp.utils.DownloadCancelled("cancelado")
         if body.get("saveTo") and job.get("local"):
             salvar_na_pasta(job, body["saveTo"])
         job["status"] = "pronto"
     except Exception as e:
-        job.update(status="erro", error=clean(e)[:400])
+        if job.get("cancel"):
+            job.update(status="cancelado")
+        else:
+            job.update(status="erro", error=clean(e)[:400])
+    finally:
+        if job.get("cancel"):
+            shutil.rmtree(pasta, ignore_errors=True)   # apaga o que já tinha baixado
 
 
 # ---------------- salvar direto numa pasta do PC (quando o app roda no mesmo PC) ----------------
@@ -374,6 +386,12 @@ class H(BaseHTTPRequestHandler):
             JOBS[jid] = {"id": jid, "status": "na fila", "progress": 0, "speed": "", "eta": "", "kind": body.get("kind", "audio"), "local": self.local()}
             threading.Thread(target=rodar_job, args=(jid, body), daemon=True).start()
             return self.json({"id": jid})
+        if u.path == "/api/cancel":
+            job = JOBS.get(body.get("id") or "")
+            if not job:
+                return self.json({"error": "não achei esse download"}, 404)
+            job["cancel"] = True
+            return self.json({"ok": True})
         if u.path == "/api/pickfolder":
             if not self.local():
                 return self.json({"error": "só funciona no próprio PC"}, 403)
