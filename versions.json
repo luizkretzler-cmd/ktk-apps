@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "4.6",
+      "version": "4.7",
       "file": "kttube/kttube.html",
-      "sha256": "548eae75562011a30a9a67becddbf370d65539876f75f3019f894f63ac590539",
-      "bytes": 270401,
+      "sha256": "cc9cfffdd678cf4e56559da4e2779f2090e920ec5f8939d43c71b0b2cdfd706e",
+      "bytes": 270867,
       "date": "2026-12-26",
-      "notes": "Troca de música mais rápida: se a TV box demorar mais de 4 s, toca pelo YouTube na hora; a box lembra das músicas já tocadas"
+      "notes": "Disco, cantor e coletânea abrem no começo; o Voltar volta pro mesmo ponto da página anterior"
     },
     "ktturnos": {
       "name": "KtTurnos",
