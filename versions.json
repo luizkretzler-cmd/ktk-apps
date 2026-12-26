@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.76",
+      "version": "1.77",
       "file": "cineleve/cineleve.html",
-      "sha256": "4893fd8f621b53bc8a4212d850229682ebc6c5ca8757c7c1fa600b0c4d20ae2c",
-      "bytes": 321480,
+      "sha256": "ce3d104864fdf55b90ed0df0111208572803b0b43834d914e19e3357648efb17",
+      "bytes": 321587,
       "date": "2026-12-26",
-      "notes": "Selo de dublado: fontes dubladas marcadas com 🇧🇷 Dublado, o título mostra Dublado no topo e as capas ganham o selo 🇧🇷 DUB quando já se sabe que tem dublagem"
+      "notes": "Novelas turcas dubladas já aparecem com o selo 🇧🇷 DUB na capa"
     },
     "kttube": {
       "name": "KtTube",
