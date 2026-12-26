@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.75",
+      "version": "1.76",
       "file": "cineleve/cineleve.html",
-      "sha256": "1a9fa0511375d8f7093c03b402211a7c5a9b0c90eea6088e41129479aaddcc67",
-      "bytes": 319896,
-      "date": "2026-12-25",
-      "notes": "Filmes que travavam no meio: o player agora percebe quando a fonte para de mandar o vídeo, reconecta sozinho no mesmo ponto e, se a fonte não voltar, troca para outra guardando onde parou; HLS com buffer maior"
+      "sha256": "4893fd8f621b53bc8a4212d850229682ebc6c5ca8757c7c1fa600b0c4d20ae2c",
+      "bytes": 321480,
+      "date": "2026-12-26",
+      "notes": "Selo de dublado: fontes dubladas marcadas com 🇧🇷 Dublado, o título mostra Dublado no topo e as capas ganham o selo 🇧🇷 DUB quando já se sabe que tem dublagem"
     },
     "kttube": {
       "name": "KtTube",

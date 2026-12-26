@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.75">
+<meta name="ktk-version" content="1.76">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -887,6 +887,10 @@ html.tv #backbtn{font-size:15px;padding:9px 16px 9px 12px}
 #fshost .vtop{padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 32px max(18px,env(safe-area-inset-left))}
 #fshost .fsload{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.82);color:#fff;font-size:20px;font-weight:600}
 body.ytfson *{visibility:hidden}body.ytfson .ytw.ytfs,body.ytfson .ytw.ytfs *{visibility:visible}
+.dubtag{display:inline-block;background:#1f7a3a;color:#fff;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:999px;margin:0 8px 4px 0;vertical-align:middle;letter-spacing:.02em}
+h2 .dubtag{margin-left:10px;font-size:.8rem}
+.dubhero{display:inline-block;margin:6px 0}
+.dubb{position:absolute;top:8px;right:8px;z-index:2;background:#1f7a3a;color:#fff;font-size:.7rem;font-weight:800;padding:3px 7px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 .ytw{position:relative}
 .ytw.ytfs{position:fixed;inset:0;z-index:2147483000;background:#000;display:flex}
 .ytw.ytfs iframe{width:100%;height:100%;max-height:none;aspect-ratio:auto;margin:0;border-radius:0}
@@ -1236,6 +1240,8 @@ const poster = (m, type) => {
   const pn = h("p",{}, m.name || "Sem título");
   const t = m.type || type, c = cover(m.poster, m.name), r = parseFloat(m.imdbRating);
   if (r > 0) c.append(h("span",{className:"rate"}, "★ " + r.toFixed(1)));
+  const dk = avDisk[t + "|" + m.id] || null, av = avail.get(t + "|" + m.id);
+  if ((dk && dk.length > 2 && dk[2]) || (av && av.dub && !av.unk)) c.append(h("span",{className:"dubb", title:"Tem fonte dublada"},"🇧🇷 DUB"));
   const seenM = t==="movie" && !!store.get("watched", {})[m.id];
   if (seenM) c.append(h("span",{className:"seenb"},"✓ Visto"));
   const a = h("a",{className:"poster" + (seenM ? " seen" : ""), href:link("item", t, m.id), title:m.name || ""},
@@ -2045,7 +2051,14 @@ function streams(type, vid, mini, video, vlist){
   const player = h("div",{className:"wplayer"}, h("div",{className:"wph"}, bgSrc ? h("img",{src:bgSrc, alt:"", referrerPolicy:"no-referrer", onerror:e=>e.target.remove()}) : "", h("div",{className:"wphc"}, bigBest, phNote)));
   const ctrl = h("div",{className:"wpc"}), dlSlot = h("span",{hidden:true});
   const hero = $app.querySelector(":scope > .hero");
-  const w1 = h("div",{className:"w1"}, ...epHead), w4 = h("div",{className:"w4"}, h("h2",{},"Fontes"), box, h("div",{className:"msg", style:"padding:12px 0"}, showAll), status);
+    // selo de dublado: aparece no título "Fontes" e em cada fonte; fica guardado para mostrar "DUB" na capa depois
+  const fh = h("h2",{},"Fontes"); let anyDub = false, dubSaved = false;
+  const dubMark = () => {
+    fh.replaceChildren("Fontes", anyDub ? h("span",{className:"dubtag"},"🇧🇷 Tem dublado") : "");
+    const hb = hero?.querySelector(".dubtag"); if (anyDub && hero && !hb) (hero.querySelector(".meta, .chips, h1") || hero).after?.(h("span",{className:"dubtag dubhero"},"🇧🇷 Dublado"));
+    if (mini?.id && (anyDub || restOn) && !dubSaved){ const k = (mini.type || type) + "|" + mini.id; if (anyDub || !(avDisk[k]?.[2])){ avDisk[k] = [Date.now(), 1, anyDub ? 1 : 0]; avSave(); } dubSaved = anyDub; }
+  };
+  const w1 = h("div",{className:"w1"}, ...epHead), w4 = h("div",{className:"w4"}, fh, box, h("div",{className:"msg", style:"padding:12px 0"}, showAll), status);
   const watch = h("div",{className:"watch"},
     h("div",{className:"wL"}, w1, w4),
     h("div",{className:"wR"}, h("div",{className:"w2"}, player), h("div",{className:"w3"}, ctrl, h("div",{className:"actions"}, best, dlSlot, nextBtn, qsel))));
@@ -2110,7 +2123,8 @@ function streams(type, vid, mini, video, vlist){
       const playable = safeUrl(s.url) || /^[\w-]{11}$/.test(s.ytId || "");
       const external = safeUrl(s.externalUrl);
       const key = a.manifest.name;
-      const info = h("div",{}, label, h("small",{}, a.manifest.name +
+      const dub = isDubbed(s); if (dub && (playable || external)) anyDub = true;
+      const info = h("div",{}, dub ? h("span",{className:"dubtag"},"🇧🇷 Dublado") : "", label, h("small",{}, a.manifest.name +
         (playable ? "" : external ? " · abre em outro site" : " · não suportado no navegador (ex.: torrent)")));
       const e = {s, key, label, playable:!!playable, base:(playable ? 1000 : external ? 500 : 0) + (key === last ? 300 : 0) + (ptbr(label) ? 120 : 0) + (prefA && a === prefA ? 300 + Math.round(sim(label) * 500) : 0), q:qual(label), el:null};
       e.el = (!playable && external)
@@ -2118,7 +2132,7 @@ function streams(type, vid, mini, video, vlist){
         : h("button",{className:"item"+(playable?"":" off"), disabled:!playable, onclick:()=>pick(e)}, info, h("div",{}, playable ? "▶" : "—"));
       all.push(e);
     }
-    draw();
+    draw(); if (anyDub) dubMark();
     if (auto && !started && !prefMode){
       const e = all.find(x => x.playable && visible(x) && x.key === last);
       if (e) pick(e);
@@ -2127,6 +2141,7 @@ function streams(type, vid, mini, video, vlist){
   };
   const finish = () => {
     if (my !== renderId) return;
+    dubMark();
     status.textContent = count ? "" : "Nenhuma fonte encontrada. ";
     if (!count) phNote.textContent = "Nenhuma fonte encontrada";
     if (!count) status.append(h("button",{onclick:()=>render()},"Tentar de novo"));
@@ -3028,7 +3043,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.75";
+const VERSION = "1.76";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4057,6 +4072,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 
