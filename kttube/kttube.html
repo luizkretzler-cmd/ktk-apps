@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="4.4">
+<meta name="ktk-version" content="4.5">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -950,7 +950,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v4.4</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v4.5</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px;align-items:center"><button class="tvpl" id="tvPl" title="Ir pro player">🎵 Tocando agora</button><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -1021,7 +1021,7 @@
 
   <h4 id="dlHead"><span>Downloads</span><span><button id="cancelAll" hidden>✕ cancelar tudo</button> <button id="clr">limpar</button></span></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v4.4 · By KtK</div>
+  <div class="foot">KtTube v4.5 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -1176,7 +1176,7 @@
 </div>
 
 <script>
-const VERSION = '4.4';
+const VERSION = '4.5';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -3146,7 +3146,9 @@ $('fPc').onclick = async () => {
 if(!cfg.pc && (window.KtAndroid || /Android/i.test(navigator.userAgent)) && !store.get('pcBusca', 0)){
   setTimeout(async () => { store.set('pcBusca', Date.now()); const a = await acharPc(); if(a) usarPcAchado(a); }, 8000);
 }
-setInterval(() => { if(pcCfg()) pcCheck(); }, 45000);
+// desconectado: procura de novo a cada 15 s (a box demora pra ligar); conectado: confere a cada 45 s
+let pcTick = 0;
+setInterval(() => { if(!pcCfg()) return; pcTick++; if(!pcOK || pcTick % 3 === 0) pcCheck(); }, 15000);
 document.addEventListener('visibilitychange', () => { if(!document.hidden && pcCfg()) pcCheck(); });
 
 /* tocar pelo PC */

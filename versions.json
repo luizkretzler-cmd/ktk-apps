@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "4.4",
+      "version": "4.5",
       "file": "kttube/kttube.html",
-      "sha256": "2c4f79933a38e2da5817fe55886a57f2c6b372f01303021f517dee2894590d02",
-      "bytes": 269653,
+      "sha256": "75ac8abe9c1045931b73f55834270e18e2f78de15f6bf077d7f4f3575f248a8d",
+      "bytes": 269820,
       "date": "2026-12-26",
-      "notes": "Botão cancelar em cada download e cancelar tudo (o servidor para e apaga o que já tinha baixado)"
+      "notes": "Acha o servidor mais rápido quando a TV box liga (confere a cada 15 s enquanto está desconectado)"
     },
     "ktturnos": {
       "name": "KtTurnos",

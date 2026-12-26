@@ -30,12 +30,17 @@ cat > "$PASTA/iniciar.sh" <<'EOS'
 #!/data/data/com.termux/files/usr/bin/bash
 termux-wake-lock 2>/dev/null || true          # não deixa a box "dormir" e derrubar o servidor
 cd "$HOME/kttube-servidor"
-pip install -U --quiet --disable-pip-version-check yt-dlp yt-dlp-ejs >/dev/null 2>&1 || true   # yt-dlp sempre em dia
-curl -sfL "https://raw.githubusercontent.com/luizkretzler-cmd/ktk-apps/main/kttube-servidor/server.py" -o server.py.novo && mv server.py.novo server.py || rm -f server.py.novo
+# liga o servidor PRIMEIRO; as atualizações rodam depois, em segundo plano, e valem no próximo ligar
+(
+  sleep 90
+  nice -n 15 pip install -U --quiet --disable-pip-version-check yt-dlp yt-dlp-ejs >/dev/null 2>&1
+  curl -sfL "https://raw.githubusercontent.com/luizkretzler-cmd/ktk-apps/main/kttube-servidor/server.py" -o server.py.novo && mv server.py.novo server.py || rm -f server.py.novo
+  curl -sfL "https://raw.githubusercontent.com/luizkretzler-cmd/ktk-apps/main/kttube-servidor/instalar-termux.sh" -o "$HOME/i.sh" || true
+) &
 while true; do
   python server.py --lan
-  echo "servidor parou, voltando em 5 segundos..."
-  sleep 5
+  echo "servidor parou, voltando em 3 segundos..."
+  sleep 3
 done
 EOS
 chmod +x "$PASTA/iniciar.sh"
