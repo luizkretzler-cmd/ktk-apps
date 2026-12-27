@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "4.7",
+      "version": "4.8",
       "file": "kttube/kttube.html",
-      "sha256": "cc9cfffdd678cf4e56559da4e2779f2090e920ec5f8939d43c71b0b2cdfd706e",
-      "bytes": 270867,
-      "date": "2026-12-26",
-      "notes": "Disco, cantor e coletânea abrem no começo; o Voltar volta pro mesmo ponto da página anterior"
+      "sha256": "449c3b3453bc0a9c54631f283f3869359ae7344621721f0670e9385c2f579ad0",
+      "bytes": 271417,
+      "date": "2026-12-27",
+      "notes": "Downloads pela TV box mais rápidos e sem travar: a box fica livre pros downloads quando está lenta pra tocar, e baixa direto pelo link do vídeo"
     },
     "ktturnos": {
       "name": "KtTurnos",

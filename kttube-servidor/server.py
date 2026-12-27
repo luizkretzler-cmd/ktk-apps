@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KtTube - Servidor no PC (v2.5)
+KtTube - Servidor no PC (v2.6)
 O app KtTube (celular, TV ou PC) pede, este programa baixa com o yt-dlp
 usando a internet da sua casa e entrega o arquivo.
 
@@ -12,7 +12,7 @@ Uso manual:     pip install -U yt-dlp imageio-ffmpeg
 import atexit, json, os, re, shutil, socket, sys, tempfile, threading, time, uuid, urllib.parse, urllib.request
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "2.5"
+VERSION = "2.6"
 PORT = 8765
 
 try:
@@ -40,7 +40,11 @@ atexit.register(lambda: shutil.rmtree(TMP, ignore_errors=True))
 JOBS = {}        # downloads em andamento
 PLAY = {}        # músicas resolvidas pra tocar: chave -> {url, headers, t}
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-BASE = {"quiet": True, "no_warnings": True, "noplaylist": True}
+BASE = {"quiet": True, "no_warnings": True, "noplaylist": True, "socket_timeout": 20, "retries": 3}
+
+# Máquina fraca (TV box): fazer várias coisas pesadas ao mesmo tempo deixa TUDO lento.
+# Então os downloads entram numa fila e rodam 1 por vez (2 num PC com 4+ núcleos).
+FILA = threading.Semaphore(2 if (os.cpu_count() or 1) >= 4 and not os.path.isdir("/data/data/com.termux") else 1)
 if FFMPEG:
     BASE["ffmpeg_location"] = FFMPEG
 
@@ -180,7 +184,10 @@ def rodar_job(jid, body):
             job["status"] = "convertendo"
             job["progress"] = 100
 
+    FILA.acquire()
     try:
+        if job.get("cancel"):
+            raise yt_dlp.utils.DownloadCancelled("cancelado")
         job["status"] = "procurando"
         url, _ = busca_ou_url(body)
         if job.get("cancel"):
@@ -203,6 +210,7 @@ def rodar_job(jid, body):
         else:
             job.update(status="erro", error=clean(e)[:400])
     finally:
+        FILA.release()
         if job.get("cancel"):
             shutil.rmtree(pasta, ignore_errors=True)   # apaga o que já tinha baixado
 
