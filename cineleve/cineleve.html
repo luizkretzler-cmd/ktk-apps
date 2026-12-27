@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.77">
+<meta name="ktk-version" content="1.78">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1241,6 +1241,7 @@ const poster = (m, type) => {
   const t = m.type || type, c = cover(m.poster, m.name), r = parseFloat(m.imdbRating);
   if (r > 0) c.append(h("span",{className:"rate"}, "★ " + r.toFixed(1)));
   const dk = avDisk[t + "|" + m.id] || null, av = avail.get(t + "|" + m.id);
+  c.dataset.k = t + "|" + m.id; if (!(dk && dk.length > 2)) dsAdd(m, t, true);
   // novelas turcas do addon Novelas (KtK) são todas dubladas: selo já de cara
   if (/^ktknov-/.test(m.id) || (dk && dk.length > 2 && dk[2]) || (av && av.dub && !av.unk)) c.append(h("span",{className:"dubb", title:"Tem fonte dublada"},"🇧🇷 DUB"));
   const seenM = t==="movie" && !!store.get("watched", {})[m.id];
@@ -1564,6 +1565,72 @@ async function availability(m, type, alive){
     return r;
   } finally { release(); }
 }
+/* ---------- varredura lenta do selo "dublado" (opção nas Configurações) ----------
+   Confere um título por vez, só com o app parado (sem mexer no controle e sem vídeo tocando),
+   perguntando a TODOS os addons de vídeo com prioridade baixa. O resultado fica guardado 30 dias. */
+const DS = {q:[], qk:new Set(), done:store.get("dubscan_t", {}) || {}, busy:false, lastIn:Date.now(), timer:0, cat:0, dubN:0};
+["keydown","pointerdown","touchstart","wheel"].forEach(ev => addEventListener(ev, () => { DS.lastIn = Date.now(); }, {capture:true, passive:true}));
+addEventListener("hashchange", () => { DS.lastIn = Date.now(); });
+const dsOn = () => !!store.get("dubscan", 0);
+const dsFresh = k => DS.done[k] && Date.now() - DS.done[k] < 30 * 864e5;
+function dsAdd(m, t, front){
+  const k = t + "|" + m.id;
+  if (!dsOn() || !m.id || !["movie","series"].includes(t) || /^ktknov-/.test(m.id) || dsFresh(k) || DS.qk.has(k)) return;
+  DS.qk.add(k); (front ? DS.q.unshift : DS.q.push).call(DS.q, {id:m.id, type:t, k});
+}
+function dsSaveT(){ const ks = Object.keys(DS.done); if (ks.length > 8000) ks.sort((a,b) => DS.done[a] - DS.done[b]).slice(0, ks.length - 7000).forEach(k => delete DS.done[k]); store.set("dubscan_t", DS.done); }
+async function dsCheck(it){
+  let vid = it.id;
+  if (it.type === "series"){
+    if (/^tt\d+$/.test(it.id)) vid = it.id + ":1:1";
+    else { vid = null; for (const a of addons.filter(a => supports(a,"meta","series",it.id))){
+      try{ const v = ((await raceT(getJSON(resUrl(a,"meta","series",it.id), {bg:true}), 9000)).meta?.videos || []).find(v => v.id && v.season !== 0); if (v){ vid = v.id; break; } }catch{}
+    } if (!vid) return null; }
+  }
+  let src = false, dub = false, ok = 0;
+  for (const a of addons.filter(a => supports(a,"stream",it.type,vid))){
+    if (!dsOn() || Date.now() - DS.lastIn < 8000) return undefined; // você voltou a mexer: deixa pra depois
+    try{ const list = ((await raceT(getJSON(resUrl(a,"stream",it.type,vid), {bg:true}), 10000)).streams || []).filter(isUsable);
+      ok++; if (list.length) src = true; if (list.some(isDubbed)){ dub = true; break; } }catch{}
+  }
+  return ok ? {src, dub} : null;
+}
+async function dsRefill(){ // fila vazia: pega mais títulos dos catálogos do início e das novelas
+  const cats = [...categories().filter(x => ["movie","series"].includes(x.c.type)).map(x => ({x, fixed:{}})), ...novSources()];
+  for (let tries = 0; tries < 4 && !DS.q.length && DS.cat < cats.length * 3; tries++, DS.cat++){
+    const it = cats[DS.cat % cats.length], page = Math.floor(DS.cat / cats.length);
+    if (page && !extras(it.x.c).some(e => e.name === "skip")) continue;
+    try{ const extra = {...it.fixed}; if (page) extra.skip = page * 100;
+      ((await raceT(getJSON(resUrl(it.x.a,"catalog",it.x.c.type,it.x.c.id, extra), {bg:true}), 12000)).metas || []).forEach(m => dsAdd(m, m.type || it.x.c.type)); }catch{}
+  }
+}
+async function dsTick(){
+  clearTimeout(DS.timer);
+  if (!dsOn()) return;
+  const idle = Date.now() - DS.lastIn > 8000 && !document.hidden && ![...document.querySelectorAll("video")].some(v => !v.paused);
+  if (idle && !DS.busy){
+    DS.busy = true;
+    try{
+      if (!DS.q.length) await dsRefill();
+      const it = DS.q.shift();
+      if (it){
+        const r = await dsCheck(it);
+        if (r === undefined){ DS.q.unshift(it); }
+        else { DS.qk.delete(it.k); DS.done[it.k] = Date.now(); dsSaveT();
+          if (r){ const old = avDisk[it.k]; avDisk[it.k] = [Date.now(), r.src || (old?.[1] ? 1 : 0) ? 1 : 0, r.dub ? 1 : 0]; avSave();
+            if (r.dub){ DS.dubN++; document.querySelectorAll('[data-k="' + CSS.escape(it.k) + '"]').forEach(c => { if (!c.querySelector(".dubb")) c.append(h("span",{className:"dubb", title:"Tem fonte dublada"},"🇧🇷 DUB")); }); } } }
+      }
+    }finally{ DS.busy = false; }
+    document.querySelectorAll(".dsprog").forEach(e => e.textContent = dsText());
+  }
+  DS.timer = setTimeout(dsTick, idle ? 3000 : 5000);
+}
+function dsText(){
+  const n = Object.keys(DS.done).length, d = Object.entries(avDisk).filter(([k, v]) => DS.done[k] && v.length > 2 && v[2]).length;
+  return dsOn() ? `Conferidos: ${n} · com dublado: ${d} · na fila: ${DS.q.length}` + (Date.now() - DS.lastIn < 8000 ? " · pausada enquanto você usa o app" : "") : "Desligada";
+}
+setTimeout(dsTick, 15000);
+
 /* devolve só os títulos que passam nos filtros, mantendo a ordem */
 /* onPart(parte, feitos, total): entrega os aprovados aos poucos, na ordem, assim a tela não fica parada em
    "Verificando fontes…" esperando a leva inteira; cada título tem no máximo 15 s (depois aparece mesmo sem saber) */
@@ -2844,6 +2911,10 @@ function settingsView(){
       chk("autoskip", 0, "Pular a abertura automaticamente (aprende quando você usa o ⏭ +85s)"),
       chk("pv_on", 1, "Prévia do trailer ao passar o mouse no pôster (computador)"),
       h("div",{className:"actions"}, h("button",{type:"button", onclick:()=>{ store.set("aud_pref",""); store.set("sub_pref",""); toast("Áudio e legenda salvos foram esquecidos"); }},"Esquecer áudio e legenda salvos"))),
+    card("Selo de dublado",
+      chk("dubscan", 0, "Varredura lenta: conferir aos poucos quais títulos têm fonte dublada (só com o app parado)", on => { if (on){ DS.lastIn = 0; setTimeout(dsTick, 500); } else clearTimeout(DS.timer); }),
+      h("p",{className:"muted dsprog"}, dsText()),
+      h("p",{className:"muted"},"Pausa sozinha quando você mexe no app ou assiste algo. Cada título é conferido de novo depois de 30 dias.")),
     card("Dados e cache", h("div",{className:"actions"},
       h("button",{type:"button", onclick:()=>{ try{ Object.keys(localStorage).filter(k => k.startsWith(LC)).forEach(k => localStorage.removeItem(k)); }catch{} cache.clear(); avail.clear(); avDisk = {}; store.set("avail2", {}); toast("Cache de catálogos limpo"); }},"Limpar cache"),
       h("button",{type:"button", onclick:()=>{ store.set("shist", []); toast("Histórico de buscas limpo"); }},"Limpar buscas"),
@@ -3044,7 +3115,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.77";
+const VERSION = "1.78";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4073,6 +4144,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 

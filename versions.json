@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.77",
+      "version": "1.78",
       "file": "cineleve/cineleve.html",
-      "sha256": "ce3d104864fdf55b90ed0df0111208572803b0b43834d914e19e3357648efb17",
-      "bytes": 321587,
-      "date": "2026-12-26",
-      "notes": "Novelas turcas dubladas já aparecem com o selo 🇧🇷 DUB na capa"
+      "sha256": "89c0a0ff3f2eecd17b10a107368078676582a21f4dcd6acf3a24df559b6df78c",
+      "bytes": 326425,
+      "date": "2026-12-27",
+      "notes": "Nova opção nas Configurações: Selo de dublado com varredura lenta, que confere aos poucos (só com o app parado) quais títulos têm fonte dublada e marca 🇧🇷 DUB nas capas"
     },
     "kttube": {
       "name": "KtTube",
