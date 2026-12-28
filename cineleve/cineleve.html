@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.79">
+<meta name="ktk-version" content="1.80">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -2362,6 +2362,20 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
         return;
       }
       if (!liveYt) remember(mini, vid, ep); // não marca como visto já de cara: só aos 90%
+      /* dono do conteúdo bloqueou tocar fora do YouTube (erro 150/101): oferece abrir no app do YouTube da TV.
+         Fica lembrado por novela, então os próximos capítulos já vão direto pra esse botão */
+      const blkKey = "ytblk_" + (mini?.id || v);
+      const blocked = (code, force) => {
+        if (!force) store.set(blkKey, Date.now());
+        box.replaceChildren(h("div",{className:"ytoff"}, h("div",{className:"ytoffi"},"🔒"),
+          h("b",{}, "Este capítulo não pode tocar dentro do Cineleve"),
+          h("span",{className:"muted"}, "A distribuidora da novela só libera assistir no próprio YouTube" + (code ? " (código " + code + ")" : "") + ". Abra no app do YouTube: ele toca normal lá.")));
+        const go = h("a",{className:"btn primary", target:"_blank", rel:"noopener", href:"https://www.youtube.com/watch?v=" + v}, "▶ Assistir no app do YouTube");
+        cbox.replaceChildren(h("div",{className:"actions"}, go,
+          h("button",{type:"button", className:"btn", onclick:() => { store.set(blkKey, 0); ytBox(v); }}, "Tentar aqui mesmo assim")));
+        setTimeout(() => go.isConnected && go.focus({preventScroll:true}), 200);
+      };
+      if (!liveYt && Date.now() - store.get(blkKey, 0) < 30 * 864e5) return blocked(0, true);
       // capítulos do YouTube (novelas) também guardam onde parou
       const ytpk = "pos_" + vid, ytStart = liveYt ? 0 : Math.floor(Number(store.get(ytpk, 0)) || 0);
       const ytDur0 = Number(store.get("dur_" + vid, 0)) || 0;
@@ -2437,6 +2451,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
         if (typeof stt === "number" && stt !== ytState){ if (stt === 1 && !played){ played = true; bar.apply(); ccApply(); setTimeout(ccApply, 1500); if (IS_TV && liveYt && ytPlay.isConnected && !isYtFs()) fsBtn.click(); } ytState = stt; ytPlay.textContent = ppTxt(); }
         if (d?.event === "onError" && !errd){ errd = true;
           if (liveYt) ytBox(null, "A live atual deste canal não pode ser vista fora do YouTube (código " + d.info + ").");
+          else if ([100,101,150,152,153].includes(Number(d.info))) blocked(d.info);
           else cbox.prepend(h("p",{className:"muted"},"O YouTube não deixou tocar este vídeo aqui (código " + d.info + "). Use o botão Abrir no YouTube.")); }
       };
       addEventListener("message", onMsg);
@@ -3140,7 +3155,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.79";
+const VERSION = "1.80";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4169,6 +4184,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 

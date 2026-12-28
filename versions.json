@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.79",
+      "version": "1.80",
       "file": "cineleve/cineleve.html",
-      "sha256": "086d67798e1e5fdba07dd822580fb10bf0f0f4d2b225ab9633fb59463022a663",
-      "bytes": 328800,
+      "sha256": "d2cc65ae5c978631b6a58326fa77be2db129ffc9ae205404d22169580e60fbd0",
+      "bytes": 330163,
       "date": "2026-12-28",
-      "notes": "Travadas no meio do filme: agora renova sozinho o link da fonte quando ele vence (debrid), destrava quando um pulo fica carregando para sempre e retoma quando o player para sozinho por erro"
+      "notes": "Capítulos de novela que a distribuidora bloqueia fora do YouTube agora mostram o botão Assistir no app do YouTube (abre o app da TV), e os próximos capítulos da mesma novela já vão direto para ele"
     },
     "kttube": {
       "name": "KtTube",
