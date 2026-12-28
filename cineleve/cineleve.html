@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.78">
+<meta name="ktk-version" content="1.79">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -2521,31 +2521,56 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   /* travou no meio: a conexão com a fonte (servidor do addon/debrid) às vezes cai ou para de mandar dados.
      Antes o vídeo ficava congelado pra sempre; agora o app reconecta na mesma fonte, no mesmo ponto,
      e se não voltar depois de algumas tentativas troca de fonte guardando onde parou */
-  let recs = 0, lastT = -1, stuckSince = 0, recBusy = false;
-  const recover = why => {
+  let recs = 0, lastT = -1, stuckSince = 0, recBusy = false, recT = 0, userPaused = false, recStart = 0;
+  // pausa de verdade (sua) x pausa porque travou: a vigia só desiste quando foi você que pausou
+  v.addEventListener("play", () => { userPaused = false; });
+  v.addEventListener("pause", () => { if (!dead && !v.ended && (Date.now() - DS.lastIn < 1500 || (!recBusy && !v.error && v.readyState >= 3))) userPaused = true; });
+  /* link novo: fontes de debrid (MediaFusion, Real-Debrid…) dão links que vencem depois de um tempo;
+     o mesmo link não volta mais, então pede de novo ao addon e pega o link novo da mesma fonte */
+  const freshUrl = async () => {
+    const a = addons.find(a => a.manifest?.name === key); if (!a) return null;
+    try{
+      const r = await raceT(fetch(resUrl(a, "stream", type, vid), {cache:"no-store"}), 12000); if (!r.ok) return null;
+      const list = ((await r.json()).streams || []).filter(x => safeUrl(x.url));
+      const same = list.find(x => x.name === s.name && (x.title || x.description) === (s.title || s.description))
+        || list.find(x => (x.title || x.description) && (x.title || x.description) === (s.title || s.description))
+        || list.find(x => x.behaviorHints?.filename && x.behaviorHints.filename === s.behaviorHints?.filename);
+      return same?.url || null;
+    }catch{ return null; }
+  };
+  const recover = async why => {
     if (dead || recBusy) return;
     if (++recs > 4){
       if (autoNextSrc && !live){ store.set(pk, v.currentTime || resumeTo); toast("Esta fonte parou de responder, trocando…"); okStart = false; failed = false; fail("error"); }
       else toast("A fonte parou de mandar o vídeo. Tente outra fonte.");
       return;
     }
-    recBusy = true; const t = v.currentTime;
+    recBusy = true; recStart = Date.now(); const t = v.currentTime || lastT || 0;
     toast(live ? "Sinal travou, reconectando…" : "Travou, reconectando no mesmo ponto…");
     if (hls){
       if (why === "media") hls.recoverMediaError(); else hls.startLoad(live ? -1 : t);
-      setTimeout(() => { recBusy = false; }, 6000);
+      recT = setTimeout(() => { recBusy = false; }, 6000);
     } else {
-      const back = () => { v.removeEventListener("loadedmetadata", back); if (!live && t > 1) try{ v.currentTime = t; }catch{} v.play().catch(()=>{}); recBusy = false; };
+      if (recs >= 2 && !live){ const nu = await freshUrl(); if (dead) return; if (nu && nu !== s.url){ s.url = nu; toast("Link da fonte renovado, continuando…"); } }
+      const back = () => { v.removeEventListener("loadedmetadata", back); if (!live && t > 1) try{ v.currentTime = t; }catch{} v.play().catch(()=>{}); clearTimeout(recT); recT = setTimeout(() => { recBusy = false; }, 4000); };
       v.addEventListener("loadedmetadata", back); v.src = s.url; v.load();
-      setTimeout(() => { recBusy = false; }, 15000);
+      clearTimeout(recT); recT = setTimeout(() => { recBusy = false; v.removeEventListener("loadedmetadata", back); }, 15000);
     }
   };
+  // erro enquanto reconecta (link vencido, servidor recusou): tenta de novo logo, sem esperar 15 s
+  v.addEventListener("error", () => { if (okStart && recBusy && !dead && Date.now() - recStart > 500){ clearTimeout(recT); recT = setTimeout(() => { recBusy = false; recover("erro"); }, 2500); } });
+  let seekSince = 0;
   const watchT = setInterval(() => {
-    if (dead || !okStart || v.paused || v.ended || v.seeking){ stuckSince = 0; lastT = v.currentTime; return; }
+    if (dead || !okStart || userPaused || v.ended){ stuckSince = 0; seekSince = 0; lastT = v.currentTime; return; }
+    // pulou pra frente e ficou "procurando" para sempre (a conexão caiu no meio do pulo)
+    if (v.seeking){ if (!seekSince) seekSince = Date.now(); if (Date.now() - seekSince > 15000){ seekSince = 0; recover("pulo"); } return; }
+    seekSince = 0;
     if (v.currentTime !== lastT){ lastT = v.currentTime; stuckSince = 0; if (recs && v.currentTime > 0) recs = Math.max(0, recs - 0.05); return; }
     if (!stuckSince) stuckSince = Date.now();
+    // parado sem você ter pausado: inclui o caso em que o player ficou pausado sozinho depois de um erro
     if (Date.now() - stuckSince > 12000){ stuckSince = 0; recover("parado"); }
   }, 2000);
+  cleanup.push(() => clearTimeout(recT));
   cleanup.push(() => clearInterval(watchT));
 
   /* controles extras */
@@ -3115,7 +3140,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.78";
+const VERSION = "1.79";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4144,6 +4169,7 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
 
 
 
