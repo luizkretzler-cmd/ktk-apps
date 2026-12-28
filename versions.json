@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "4.8",
+      "version": "4.9",
       "file": "kttube/kttube.html",
-      "sha256": "449c3b3453bc0a9c54631f283f3869359ae7344621721f0670e9385c2f579ad0",
-      "bytes": 271417,
-      "date": "2026-12-27",
-      "notes": "Downloads pela TV box mais rápidos e sem travar: a box fica livre pros downloads quando está lenta pra tocar, e baixa direto pelo link do vídeo"
+      "sha256": "05528430de49e5cf56a6af7b8fce22a94fafc4f3f4eb9dccbc8c3eb818cff2ca",
+      "bytes": 271919,
+      "date": "2026-12-28",
+      "notes": "Músicas tocam sempre pelo player oficial do YouTube; a TV box/PC ficam só pros downloads; aviso claro quando o YouTube pausar os downloads"
     },
     "ktturnos": {
       "name": "KtTurnos",
