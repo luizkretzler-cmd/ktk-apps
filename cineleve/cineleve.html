@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.80">
+<meta name="ktk-version" content="1.81">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1506,7 +1506,11 @@ const isUsable = s => isPlayable(s) || !!safeUrl(s.externalUrl);
 /* não existe campo de idioma no protocolo: a dublagem é reconhecida pelo texto da fonte */
 const isDubbed = s => {
   const t = [s.name, s.title, s.description, s.behaviorHints?.filename].filter(Boolean).join(" ");
-  return /dublad[oa]|dublagem|\bdub(?:lado)?[ ._-]*pt|pt[ ._-]?br[ ._-]*dub|dual[ ._-]*áudio|🇧🇷/i.test(t) && !/n[aã]o[ ._-]+dublad/i.test(t);
+  if (/n[aã]o[ ._-]+dublad|sem[ ._-]+dublagem/i.test(t)) return false;
+  // sinais fortes de áudio em português: Dublado, Dual Audio, DUB, bandeira 🇧🇷, "Português"/"Portuguese" (como o MediaFusion lista os idiomas)
+  if (/dublad[oa]|dublagem|\bdub\b|dual[ ._-]*[aá]udio|\bdual\b|🇧🇷|portugu[eê]s|portuguese|\bnacional\b|\bpt[ ._-]?br[ ._-]*(?:dub|[aá]udio)/i.test(t)) return true;
+  // "PT-BR" sozinho só conta se não for legenda
+  return /\bpt[ ._-]?br\b/i.test(t) && !/\bleg(?:endad[oa])?\b|\bsub(?:s|title|bed)?\b|legenda/i.test(t);
 };
 const passes = s => (!filters.src || isUsable(s)) && (!filters.dub || (isUsable(s) && isDubbed(s)));
 
@@ -1568,7 +1572,7 @@ async function availability(m, type, alive){
 /* ---------- varredura lenta do selo "dublado" (opção nas Configurações) ----------
    Confere um título por vez, só com o app parado (sem mexer no controle e sem vídeo tocando),
    perguntando a TODOS os addons de vídeo com prioridade baixa. O resultado fica guardado 30 dias. */
-const DS = {q:[], qk:new Set(), done:store.get("dubscan_t", {}) || {}, busy:false, lastIn:Date.now(), timer:0, cat:0, dubN:0};
+const DS = {q:[], qk:new Set(), done:store.get("dubscan2_t", {}) || {}, fails:{}, busy:false, lastIn:Date.now(), timer:0, cat:0, dubN:0};
 ["keydown","pointerdown","touchstart","wheel"].forEach(ev => addEventListener(ev, () => { DS.lastIn = Date.now(); }, {capture:true, passive:true}));
 addEventListener("hashchange", () => { DS.lastIn = Date.now(); });
 const dsOn = () => !!store.get("dubscan", 0);
@@ -1578,7 +1582,7 @@ function dsAdd(m, t, front){
   if (!dsOn() || !m.id || !["movie","series"].includes(t) || /^ktknov-/.test(m.id) || dsFresh(k) || DS.qk.has(k)) return;
   DS.qk.add(k); (front ? DS.q.unshift : DS.q.push).call(DS.q, {id:m.id, type:t, k});
 }
-function dsSaveT(){ const ks = Object.keys(DS.done); if (ks.length > 8000) ks.sort((a,b) => DS.done[a] - DS.done[b]).slice(0, ks.length - 7000).forEach(k => delete DS.done[k]); store.set("dubscan_t", DS.done); }
+function dsSaveT(){ const ks = Object.keys(DS.done); if (ks.length > 8000) ks.sort((a,b) => DS.done[a] - DS.done[b]).slice(0, ks.length - 7000).forEach(k => delete DS.done[k]); store.set("dubscan2_t", DS.done); }
 async function dsCheck(it){
   let vid = it.id;
   if (it.type === "series"){
@@ -1597,17 +1601,18 @@ async function dsCheck(it){
 }
 async function dsRefill(){ // fila vazia: pega mais títulos dos catálogos do início e das novelas
   const cats = [...categories().filter(x => ["movie","series"].includes(x.c.type)).map(x => ({x, fixed:{}})), ...novSources()];
-  for (let tries = 0; tries < 4 && !DS.q.length && DS.cat < cats.length * 3; tries++, DS.cat++){
+  for (let tries = 0; tries < 6 && !DS.q.length && DS.cat < cats.length * 10; tries++, DS.cat++){
     const it = cats[DS.cat % cats.length], page = Math.floor(DS.cat / cats.length);
+    if (!it?.x?.c || !it.x.a) continue;
     if (page && !extras(it.x.c).some(e => e.name === "skip")) continue;
     try{ const extra = {...it.fixed}; if (page) extra.skip = page * 100;
-      ((await raceT(getJSON(resUrl(it.x.a,"catalog",it.x.c.type,it.x.c.id, extra), {bg:true}), 12000)).metas || []).forEach(m => dsAdd(m, m.type || it.x.c.type)); }catch{}
+      ((await raceT(getJSON(resUrl(it.x.a,"catalog",it.x.c.type,it.x.c.id, extra), {bg:true}), 12000)).metas || []).forEach(m => m && dsAdd(m, m.type || it.x.c.type)); }catch{}
   }
 }
 async function dsTick(){
   clearTimeout(DS.timer);
   if (!dsOn()) return;
-  const idle = Date.now() - DS.lastIn > 8000 && !document.hidden && ![...document.querySelectorAll("video")].some(v => !v.paused);
+  const idle = Date.now() - DS.lastIn > 8000 && Date.now() > (DS.pauseUntil || 0) && !document.hidden && ![...document.querySelectorAll("video")].some(v => !v.paused);
   if (idle && !DS.busy){
     DS.busy = true;
     try{
@@ -1616,18 +1621,24 @@ async function dsTick(){
       if (it){
         const r = await dsCheck(it);
         if (r === undefined){ DS.q.unshift(it); }
+        else if (r === null){ // nenhum addon respondeu (fora do ar, limite de pedidos): não conta como conferido, tenta mais tarde
+          // provavelmente o addon pediu uma pausa (limite de pedidos): espera 1 minuto antes de continuar
+          DS.fails[it.k] = (DS.fails[it.k] || 0) + 1; DS.pauseUntil = Date.now() + Math.max(60000, ...addons.map(a => coolLeft(a.url)));
+          if (DS.fails[it.k] < 5) DS.q.push(it); else DS.qk.delete(it.k);
+        }
         else { DS.qk.delete(it.k); DS.done[it.k] = Date.now(); dsSaveT();
           if (r){ const old = avDisk[it.k]; avDisk[it.k] = [Date.now(), r.src || (old?.[1] ? 1 : 0) ? 1 : 0, r.dub ? 1 : 0]; avSave();
             if (r.dub){ DS.dubN++; document.querySelectorAll('[data-k="' + CSS.escape(it.k) + '"]').forEach(c => { if (!c.querySelector(".dubb")) c.append(h("span",{className:"dubb", title:"Tem fonte dublada"},"🇧🇷 DUB")); }); } } }
       }
-    }finally{ DS.busy = false; }
-    document.querySelectorAll(".dsprog").forEach(e => e.textContent = dsText());
+    }catch(e){ /* um erro num título não pode parar a varredura */ }
+    finally{ DS.busy = false; }
   }
+  document.querySelectorAll(".dsprog").forEach(e => e.textContent = dsText());
   DS.timer = setTimeout(dsTick, idle ? 3000 : 5000);
 }
 function dsText(){
   const n = Object.keys(DS.done).length, d = Object.entries(avDisk).filter(([k, v]) => DS.done[k] && v.length > 2 && v[2]).length;
-  return dsOn() ? `Conferidos: ${n} · com dublado: ${d} · na fila: ${DS.q.length}` + (Date.now() - DS.lastIn < 8000 ? " · pausada enquanto você usa o app" : "") : "Desligada";
+  return dsOn() ? `Conferidos: ${n} · com dublado: ${d} · na fila: ${DS.q.length}` + (Date.now() - DS.lastIn < 8000 ? " · pausada enquanto você usa o app" : DS.busy ? " · conferindo…" : Date.now() < (DS.pauseUntil || 0) ? " · esperando um addon liberar (" + Math.ceil((DS.pauseUntil - Date.now()) / 60000) + " min)" : !DS.q.length ? " · procurando mais títulos…" : "") : "Desligada";
 }
 setTimeout(dsTick, 15000);
 
@@ -3155,7 +3166,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.80";
+const VERSION = "1.81";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4184,6 +4195,10 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
+
+
 
 
 
