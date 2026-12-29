@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KtTube - Servidor no PC (v2.6)
+KtTube - Servidor no PC (v2.7)
 O app KtTube (celular, TV ou PC) pede, este programa baixa com o yt-dlp
 usando a internet da sua casa e entrega o arquivo.
 
@@ -12,7 +12,7 @@ Uso manual:     pip install -U yt-dlp imageio-ffmpeg
 import atexit, json, os, re, shutil, socket, sys, tempfile, threading, time, uuid, urllib.parse, urllib.request
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "2.6"
+VERSION = "2.7"
 PORT = 8765
 
 try:
@@ -40,7 +40,9 @@ atexit.register(lambda: shutil.rmtree(TMP, ignore_errors=True))
 JOBS = {}        # downloads em andamento
 PLAY = {}        # músicas resolvidas pra tocar: chave -> {url, headers, t}
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-BASE = {"quiet": True, "no_warnings": True, "noplaylist": True, "socket_timeout": 20, "retries": 3}
+# source_address 0.0.0.0 = usa só IPv4. Muitas internets de casa saem por IPv6, e o YouTube costuma
+# desconfiar bem mais de IPv6 ("Sign in to confirm you're not a bot").
+BASE = {"quiet": True, "no_warnings": True, "noplaylist": True, "socket_timeout": 20, "retries": 3, "source_address": "0.0.0.0"}
 
 # Máquina fraca (TV box): fazer várias coisas pesadas ao mesmo tempo deixa TUDO lento.
 # Então os downloads entram numa fila e rodam 1 por vez (2 num PC com 4+ núcleos).
