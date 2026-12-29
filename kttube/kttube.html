@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="ktk-version" content="4.9">
+<meta name="ktk-version" content="5.0">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -392,6 +392,15 @@
   .song .dl:hover,.song .dl:active{background:var(--grad);border-color:transparent;color:#fff}
   .song .dl{position:relative}
   .song .dl.free{border-color:#2fbf71;color:#2fbf71}
+  .song .dl.nodl{opacity:.3}
+  body .song .dl.nodl::after{display:none!important}
+  .livres-hero{margin:14px 0 6px;padding:18px;border-radius:18px;background:linear-gradient(135deg,#123a2a,#1b1d3a);border:1px solid #2fbf7144}
+  .livres-hero h2{margin:2px 0 6px}
+  .livres-hero p{margin:0;color:var(--mut);font-size:14px}
+  .livres-src{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#2fbf7122;color:#2fd27a;margin-left:6px;vertical-align:middle}
+  .lform{display:flex;gap:8px;margin:14px 0}
+  .lform input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:11px 16px;font-size:15px}
+  .lform button{border:0;border-radius:999px;padding:0 18px;background:linear-gradient(135deg,#2fbf71,#1f9d5a);color:#fff;font-weight:700}
   .song .dl.free::after{content:'grátis';position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font-size:8.5px;font-weight:700;background:#2fbf71;color:#fff;border-radius:6px;padding:0 4px;line-height:13px}
   body:not(.pcon) .song .dl:not(.free)::after{content:'💻';position:absolute;top:-6px;right:-6px;font-size:11px;background:#1d1d24;border-radius:50%;width:17px;height:17px;display:grid;place-items:center;border:1px solid var(--line)}
   .song .dl.iafree{border-color:#2fbf71;color:#2fbf71}
@@ -950,7 +959,7 @@
         <path d="M14 38.5 H34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
       </svg></span>
       <span class="btext"><span class="bname"><span class="bkt">Kt</span><span class="btube">Tube</span></span>
-        <span class="bsub"><span class="bver">v4.9</span><span class="bby">By KtK</span></span></span>
+        <span class="bsub"><span class="bver">v5.0</span><span class="bby">By KtK</span></span></span>
     </a>
     <div style="display:flex;gap:8px;align-items:center"><button class="tvpl" id="tvPl" title="Ir pro player">🎵 Tocando agora</button><button class="pcbadge" id="pcBadge" title="PC conectado">💻 PC</button><button class="icon" id="fldBtn" title="Pastas">📁</button><button class="icon" id="cfgBtn" title="Configurações">⚙️</button></div>
   </div>
@@ -1021,7 +1030,7 @@
 
   <h4 id="dlHead"><span>Downloads</span><span><button id="cancelAll" hidden>✕ cancelar tudo</button> <button id="clr">limpar</button></span></h4>
   <div id="jobs"><div class="empty">Nada baixado ainda.</div></div>
-  <div class="foot">KtTube v4.9 · By KtK</div>
+  <div class="foot">KtTube v5.0 · By KtK</div>
 </main>
 
 <!-- ================= GAVETA DE GÊNEROS ================= -->
@@ -1158,6 +1167,13 @@
     <label style="margin-top:14px">Qualidade dos vídeos baixados</label>
     <select id="cfgVq" style="width:100%"><option value="360">360p (leve)</option><option value="480">480p</option><option value="720">720p HD</option><option value="1080">1080p Full HD</option><option value="max">Máxima</option></select>
     <hr>
+    <h3>🎧 Jamendo (músicas livres)</h3>
+    <p>Com a sua chave grátis do Jamendo, o "🎧 Livres" ganha milhares de músicas independentes que <b>baixam grátis</b>. Como pegar: entra em <b>devportal.jamendo.com</b>, cria a conta, cria um app (qualquer nome, ex: KtTube) e copia o <b>Client ID</b>.</p>
+    <label>Client ID do Jamendo</label>
+    <input id="cfgJam" placeholder="ex: a1b2c3d4" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="btns"><button class="test" id="tJam">Testar chave</button></div>
+    <div class="out" id="oJam"></div>
+    <hr>
     <h3>⚙️ Avançado (opcional)</h3>
     <p>O KtTube já funciona sem mexer aqui — ele acha servidores sozinho. Só usa isso se quiser fixar um servidor seu.</p>
     <label>Servidor de músicas próprio (Piped API ou Invidious)</label>
@@ -1176,7 +1192,7 @@
 </div>
 
 <script>
-const VERSION = '4.9';
+const VERSION = '5.0';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('kttube_'+k); return v===null ? d : JSON.parse(v); }catch{ return d; } },
@@ -1306,7 +1322,7 @@ async function catalog(method, ...args){
   throw new Error(lastErr);
 }
 
-const GENRES = ['🔥 Em alta','📻 Bem antigas','🧉 Gaúchas','📚 Coletâneas','Flashback','Românticas','Funk','Sertanejo','Pagode','Trap','Rap','MPB','Rock','Pop','Eletrônica','Gospel','Forró','Piseiro','Samba','Reggae','Phonk','Lo-fi','Anos 80','Anos 90'];
+const GENRES = ['🔥 Em alta','🎧 Livres','📻 Bem antigas','🧉 Gaúchas','📚 Coletâneas','Flashback','Românticas','Funk','Sertanejo','Pagode','Trap','Rap','MPB','Rock','Pop','Eletrônica','Gospel','Forró','Piseiro','Samba','Reggae','Phonk','Lo-fi','Anos 80','Anos 90'];
 $('genres').innerHTML = GENRES.map(g=>`<button type="button" class="chip">${g}</button>`).join('');
 $('genres').onclick = e => {
   const c = e.target.closest('.chip'); if(!c) return;
@@ -1316,6 +1332,7 @@ $('genres').onclick = e => {
   else if(g.includes('Coletâneas')){ $('sq').value=''; go(viewCompilations); }
   else if(g.includes('Gaúchas')){ $('sq').value=''; go(viewGaucho); }
   else if(g.includes('antigas')){ $('sq').value=''; go(viewAntigas); }
+  else if(g.includes('Livres')){ $('sq').value=''; go(()=>viewLivres()); }
   else { $('sq').value = ''; go(()=>viewGenre(g)); }
 };
 $('sForm').onsubmit = e => {
@@ -1367,7 +1384,7 @@ function trackRows(tracks, numbered=false, plId=null){
       <div class="tx"><div class="t">${esc(t.title)}${isFav(t)?' <span class="hfav">♥</span>':''}</div><div class="a">${esc(t.artist)}${t.dur?' · '+fmtT(t.dur):''}</div></div>
       <button class="addpl" title="Adicionar à playlist / fila">＋</button>
       ${plId ? '<button class="rmpl" title="Tirar da playlist">✕</button>' : ''}
-      <button class="dl${t.src==='ia'?' free':''}" title="${t.src==='ia'?'Baixar (grátis, sem PC)':'Baixar'}">⬇</button>
+      <button class="dl${(t.src==='ia'||t.src==='ia2'||((t.src==='au'||t.src==='jm')&&t.dl))?' free':(t.src==='au'||t.src==='jm')?' nodl':''}" title="${(t.src==='ia'||t.src==='ia2'||((t.src==='au'||t.src==='jm')&&t.dl))?'Baixar (grátis, sem PC)':(t.src==='au'||t.src==='jm')?'O artista não liberou download (só ouvir)':'Baixar'}">⬇</button>
     </div>`; }).join('') + `</div>`;
 }
 const tileAlbum = a => `<button class="tile" onclick="openAlbum('${a.id}')"><div class="img" style="background-image:url('${esc(a.cover)}')">${a.type==='compile'?'<span class="fmt col">COLETÂNEA</span>':''}${a.n>=20?`<span class="ntr ${a.n>=80?'mega':''}">${a.n} músicas</span>`:''}</div><div class="t">${esc(a.title)}</div><div class="a">${esc(a.artist)}${a.year?' · '+a.year:''}</div></button>`;
@@ -1414,6 +1431,98 @@ const iaTitle = s => { s = String(s||'').trim(); if(s === s.toUpperCase()) s = s
 const iaArtist = c => { const a = Array.isArray(c) ? c : (c ? [c] : []); return a.slice(0,2).join(', ') || 'Artista desconhecido'; };
 const iaTrack = d => ({ id:'ia:'+d.identifier, src:'ia', ia:d.identifier, title:iaTitle(d.title), artist:iaArtist(d.creator), dur:0,
   cover:`https://archive.org/services/img/${d.identifier}`, coverBig:`https://archive.org/services/img/${d.identifier}`, album:`78 rotações${d.year?' · '+d.year:''}`, preview:'', year:d.year||'' });
+/* ================= MÚSICAS LIVRES ================= */
+/* Audius: plataforma aberta de música. Toca tudo que está liberado; baixa só o que o artista liberou. */
+const AU = 'https://api.audius.co/v1', AU_APP = 'KtTube';
+const auTrack = t => ({ id:'au:'+t.id, src:'au', au:t.id, title:t.title, artist:t.user?.name || 'Audius', dur:t.duration||0,
+  cover:t.artwork?.['480x480'] || t.artwork?.['150x150'] || '', coverBig:t.artwork?.['1000x1000'] || t.artwork?.['480x480'] || '',
+  album:'Audius' + (t.genre ? ' · ' + t.genre : ''), dl: !!(t.is_downloadable && !t.is_download_gated && t.access?.download !== false), dlUrl: t.download?.url || '' });
+const auOk = t => t && t.is_streamable !== false && !t.is_stream_gated && !t.is_delete && t.duration > 30;
+async function auSearch(q, n=30){
+  const d = await getJSON(`${AU}/tracks/search?query=${encodeURIComponent(q)}&limit=${n}&app_name=${AU_APP}`, 12000);
+  return (d.data||[]).filter(auOk).map(auTrack);
+}
+async function auTrending(genre=''){
+  const d = await getJSON(`${AU}/tracks/trending?time=week${genre?'&genre='+encodeURIComponent(genre):''}&limit=40&app_name=${AU_APP}`, 12000);
+  return (d.data||[]).filter(auOk).map(auTrack);
+}
+const auStream = t => `${AU}/tracks/${encodeURIComponent(t.au)}/stream?app_name=${AU_APP}`;
+const auDownload = t => t.dlUrl || `${AU}/tracks/${encodeURIComponent(t.au)}/download?app_name=${AU_APP}`;
+
+/* Internet Archive livre: shows gravados com permissão das bandas (Live Music Archive) e selos independentes (netlabels) */
+const IA_LIVRE = {shows:'collection:etree', netlabels:'collection:netlabels'};
+async function iaAlbums(colecao, q='', rows=30){
+  const busca = q ? ` AND (${q.split(/\s+/).filter(Boolean).map(w=>w.replace(/[^\p{L}\p{N}]/gu,'')).filter(Boolean).join(' AND ')})` : '';
+  const u = 'https://archive.org/advancedsearch.php?' + new URLSearchParams([['q', `${IA_LIVRE[colecao]} AND mediatype:(audio OR etree)${busca}`],['fl[]','identifier'],['fl[]','title'],['fl[]','creator'],['fl[]','date'],['rows',rows],['output','json'],['sort[]','downloads desc']]);
+  const d = await getJSON(u, 15000);
+  return (d.response?.docs||[]).map(x => ({ia:x.identifier, title:String([].concat(x.title||x.identifier)[0]), artist:String([].concat(x.creator||'')[0]), year:String(x.date||'').slice(0,4)}));
+}
+const tileIa = a => `<button class="tile" onclick="go(()=>viewIaAlbum('${esc(a.ia)}'))"><div class="img" style="background-image:url('https://archive.org/services/img/${encodeURIComponent(a.ia)}')"><span class="fmt col" style="background:#1f9d5a">GRÁTIS</span></div><div class="t">${esc(a.title)}</div><div class="a">${esc(a.artist)}${a.year?' · '+a.year:''}</div></button>`;
+async function viewIaAlbum(id){
+  const m = await getJSON(`https://archive.org/metadata/${encodeURIComponent(id)}`, 15000);
+  const md = m.metadata || {}, fs = m.files || [];
+  let mp3 = fs.filter(f => /^VBR MP3$/i.test(f.format||''));
+  if(!mp3.length) mp3 = fs.filter(f => /\.mp3$/i.test(f.name) && !/_64kb|_vbr\.m3u/i.test(f.name));
+  const len = l => { l = String(l||''); return l.includes(':') ? l.split(':').reduce((a,b)=>a*60+(+b),0) : Math.round(+l||0); };
+  const artista = String([].concat(md.creator||'')[0]), capa = `https://archive.org/services/img/${encodeURIComponent(id)}`;
+  const tracks = mp3.sort((a,b)=>a.name.localeCompare(b.name, undefined, {numeric:true})).map((f,i) => ({
+    id:'ia2:'+id+'/'+f.name, src:'ia2', url:`https://archive.org/download/${encodeURIComponent(id)}/${f.name.split('/').map(encodeURIComponent).join('/')}`,
+    title: f.title || f.name.replace(/\.mp3$/i,'').replace(/^[\w.-]*?(d\dt\d+|t\d+)[ _.-]*/i,'') || ('Faixa '+(i+1)), artist: f.creator || artista || 'Internet Archive',
+    dur: len(f.length), cover: capa, coverBig: capa, album: String([].concat(md.title||id)[0]) }));
+  const total = tracks.reduce((s,t)=>s+t.dur,0);
+  $('view').innerHTML = backBtn() + `
+    <div class="hero"><div class="img" style="background-image:url('${capa}')"></div>
+      <div><small>${md.collection && [].concat(md.collection).includes('etree') ? 'Show ao vivo · Live Music Archive' : 'Disco livre · Internet Archive'}</small><h2>${esc(String([].concat(md.title||id)[0]))}</h2>
+      <p>${esc(artista)}${md.date?' · '+esc(String(md.date).slice(0,10)):''} · ${tracks.length} faixas${total?' · '+Math.round(total/60)+' min':''} <span class="livres-src">grátis</span></p>
+      <div class="hbtns"><button class="play" onclick="playAllFrom(this)">▶ Ouvir</button><button class="dlall" onclick="shuffleFrom(this)">🔀 Aleatório</button><button class="dlall" onclick="addAllToPl(this)">＋ Playlist</button><button class="dlall" onclick="downloadAll(this)">⬇ Baixar tudo</button></div></div>
+    </div>` + (tracks.length ? trackRows(tracks, true) : '<div class="ph">Esse item não tem faixas em MP3.</div>');
+  markPlaying();
+}
+/* Jamendo: músicas independentes com download liberado (precisa do Client ID grátis do usuário) */
+const JAM = 'https://api.jamendo.com/v3.0';
+const jamTrack = t => ({ id:'jm:'+t.id, src:'jm', title:t.name, artist:t.artist_name, dur:+t.duration||0, cover:t.album_image||t.image||'', coverBig:(t.album_image||t.image||'').replace(/width=\d+/,'width=600'),
+  album:'Jamendo' + (t.album_name ? ' · ' + t.album_name : ''), url:t.audio, dl: !!(t.audiodownload_allowed !== false && t.audiodownload), dlUrl:t.audiodownload || '' });
+async function jamTracks(q='', tag=''){
+  if(!cfg.jam) return null;
+  const p = new URLSearchParams({client_id:cfg.jam, format:'json', limit:'40', audioformat:'mp32', order: q ? 'relevance' : 'popularity_week', include:'musicinfo'});
+  if(q) p.set('search', q); if(tag) p.set('tags', tag);
+  const d = await getJSON(`${JAM}/tracks/?${p}`, 12000);
+  if(d.headers?.status !== 'success') throw new Error(d.headers?.error_message || 'Jamendo recusou');
+  return (d.results||[]).map(jamTrack);
+}
+const JAM_TAGS = {'Forró':'forro','Funk':'funk','Sertanejo':'country','Pagode':'samba','Piseiro':'forro','Rap':'hiphop','Eletrônica':'electronic','Lo-fi':'lofi','Hip-Hop':'hiphop','Rock':'rock','Gospel':'gospel'};
+const AU_GENEROS = [['🔥 Em alta',''],['Forró','forró'],['Funk','funk brasileiro'],['Sertanejo','sertanejo'],['Pagode','pagode'],['Piseiro','piseiro'],['Rap','rap nacional'],['Eletrônica','Electronic'],['Lo-fi','Lo-Fi'],['Hip-Hop','Hip-Hop/Rap'],['Rock','Rock'],['Gospel','gospel']];
+let livresGen = 0;
+async function viewLivres(q=''){
+  const tok = ++viewTok; window._lastQ = '';
+  const [gNome, gBusca] = AU_GENEROS[livresGen];
+  const gen = /^[A-Z]/.test(gBusca);  // gêneros do próprio Audius em inglês = ranking; o resto = busca
+  const [au, shows, net, jam] = await Promise.all([
+    (q ? auSearch(q, 40) : !gBusca ? auTrending() : gen ? auTrending(gBusca) : auSearch(gBusca, 40)).catch(()=>null),
+    iaAlbums('shows', q, 24).catch(()=>[]),
+    iaAlbums('netlabels', q, 24).catch(()=>[]),
+    jamTracks(q, q ? '' : (JAM_TAGS[gNome] || '')).catch(e => ({erro:e.message}))
+  ]);
+  if(tok!==viewTok) return;
+  let html = `<div class="livres-hero"><small>Música liberada pelos próprios artistas</small><h2>🎧 Músicas livres</h2>
+    <p>Tocam <b>sem YouTube</b> e muitas <b>baixam grátis direto no celular</b>, sem box nem PC. O botão ⬇ verde quer dizer que o download é liberado.</p></div>
+    <form class="lform" onsubmit="event.preventDefault();go(()=>viewLivres(this.q.value.trim()))"><input name="q" type="search" placeholder="Procurar nas músicas livres…" value="${esc(q)}"><button>Buscar</button></form>`;
+  if(!q) html += `<div class="scrollwrap" id="lgw"><button type="button" class="sarrow l">‹</button><div class="chips">${AU_GENEROS.map(([t],i)=>`<button class="chip ${i===livresGen?'on':''}" onclick="livresGen=${i};go(()=>viewLivres(),false)">${t}</button>`).join('')}</div><button type="button" class="sarrow r">›</button></div>`;
+  if(au && au.length){
+    const ordem = [...au.filter(t=>t.dl), ...au.filter(t=>!t.dl)];
+    html += `<h3 class="sec">🎵 ${q ? 'Resultados' : gNome} <span class="livres-src">Audius</span> <button onclick="playAllFrom(this)">▶ Tocar tudo</button></h3>` + trackRows(ordem);
+  } else if(au) html += `<div class="ph">Nada no Audius${q?` pra "${esc(q)}"`:''}.</div>`;
+  else html += `<div class="ph">O Audius não respondeu agora. Tenta de novo em instantes.</div>`;
+  if(Array.isArray(jam) && jam.length) html += `<h3 class="sec">🎼 Jamendo <span class="livres-src">baixam grátis</span> <button onclick="playAllFrom(this)">▶ Tocar tudo</button></h3>` + trackRows(jam);
+  else if(jam?.erro) html += `<div class="ph">Jamendo: ${esc(jam.erro)}. Confere a chave no ⚙️.</div>`;
+  else if(jam === null) html += `<div class="ph">🎼 Quer mais músicas que baixam grátis? Coloca a sua chave do <b>Jamendo</b> no <a href="#" onclick="$('cfgBtn').click();return false">⚙️</a> (é grátis).</div>`;
+  if(shows.length) html += `<div class="sect"><h3 class="sec">🎸 Shows ao vivo <span class="livres-src">baixam grátis</span></h3><p class="sub">Gravados com permissão das bandas · Live Music Archive</p><div class="row">${shows.map(tileIa).join('')}</div></div>`;
+  if(net.length) html += `<div class="sect"><h3 class="sec">💿 Selos independentes <span class="livres-src">baixam grátis</span></h3><p class="sub">Discos inteiros liberados pelos artistas · Netlabels</p><div class="row">${net.map(tileIa).join('')}</div></div>`;
+  $('view').innerHTML = backBtn() + html;
+  if($('lgw')) scroller($('lgw'), $('lgw').querySelector('.chips'));
+  markPlaying();
+}
+
 async function iaSearch(query, page=1, rows=100, sort='downloads desc'){
   const u = 'https://archive.org/advancedsearch.php?' + new URLSearchParams([['q', `collection:78rpm AND mediatype:audio AND ${query}`],['fl[]','identifier'],['fl[]','title'],['fl[]','creator'],['fl[]','year'],['rows',rows],['page',page],['output','json'],['sort[]',sort]]);
   const d = await getJSON(u, 15000);
@@ -1694,6 +1803,7 @@ async function viewSearch(q){
     `<div id="artBox">${artists.length ? `<div class="sect"><h3 class="sec">🎤 Artistas</h3><div class="row">${artists.map(tileArtist).join('')}</div></div>` : ''}</div>` +
     `<div id="physBox"><div class="ph"><span class="spin" style="width:12px;height:12px"></span> procurando LPs, CDs, DVDs e coletâneas…</div></div>` +
     `<div id="iaBox"></div>` +
+    `<div id="auBox"></div>` +
     `<div id="megaBox"></div>` +
     `<div id="colBox">${colHTML(digCol)}</div>` +
     (digAlb.length ? `<div class="sect"><h3 class="sec">🎧 Álbuns digitais</h3><div class="row">${digAlb.map(tileAlbum).join('')}</div></div>` : '') +
@@ -1701,6 +1811,11 @@ async function viewSearch(q){
   markPlaying();
   iaP.then(r => { if(tok===viewTok && $('iaBox') && r?.tracks.length){ $('iaBox').innerHTML = `<h3 class="sec">📻 Gravações originais em 78 rotações <span style="font-size:12px;color:#2fd27a;font-weight:700">tocam e baixam completas</span></h3>` + trackRows(r.tracks); markPlaying(); } });
   megaP.then(al => { if(tok===viewTok && $('megaBox')) $('megaBox').innerHTML = megaRow('📦 Coletâneas gigantes', al, 'Discos com 40, 50, 100 ou mais músicas'); });
+  auSearch(q, 20).then(r => {
+    if(tok!==viewTok || !$('auBox') || !r.length) return;
+    const ordem = [...r.filter(t=>t.dl), ...r.filter(t=>!t.dl)].slice(0, 10);
+    $('auBox').innerHTML = `<h3 class="sec">🎧 No Audius <span class="livres-src">toca sem YouTube</span></h3><p class="sub">Músicas que os próprios artistas publicaram · ⬇ verde = download liberado</p>` + trackRows(ordem); markPlaying();
+  }).catch(()=>{});
   // separa cantor x conjunto
   mbArt.then(d => {
     if(tok!==viewTok || !d || !artists.length) return;
@@ -2006,6 +2121,8 @@ function ytIdConhecido(t){ return t.vid || t._yt || store.get('ytIds', {})['yt:'
 async function resolveFull(t, skip=new Set(), force=false, rapido=false){
   if(t._full && !skip.has(t._full.inst)) return t._full;
   if(t.src === 'ia'){ try{ return t._full = await iaResolve(t); }catch{ return null; } }
+  if(t.src === 'au') return t._full = {url: auStream(t), ext:'mp3', inst:'au', yt:null};
+  if(t.src === 'ia2' || t.src === 'jm') return t._full = {url: t.url, ext:'mp3', inst:t.src, yt:null};
   // Tocar é sempre pelo player oficial do YouTube: o servidor (box/PC) fica só pros downloads.
   // (Tocar pelo servidor fazia muitos pedidos da sua internet e o YouTube passou a pedir "prove que não é robô".)
   if(false && pcOK && !skip.has('pc') && !(Date.now() - pcLento < 30*60000)){
@@ -2981,6 +3098,12 @@ setTimeout(() => { updPc(); if(pcCfg()) pcCheck(); }, 50);
 /* ================= BAIXAR MÚSICA ================= */
 async function downloadTrack(t, dest, quiet=false){
   const base = safeName(`${t.artist} - ${t.title}`);
+  if(t.src === 'ia2'){ await directDownload(t.url, base + '.mp3', '🎵', false, dest); return true; }
+  if(t.src === 'jm'){ if(!t.dl){ if(!quiet) toast('🔒 Esse artista não liberou download no Jamendo'); return false; } await directDownload(t.dlUrl, base + '.mp3', '🎵', false, dest); return true; }
+  if(t.src === 'au'){
+    if(!t.dl){ if(!quiet){ toast('🔒 Esse artista não liberou download no Audius: dá só pra ouvir'); } return false; }
+    await directDownload(auDownload(t), base + '.mp3', '🎵', false, dest); return true;
+  }
   if(pcOK && t.src !== 'ia'){
     // já sabe qual é o vídeo: manda direto e o servidor pula a busca (bem mais rápido na TV box)
     const id = ytIdConhecido(t);
@@ -3229,11 +3352,18 @@ function semPc(oque){
 }
 
 /* ================= CONFIG ================= */
-$('cfgBtn').onclick = () => { $('cfgApi').value=cfg.api; $('cfgKey').value=cfg.key; $('cfgSearch').value=cfg.search; $('cfgPc').value=cfg.pc||''; $('cfgVq').value=cfg.vq||'720'; $('oApi').textContent=''; $('oPc').innerHTML = pcOK ? `<span style="color:var(--ok)">✔ Conectado: ${esc(pcInfo.pc||'PC')}</span>` : ''; $('ov').classList.add('on'); };
+$('cfgBtn').onclick = () => { $('cfgApi').value=cfg.api; $('cfgKey').value=cfg.key; $('cfgSearch').value=cfg.search; $('cfgPc').value=cfg.pc||''; $('cfgJam').value=cfg.jam||''; $('oJam').textContent=''; $('cfgVq').value=cfg.vq||'720'; $('oApi').textContent=''; $('oPc').innerHTML = pcOK ? `<span style="color:var(--ok)">✔ Conectado: ${esc(pcInfo.pc||'PC')}</span>` : ''; $('ov').classList.add('on'); };
 $('ov').onclick = e => { if(e.target.id==='ov') $('ov').classList.remove('on'); };
 $('cfgSave').onclick = () => {
-  cfg = {api:$('cfgApi').value.trim(), key:$('cfgKey').value.trim(), search:$('cfgSearch').value.trim(), pc:pcAddr($('cfgPc').value), vq:$('cfgVq').value};
+  cfg = {api:$('cfgApi').value.trim(), key:$('cfgKey').value.trim(), search:$('cfgSearch').value.trim(), pc:pcAddr($('cfgPc').value), vq:$('cfgVq').value, jam:$('cfgJam').value.trim()};
   store.set('cfg', cfg); instCache = null; $('ov').classList.remove('on'); pcCheck(true);
+};
+$('tJam').onclick = async () => {
+  const o = $('oJam'), k = $('cfgJam').value.trim(); if(!k) return o.textContent = 'Cola o Client ID primeiro.';
+  o.innerHTML = '<span class="spin"></span> testando…';
+  try{ const d = await getJSON(`${JAM}/tracks/?client_id=${encodeURIComponent(k)}&format=json&limit=1`, 12000);
+    o.innerHTML = d.headers?.status === 'success' ? '<span style="color:var(--ok)">✔ Chave funcionando! Toca em Salvar.</span>' : `<span style="color:#ff8a98">✖ ${esc(d.headers?.error_message || 'chave recusada')}</span>`; }
+  catch(e){ o.innerHTML = `<span style="color:#ff8a98">✖ Não consegui falar com o Jamendo (${esc(e.message)})</span>`; }
 };
 $('tApi').onclick = async () => {
   const o=$('oApi'), a=slash($('cfgApi').value); if(!a) return o.textContent='Coloca um endereço primeiro.';

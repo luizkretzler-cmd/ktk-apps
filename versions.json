@@ -12,12 +12,12 @@
     },
     "kttube": {
       "name": "KtTube",
-      "version": "4.9",
+      "version": "5.0",
       "file": "kttube/kttube.html",
-      "sha256": "05528430de49e5cf56a6af7b8fce22a94fafc4f3f4eb9dccbc8c3eb818cff2ca",
-      "bytes": 271919,
-      "date": "2026-12-28",
-      "notes": "Músicas tocam sempre pelo player oficial do YouTube; a TV box/PC ficam só pros downloads; aviso claro quando o YouTube pausar os downloads"
+      "sha256": "764c99ba1ea76f55337d6d708795b6171d473b797b89d2443e9e3e4ac78e79da",
+      "bytes": 285141,
+      "date": "2026-12-29",
+      "notes": "Nova categoria 🎧 Livres: Audius (toca sem YouTube, baixa o que o artista liberou), shows ao vivo e selos independentes com download grátis, e Jamendo com a sua chave"
     },
     "ktturnos": {
       "name": "KtTurnos",
