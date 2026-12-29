@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.81",
+      "version": "1.82",
       "file": "cineleve/cineleve.html",
-      "sha256": "cefc5cd4949defc6396d110faf1b29b8b6056e6a1261cdb15bf633a0d20ff0b9",
-      "bytes": 331413,
+      "sha256": "dd0ec2b757867c7c05c3d4bbb6b4ccba74b172aa0fc1f6cc61cc5a272890e745",
+      "bytes": 331929,
       "date": "2026-12-29",
-      "notes": "Selo de dublado: reconhece mais formatos (Dual Audio sem acento, Portuguese, Nacional, 🇧🇷), a varredura não para mais sozinha, espera quando um addon pede pausa e recomeça do zero com a regra nova"
+      "notes": "Selo de dublado: ao instalar um addon novo de vídeo, a varredura confere de novo os títulos que ainda não tinham dublado"
     },
     "kttube": {
       "name": "KtTube",

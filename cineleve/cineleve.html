@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.81">
+<meta name="ktk-version" content="1.82">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1174,6 +1174,8 @@ async function install(raw){
   if (i >= 0) addons[i] = {url, manifest:m}; else addons.push({url, manifest:m});
   store.set("addons", addons);
   avail.clear();
+  // addon NOVO de vídeo: a varredura do selo dublado confere de novo os títulos que ainda não tinham dublado
+  if (i < 0 && m.resources.some(r => (r?.name || r) === "stream")) try{ dsReset(); }catch{}
   return m;
 }
 
@@ -1241,7 +1243,7 @@ const poster = (m, type) => {
   const t = m.type || type, c = cover(m.poster, m.name), r = parseFloat(m.imdbRating);
   if (r > 0) c.append(h("span",{className:"rate"}, "★ " + r.toFixed(1)));
   const dk = avDisk[t + "|" + m.id] || null, av = avail.get(t + "|" + m.id);
-  c.dataset.k = t + "|" + m.id; if (!(dk && dk.length > 2)) dsAdd(m, t, true);
+  c.dataset.k = t + "|" + m.id; if (!(dk && dk.length > 2 && dk[2])) dsAdd(m, t, true);
   // novelas turcas do addon Novelas (KtK) são todas dubladas: selo já de cara
   if (/^ktknov-/.test(m.id) || (dk && dk.length > 2 && dk[2]) || (av && av.dub && !av.unk)) c.append(h("span",{className:"dubb", title:"Tem fonte dublada"},"🇧🇷 DUB"));
   const seenM = t==="movie" && !!store.get("watched", {})[m.id];
@@ -1635,6 +1637,11 @@ async function dsTick(){
   }
   document.querySelectorAll(".dsprog").forEach(e => e.textContent = dsText());
   DS.timer = setTimeout(dsTick, idle ? 3000 : 5000);
+}
+function dsReset(){
+  Object.keys(DS.done).forEach(k => { const v = avDisk[k]; if (!(v && v.length > 2 && v[2])) delete DS.done[k]; });
+  DS.cat = 0; DS.fails = {}; DS.pauseUntil = 0; dsSaveT();
+  if (dsOn()) toast("🇧🇷 Addon novo: a varredura de dublados vai conferir os títulos de novo");
 }
 function dsText(){
   const n = Object.keys(DS.done).length, d = Object.entries(avDisk).filter(([k, v]) => DS.done[k] && v.length > 2 && v[2]).length;
@@ -3166,7 +3173,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.81";
+const VERSION = "1.82";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4195,6 +4202,9 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
+
 
 
 
