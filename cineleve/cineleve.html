@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.82">
+<meta name="ktk-version" content="1.83">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -91,7 +91,7 @@
   }
 
   // Aviso na frente ao abrir (celular, TV e PC). TV: setas + OK; Voltar = depois.
-  var NOMES = { cineleve: "CineLeve", kttube: "KtTube", ktchef: "KtChef", ktturnos: "KtTurnos" };
+  var NOMES = { cineleve: "KtCineleve", kttube: "KtTube", ktchef: "KtChef", ktturnos: "KtTurnos" };
   function prompt() {
     if (modal || !remote) return;
     try { if (sessionStorage.getItem(K + "-depois") === remote.version) return; } catch (e) {}
@@ -180,7 +180,8 @@
 </script><!--/ktk-boot-->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e1014">
-<title>Cineleve</title>
+<title>KtCineleve</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%230e1014'/%3E%3Ccircle cx='96' cy='76' r='52' fill='%23ffb020'/%3E%3Cg transform='translate(96 76)'%3E%3Cpath d='M-14,-26 L29,0 L-14,26 Z' fill='%230e1014' stroke='%230e1014' stroke-width='5' stroke-linejoin='round'/%3E%3C/g%3E%3Cpath d='M92.20 170.00 81.35 155.74V170.00H73.48V137.71H81.35V151.88L92.11 137.71H101.36L88.85 153.53L101.82 170.00Z' fill='%23fff'/%3E%3Cpath d='M119.85 163.33V170.00H115.85Q111.57 170.00 109.18 167.91Q106.79 165.81 106.79 161.08V150.86H103.66V144.33H106.79V138.08H114.65V144.33H119.80V150.86H114.65V161.17Q114.65 162.32 115.20 162.82Q115.76 163.33 117.05 163.33Z' fill='%23ffb020'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0e1014;--card:#191c23;--line:#2a2f3a;--text:#eef0f4;--muted:#9097a6;--accent:#ffb020}
@@ -921,12 +922,13 @@ html.tv #clock b{font-size:20px}html.tv #clock span{font-size:12.5px}
 html.tv .vw.fs .vbar.seeking em{opacity:1;font-size:15px;padding:4px 12px;background:rgb(var(--ar));color:#111}
 html.tv .vw.fs .vbar.seeking .vtrack{height:9px}html.tv .vw.fs .vbar.seeking .vtrack i,html.tv .vw.fs .vbar.seeking .vtrack b{background:rgb(var(--ar))}
 </style>
+<style id="kt-topo">@media(max-width:520px){header{gap:8px!important;padding-left:12px!important;padding-right:12px!important}header .logo{font-size:16px;flex:none}header form{min-width:0;flex:1 1 44px}header form input{min-width:0}header>button{flex:none}header #clock{flex:none}}@media(max-width:375px){header #clock{display:none}}</style>
 </head>
 <body>
 <canvas id="fx" aria-hidden="true"></canvas>
 <header>
   <button id="menu" type="button" aria-label="Abrir/fechar menu" aria-controls="side" title="Menu"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
-  <a class="logo" href="#/">Cine<b>leve</b></a>
+  <a class="logo" href="#/">Kt<b>Cineleve</b></a>
   <button id="backbtn" type="button" hidden aria-label="Voltar"><span aria-hidden="true">‹</span><b>Voltar</b></button>
   <form id="search" role="search"><input name="q" type="search" placeholder="Buscar filmes e séries" aria-label="Buscar"></form>
   <div id="hello" hidden></div>
@@ -970,7 +972,7 @@ const TYPES = {movie:"Filmes", series:"Séries", channel:"Canais", tv:"TV", anim
 const mem = {};
 const IS_TV = (() => { let f = null; try{ f = localStorage.getItem("cineleve-tv"); }catch{} return f === "1" || (f !== "0" && /Android/i.test(navigator.userAgent || "") && !navigator.maxTouchPoints); })();
 /* YouTube: em file:// (APK) e app:// (PC) o YouTube recusa tocar (erro 153, sem site de origem).
-   Nesses casos o vídeo passa pela página-ponte https do Cineleve no GitHub Pages. */
+   Nesses casos o vídeo passa pela página-ponte https do KtCineleve no GitHub Pages. */
 const YT_PONTE = "https://luizkretzler-cmd.github.io/ktk-apps/player/yt.html";
 const YT_DIRETO = location.protocol === "https:" || location.protocol === "http:";
 const ytSrc = (v, o = {}) => YT_DIRETO
@@ -1345,7 +1347,7 @@ function categories(){
     if (b){ used.add(b); best.push({title:"Melhores de todos os tempos · "+T, x:b, sort:true, ic:"🏆"}); }
   }
   const skip = /popular|recent|\bnew\b|lan[cç]|featured|destaque|imdbrating/;
-  // canais de TV de outros addons (Globo, Band… de listas que não tocam aqui) ficam fora; a TV ao vivo do Cineleve continua
+  // canais de TV de outros addons (Globo, Band… de listas que não tocam aqui) ficam fora; a TV ao vivo do KtCineleve continua
   const tvAlheia = x => (x.c.type === "tv" || x.c.type === "channel") && x.a?.url !== TV_ADDON;
   const others = base.filter(x => !used.has(x) && x.c.id!=="top" && !skip.test(nm(x)) && !tvAlheia(x))
     .map(x => ({title:catTitle(x), x, ic: x.c.type==="series" ? "🎞️" : "🎬"}));
@@ -2386,7 +2388,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
       const blocked = (code, force) => {
         if (!force) store.set(blkKey, Date.now());
         box.replaceChildren(h("div",{className:"ytoff"}, h("div",{className:"ytoffi"},"🔒"),
-          h("b",{}, "Este capítulo não pode tocar dentro do Cineleve"),
+          h("b",{}, "Este capítulo não pode tocar dentro do KtCineleve"),
           h("span",{className:"muted"}, "A distribuidora da novela só libera assistir no próprio YouTube" + (code ? " (código " + code + ")" : "") + ". Abra no app do YouTube: ele toca normal lá.")));
         const go = h("a",{className:"btn primary", target:"_blank", rel:"noopener", href:"https://www.youtube.com/watch?v=" + v}, "▶ Assistir no app do YouTube");
         cbox.replaceChildren(h("div",{className:"actions"}, go,
@@ -2888,7 +2890,7 @@ function backupData(){
 }
 function restoreBackup(txt){
   let o; try{ o = JSON.parse(String(txt).trim()); }catch{ throw new Error("Código de backup inválido"); }
-  if (o?.app !== "cineleve" || !o.data) throw new Error("Isso não é um backup do Cineleve");
+  if (o?.app !== "cineleve" || !o.data) throw new Error("Isso não é um backup do KtCineleve");
   const d = o.data;
   const uniq = (arr, f) => { const seen = new Set(); return arr.filter(x => { const k = f(x); if (seen.has(k)) return false; seen.add(k); return true; }); };
   const merge = (k, f, max = 1e4) => { if (Array.isArray(d[k])) store.set(k, uniq([...store.get(k, []), ...d[k]], f).slice(0, max)); };
@@ -2980,7 +2982,7 @@ function settingsView(){
     h("section",{}, h("h2",{},"Atalhos do teclado (computador)"),
       h("div",{className:"keys"}, [["Espaço / K","Pausar e continuar"],["← / J","Voltar 10 s"],["→ / L","Avançar 10 s"],["S","Pular +85 s"],["↑ / ↓","Volume"],["M","Mudo"],["F","Tela cheia"],["/","Buscar"]]
         .flatMap(([k,t]) => [h("span",{}, h("kbd",{},k)), h("span",{className:"muted"}, t)]))),
-    backupView(), h("p",{className:"muted"}, "CineLeve v" + VERSION + (apkLevel() ? " · aplicativo instalado (APK): " + apkLevel() : "") + " · by KtK"));
+    backupView(), h("p",{className:"muted"}, "KtCineleve v" + VERSION + (apkLevel() ? " · aplicativo instalado (APK): " + apkLevel() : "") + " · by KtK"));
 }
 
 
@@ -3063,7 +3065,7 @@ function pairPanels(){
     if (hadFocus) rxBox.querySelector("button")?.focus({preventScroll:true});
   };
   const drawRx0 = () => {
-    if (!pairRx){ rxBox.replaceChildren(h("p",{className:"muted"},"Mostre um código aqui e envie os addons pelo Cineleve do celular, sem digitar nenhum link n" + (isTV ? "a TV." : "o " + here + ".")),
+    if (!pairRx){ rxBox.replaceChildren(h("p",{className:"muted"},"Mostre um código aqui e envie os addons pelo KtCineleve do celular, sem digitar nenhum link n" + (isTV ? "a TV." : "o " + here + ".")),
       h("button",{type:"button", className:"primary", onclick:startRx},"Mostrar código")); return; }
     rxBox.replaceChildren(h("p",{className:"muted"},"No celular: Addons → Enviar para TV ou PC → digite o código:"),
       h("div",{className:"paircode", ariaLabel:"Código"}, pairFmt(pairRx.code)),
@@ -3173,7 +3175,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.82";
+const VERSION = "1.83";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -3279,7 +3281,7 @@ function buildSide(){
 
   const tg = h("button",{type:"button", title:"Recolher menu", "aria-label":"Recolher menu", onclick:toggleSide});
   tg.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>';
-  const out = [h("div",{className:"brand"}, h("span",{}, "Cine", h("b",{},"leve")), tg), h("div",{className:"sig"}, h("span",{className:"sg1"}, "CineLeve ", h("b",{}, "v" + VERSION)), h("span",{className:"sg2"}, "by KtK")),
+  const out = [h("div",{className:"brand"}, h("span",{}, "Kt", h("b",{}, "Cineleve")), tg), h("div",{className:"sig"}, h("span",{className:"sg1"}, "KtCineleve ", h("b",{}, "v" + VERSION)), h("span",{className:"sg2"}, "by KtK")),
     h("div",{className:"sec"}, h("h3",{},"Menu"),
       ...(IS_TV ? [h("a",{className:"sl", href:"#/", onclick:e=>{ e.preventDefault(); tvSearchOpen(); }}, h("span",{className:"ic"},"🔎"), "Buscar")] : []),
       lk("Início","#/","🏠"), ...tvLink().map(x => lk(...x)), ...(IS_TV ? allCats().map(it => lk(it.title.replace(/^Tod[oa]s [oa]s /, ""), catalogHref(it), it.ic)) : []), lk("Biblioteca","#/biblioteca","📚"), lk("Assistir depois","#/biblioteca/later","🕒"), ...(IS_TV ? [] : [lk("Downloads","#/downloads","⬇️")]), (() => { const a = lk("Me surpreenda","#/","🎲"); a.classList.remove("on"); a.onclick = e => { e.preventDefault(); closeMenu(); surprise(); }; return a; })(), lk("Calendário","#/calendario","📅"), lk("Addons","#/addons","🧩"), lk("Configurações","#/config","⚙️"),
@@ -3326,12 +3328,12 @@ function askExit(){
   const can = (() => { try{ return !!(window.CineNative && CineNative.exit); }catch{ return false; } })();
   const yes = h("button",{type:"button", className:"primary", onclick:() => { try{ avSave?.(true); }catch{} CineNative.exit(); }}, "⏻ Sair");
   const box = can
-    ? h("div",{className:"exitbox", role:"dialog", "data-tvmodal":"1", ariaLabel:"Sair do Cineleve"},
-        h("b",{},"Sair do Cineleve?"), h("p",{className:"muted"}, "O app fecha. Seu progresso e suas listas ficam salvos."),
+    ? h("div",{className:"exitbox", role:"dialog", "data-tvmodal":"1", ariaLabel:"Sair do KtCineleve"},
+        h("b",{},"Sair do KtCineleve?"), h("p",{className:"muted"}, "O app fecha. Seu progresso e suas listas ficam salvos."),
         h("div",{className:"actions"}, yes, h("button",{type:"button", onclick:close}, "Cancelar")))
     : h("div",{className:"exitbox", role:"dialog", "data-tvmodal":"1", ariaLabel:"Instalar o APK novo"},
         h("b",{},"Falta instalar o APK novo"),
-        h("p",{}, "A tela do Cineleve já está na v" + VERSION + " (essa parte atualiza sozinha pelo GitHub). Mas quem fecha o app é o próprio Android, e o aplicativo instalado nesta TV é o " + (apkLevel() || "antigo") + ", que não sabe fechar."),
+        h("p",{}, "A tela do KtCineleve já está na v" + VERSION + " (essa parte atualiza sozinha pelo GitHub). Mas quem fecha o app é o próprio Android, e o aplicativo instalado nesta TV é o " + (apkLevel() || "antigo") + ", que não sabe fechar."),
         h("p",{className:"muted"}, "Instale uma vez o APK 1.15 por cima (não precisa desinstalar, não perde nada). Na TV, pelo app Downloader, use o endereço:"),
         h("code",{className:"apkurl big"}, "is.gd/cinelevetv"),
         h("p",{className:"muted", style:"font-size:13px"}, "(é um atalho para " + APK_URL_TV + ")"),
@@ -3954,7 +3956,7 @@ function downloadsView(){
 
   $app.append(h("div",{className:"dlhead"}, h("h2",{},"⬇ Downloads"), h("div",{className:"dlheadr"}, selBtn, wifi)), dirBox,
     h("p",{className:"dloff"},"📴 Você está sem internet. Aqui estão os filmes e episódios que você baixou."),
-    !NATIVE && /Android/i.test(navigator.userAgent || "") ? h("p",{className:"dlapk"}, "⚠ Este app é a versão antiga (sem o baixador do Android). Do jeito que está, o download para quando a tela desliga ou você sai do app, e continua quando você volta. Instale o APK novo do Cineleve (1.14) para baixar mesmo com a tela desligada.") : "",
+    !NATIVE && /Android/i.test(navigator.userAgent || "") ? h("p",{className:"dlapk"}, "⚠ Este app é a versão antiga (sem o baixador do Android). Do jeito que está, o download para quando a tela desliga ou você sai do app, e continua quando você volta. Instale o APK novo do KtCineleve (1.14) para baixar mesmo com a tela desligada.") : "",
     space, box, selBar);
 
   const pctOf = d => d.total ? Math.min(100, Math.floor((dlLive.get(d.key) || d.got) / d.total * 100)) : 0;
@@ -4059,7 +4061,7 @@ function downloadsView(){
     if (ff) box.parentNode?.querySelector('[data-f="' + CSS.escape(ff) + '"]')?.focus({preventScroll:true});
     const sp = await dlSpace();
     if (my === renderId) space.replaceChildren(h("span",{}, "Downloads: " + fmtB(sp.used)), sp.free ? h("span",{}, "Livre no aparelho: " + fmtB(sp.free)) : "",
-      h("span",{className:"dlhow"}, NATIVE ? "Baixa pelo Android: continua mesmo com o app fechado" : "Deixe o Cineleve aberto até terminar"));
+      h("span",{className:"dlhow"}, NATIVE ? "Baixa pelo Android: continua mesmo com o app fechado" : "Deixe o KtCineleve aberto até terminar"));
   };
   let t = 0; const later = () => { if (!box.isConnected && my !== renderId){ DL.subs.delete(later); return; } clearTimeout(t); t = setTimeout(() => draw(), 200); };
   DL.subs.add(later);
@@ -4338,7 +4340,7 @@ addEventListener("hashchange", render);
 
 
 <!--ktk-tv--><script>
-/* Navegação por controle remoto (setas) para o Cineleve na TV */
+/* Navegação por controle remoto (setas) para o KtCineleve na TV */
 (function () {
   // Liga só em TV Android (sem tela de toque). Pra forçar: localStorage 'cineleve-tv' = '1' ou '0'.
   var force = null; try { force = localStorage.getItem("cineleve-tv"); } catch (e) {}

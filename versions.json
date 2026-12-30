@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.82",
+      "version": "1.83",
       "file": "cineleve/cineleve.html",
-      "sha256": "dd0ec2b757867c7c05c3d4bbb6b4ccba74b172aa0fc1f6cc61cc5a272890e745",
-      "bytes": 331929,
-      "date": "2026-12-29",
-      "notes": "Selo de dublado: ao instalar um addon novo de vídeo, a varredura confere de novo os títulos que ainda não tinham dublado"
+      "sha256": "f2d5c4105a516c20e587e96075e2220be42340f920910ca54368f499e7dc6fce",
+      "bytes": 333111,
+      "date": "2026-12-30",
+      "notes": "Nome novo: KtCineleve, com o ícone no padrão dos apps KtK"
     },
     "kttube": {
       "name": "KtTube",
