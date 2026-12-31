@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.84">
+<meta name="ktk-version" content="1.85">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1240,14 +1240,18 @@ function pickList(anchor, mini, done){
   pop.style.top = Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.bottom + 6)) + "px";
   document.addEventListener("mousedown", out, true); document.addEventListener("keydown", esc, true);
 }
+/* selo 🇧🇷 DUB na capa (catálogos, biblioteca e Continuar assistindo); se ainda não sabe, põe o título na fila da varredura */
+function dubBadge(c, m, t){
+  const k = t + "|" + m.id, dk = avDisk[k] || null, av = avail.get(k);
+  c.dataset.k = k; if (!(dk && dk.length > 2 && dk[2])) dsAdd(m, t, true); else dmSet(k, m);
+  // novelas turcas do addon Novelas (KtK) são todas dubladas: selo já de cara
+  if (/^ktknov-/.test(m.id) || (dk && dk.length > 2 && dk[2]) || (av && av.dub && !av.unk)) c.append(h("span",{className:"dubb", title:"Tem fonte dublada"},"🇧🇷 DUB"));
+}
 const poster = (m, type) => {
   const pn = h("p",{}, m.name || "Sem título");
   const t = m.type || type, c = cover(m.poster, m.name), r = parseFloat(m.imdbRating);
   if (r > 0) c.append(h("span",{className:"rate"}, "★ " + r.toFixed(1)));
-  const dk = avDisk[t + "|" + m.id] || null, av = avail.get(t + "|" + m.id);
-  c.dataset.k = t + "|" + m.id; if (!(dk && dk.length > 2 && dk[2])) dsAdd(m, t, true); else dmSet(t + "|" + m.id, m);
-  // novelas turcas do addon Novelas (KtK) são todas dubladas: selo já de cara
-  if (/^ktknov-/.test(m.id) || (dk && dk.length > 2 && dk[2]) || (av && av.dub && !av.unk)) c.append(h("span",{className:"dubb", title:"Tem fonte dublada"},"🇧🇷 DUB"));
+  dubBadge(c, m, t);
   const seenM = t==="movie" && !!store.get("watched", {})[m.id];
   if (seenM) c.append(h("span",{className:"seenb"},"✓ Visto"));
   const a = h("a",{className:"poster" + (seenM ? " seen" : ""), href:link("item", t, m.id), title:m.name || ""},
@@ -1799,6 +1803,7 @@ function cwCard(m, redraw){
   const w = store.get("watched", {}), done = !!(m.vid && w[m.vid]), nx = done && m.next ? m.next : null, tgt = nx ? nx.id : m.vid;
   const c = cover(m.poster, m.name), pct = (!done && m.dur > 0) ? Math.min(100, Math.round(m.pos / m.dur * 100)) : 0;
   if (pct > 0) c.append(h("div",{className:"pbar"}, h("i",{style:"width:" + pct + "%"})));
+  if (m.id && m.type) dubBadge(c, m, m.type);
   const sub = nx ? "Próximo: " + nx.label : done ? "Assistido ✓" : [m.ep, m.pos > 10 ? "parou em " + fmt(m.pos) : ""].filter(Boolean).join(" · ");
   const a = h("a",{className:"poster" + (done && !nx ? " seen" : ""), title:(m.name || "") + (sub ? " · " + sub : ""),
       href: tgt ? link("item", m.type, m.id, tgt) : link("item", m.type, m.id)},
@@ -3226,7 +3231,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.84";
+const VERSION = "1.85";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4257,6 +4262,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 

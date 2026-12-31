@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.84",
+      "version": "1.85",
       "file": "cineleve/cineleve.html",
-      "sha256": "52a84f271a4b7315fff3cb3abb4c5a778721e0d27e4356b977a13cefb480c4c1",
-      "bytes": 337646,
+      "sha256": "1f0ddb660183342d00e9ff74386395584a4d7f803955a80d16e432e9ba97d967",
+      "bytes": 337850,
       "date": "2026-12-31",
-      "notes": "Nova aba 🇧🇷 Dublados no menu: filmes, séries e novelas com fonte dublada, igual à aba Novelas"
+      "notes": "Selo 🇧🇷 DUB também nas capas de Continuar assistindo"
     },
     "kttube": {
       "name": "KtTube",
