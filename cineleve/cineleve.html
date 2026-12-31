@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.86">
+<meta name="ktk-version" content="1.87">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -3113,6 +3113,24 @@ function pairListen(code, onMsg){
   return () => { stop = true; };
 }
 let pairRx = null; // {code, stop, log:[]}
+/* traz a lista da aba Dublados do aparelho que mostrou o código (ex.: da TV para o celular ou PC) */
+async function pullDubs(code, st, codeIn){
+  if (code.length !== 8){ toast("Digite o código de 8 letras/números que aparece no outro aparelho"); codeIn?.focus(); return; }
+  if (!window.crypto?.subtle){ toast("Este aparelho não suporta o envio seguro"); return; }
+  const id = pairCode(), got = new Set(); let total = 0, novos = 0, done = false;
+  st.replaceChildren(h("li",{},"Pedindo a lista de dublados ao outro aparelho…"));
+  const stop = pairListen(code, async msg => {
+    if (msg.t !== "dubs" || msg.id !== id || got.has(msg.i)) return;
+    got.add(msg.i);
+    (msg.list || []).forEach(k => { if (typeof k !== "string" || !/^(movie|series)\|/.test(k)) return; total++;
+      if (!(avDisk[k]?.[2])){ avDisk[k] = [Date.now(), 1, 1]; novos++; } DS.done[k] = DS.done[k] || Date.now(); });
+    avSave(); dsSaveT();
+    if (got.size >= msg.n && !done){ done = true; stop(); st.append(h("li",{}, "✓ Pronto! " + total + " título(s) dublados recebidos, " + novos + " novo(s) aqui. Abra a aba 🇧🇷 Dublados (as capas vão aparecendo aos poucos).")); }
+  });
+  cleanup.push(stop); setTimeout(() => { if (!done){ stop(); st.append(h("li",{}, got.size ? "⚠️ Chegou só parte da lista. Tente de novo." : "✗ O outro aparelho não respondeu. Confira se o código ainda está aparecendo nele.")); } }, 60000);
+  try{ await pairSend(code, {t:"pull", what:"dubs", id}); st.append(h("li",{},"📨 Pedido enviado. Aguardando…")); }
+  catch(err){ stop(); done = true; st.append(h("li",{}, "✗ " + (err.message || "Falha ao enviar"))); }
+}
 function pairPanels(){
   const isTV = document.documentElement.classList.contains("tv");
   const isPC = !isTV && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") && !(navigator.maxTouchPoints > 1 && matchMedia("(pointer:coarse)").matches);
@@ -3126,7 +3144,8 @@ function pairPanels(){
   };
   const drawRx0 = () => {
     if (!pairRx){ rxBox.replaceChildren(h("p",{className:"muted"},"Mostre um código aqui e envie os addons pelo KtCineleve do celular, sem digitar nenhum link n" + (isTV ? "a TV." : "o " + here + ".")),
-      h("button",{type:"button", className:"primary", onclick:startRx},"Mostrar código")); return; }
+      h("button",{type:"button", className:"primary", onclick:startRx},"Mostrar código"),
+      h("p",{className:"muted"},"🇧🇷 Este código também serve pra passar a lista da aba Dublados daqui para o celular ou PC: lá, em Addons, digite o código e toque em “Trazer a lista de Dublados”.")); return; }
     rxBox.replaceChildren(h("p",{className:"muted"},"No celular: Addons → Enviar para TV ou PC → digite o código:"),
       h("div",{className:"paircode", ariaLabel:"Código"}, pairFmt(pairRx.code)),
       h("p",{className:"pairst"}, pairRx.err ? "⚠️ " + pairRx.err : pairRx.log.length ? "" : "⏳ Aguardando o celular…"),
@@ -3138,6 +3157,13 @@ function pairPanels(){
     if (!window.crypto?.subtle){ toast("Este aparelho não suporta o envio seguro de addons"); return; }
     const code = pairCode();
     pairRx = {code, log:[], stop:pairListen(code, async msg => {
+      if (msg.t === "pull" && msg.what === "dubs"){ // o celular/PC pediu a lista de dublados deste aparelho
+        const ks = Object.entries(avDisk).filter(([k, v]) => v && v.length > 2 && v[2]).map(([k]) => k), n = Math.max(1, Math.ceil(ks.length / 100));
+        try{ for (let i = 0; i < n; i++){ await pairSend(code, {t:"dubs", id:msg.id, i, n, list:ks.slice(i * 100, i * 100 + 100)}); await new Promise(r => setTimeout(r, 400)); }
+          if (pairRx){ pairRx.log.push("✓ Lista de dublados enviada (" + ks.length + " títulos)"); drawRx(); } }
+        catch(e){ if (pairRx){ pairRx.log.push("✗ Não deu pra enviar a lista de dublados"); drawRx(); } }
+        return;
+      }
       const items = msg.t === "addons" ? (msg.list || []) : msg.t === "addon" && msg.url ? [msg] : [];
       if (!items.length) return;
       const lines = [];
@@ -3182,12 +3208,12 @@ function pairPanels(){
     h("p",{className:"muted"},"Na TV ou no PC, abra Addons → Receber do celular → Mostrar código. Digite aqui o código e escolha o que mandar."),
     codeIn,
     checks.length ? h("div",{className:"pairchk"}, checks.map(c => h("label",{className:"chk"}, c.el, c.a.manifest.name))) : "",
-    extra, h("div",{className:"actions"}, sendBtn), st);
+    extra, h("div",{className:"actions"}, sendBtn, h("button",{type:"button", onclick:() => pullDubs(pairNorm(codeIn.value), st, codeIn)},"🇧🇷 Trazer a lista de Dublados")), st);
   const rx = h("section",{className:"setcard"}, h("h3",{}, isTV ? "📺 Receber do celular (nesta TV)" : "🖥️ Receber do celular (neste computador)"), rxBox);
   const tx = h("section",{className:"setcard"}, h("h3",{},"📱 Enviar para TV ou PC"), txForm);
   if (isTV) return h("div",{className:"setgrid"}, rx);
   if (isPC){ // no PC o normal é receber: fica em destaque; enviar fica recolhido
-    const send = h("details",{className:"pairmore"}, h("summary",{},"Quer mandar os addons deste PC para outro aparelho?"), txForm);
+    const send = h("details",{className:"pairmore"}, h("summary",{},"Mandar addons para outro aparelho, ou trazer a lista de Dublados da TV"), txForm);
     return h("div",{className:"setgrid"}, rx, h("section",{className:"setcard"}, h("h3",{},"📤 Enviar daqui"), send));
   }
   const more = h("details",{className:"pairmore"}, h("summary",{},"Este aparelho é que vai receber?"), rxBox);
@@ -3235,7 +3261,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.86";
+const VERSION = "1.87";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4266,6 +4292,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 

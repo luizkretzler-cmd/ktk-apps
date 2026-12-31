@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.86",
+      "version": "1.87",
       "file": "cineleve/cineleve.html",
-      "sha256": "c90b7d5c6a89c0d3f93efda44d8c5db6a01f3bf35dd33cac03d4065953221a99",
-      "bytes": 338521,
+      "sha256": "b4828ab16815ad70eaf77008f30bf2af57a69b5c71c334b6aeaacc82f2c37f91",
+      "bytes": 341217,
       "date": "2026-12-31",
-      "notes": "Aba Dublados já vem pronta: varredura ligada de fábrica e a lista vai junto no backup"
+      "notes": "Passe a lista da aba Dublados da TV para o celular ou PC pelo código de Addons"
     },
     "kttube": {
       "name": "KtTube",
