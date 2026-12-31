@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.83",
+      "version": "1.84",
       "file": "cineleve/cineleve.html",
-      "sha256": "f2d5c4105a516c20e587e96075e2220be42340f920910ca54368f499e7dc6fce",
-      "bytes": 333111,
-      "date": "2026-12-30",
-      "notes": "Nome novo: KtCineleve, com o ícone no padrão dos apps KtK"
+      "sha256": "52a84f271a4b7315fff3cb3abb4c5a778721e0d27e4356b977a13cefb480c4c1",
+      "bytes": 337646,
+      "date": "2026-12-31",
+      "notes": "Nova aba 🇧🇷 Dublados no menu: filmes, séries e novelas com fonte dublada, igual à aba Novelas"
     },
     "kttube": {
       "name": "KtTube",
