@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.85">
+<meta name="ktk-version" content="1.86">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -1634,7 +1634,7 @@ const dmSet = (k, m) => { if (!m?.id || (DMETA[k] && DMETA[k].poster)) return; D
 const DS = {q:[], qk:new Set(), done:store.get("dubscan2_t", {}) || {}, fails:{}, busy:false, lastIn:Date.now(), timer:0, cat:0, dubN:0};
 ["keydown","pointerdown","touchstart","wheel"].forEach(ev => addEventListener(ev, () => { DS.lastIn = Date.now(); }, {capture:true, passive:true}));
 addEventListener("hashchange", () => { DS.lastIn = Date.now(); });
-const dsOn = () => !!store.get("dubscan", 0);
+const dsOn = () => !!store.get("dubscan", 1); // já vem ligada em toda instalação nova (quem desligou continua desligado)
 const dsFresh = k => DS.done[k] && Date.now() - DS.done[k] < 30 * 864e5;
 function dsAdd(m, t, front){
   const k = t + "|" + m.id;
@@ -2959,6 +2959,10 @@ function restoreBackup(txt){
     store.set("lists", cur);
   }
   if (d.watched && typeof d.watched === "object") store.set("watched", {...d.watched, ...store.get("watched", {})});
+  // aba Dublados: traz os títulos com selo do outro aparelho (assim a TV ou o celular novo já começa com a lista cheia)
+  if (d.avail2 && typeof d.avail2 === "object"){ Object.entries(d.avail2).forEach(([k, v]) => { if (Array.isArray(v) && v[2] && !(avDisk[k]?.[2])) avDisk[k] = v; }); store.set("avail2", avDisk);
+    const dn = DS.done; Object.keys(d.avail2).forEach(k => { if (d.avail2[k]?.[2] && d.dubscan2_t?.[k]) dn[k] = dn[k] || d.dubscan2_t[k]; }); dsSaveT(); }
+  if (d.dubmeta && typeof d.dubmeta === "object"){ DMETA = {...d.dubmeta, ...DMETA}; store.set("dubmeta", DMETA); }
   for (const [k, v] of Object.entries(d)){
     if (/^(pos_|dur_)/.test(k)){ if (!(Number(store.get(k, 0)) >= Number(v))) store.set(k, v); }
     else if (/^(season_|srcpref_)/.test(k) || k === "speed" || k === "lastsrc" || k === "aud_pref" || k === "sub_pref" || k === "theme" || k === "qpref" || k === "filters" || k === "volume" || k === "muted" || k === "light" || k === "autoskip" || k === "pv_on" || k === "autoplay" || k === "autonextsrc" || k === "fz" || k === "ps" || k === "hc" || k === "rmot" || k === "norate" || k === "ptitles" || /^intro_/.test(k)){ if (store.get(k, null) == null) store.set(k, v); }
@@ -3028,7 +3032,7 @@ function settingsView(){
       chk("pv_on", 1, "Prévia do trailer ao passar o mouse no pôster (computador)"),
       h("div",{className:"actions"}, h("button",{type:"button", onclick:()=>{ store.set("aud_pref",""); store.set("sub_pref",""); toast("Áudio e legenda salvos foram esquecidos"); }},"Esquecer áudio e legenda salvos"))),
     card("Selo de dublado",
-      chk("dubscan", 0, "Varredura lenta: conferir aos poucos quais títulos têm fonte dublada (só com o app parado)", on => { if (on){ DS.lastIn = 0; setTimeout(dsTick, 500); } else clearTimeout(DS.timer); }),
+      chk("dubscan", 1, "Varredura lenta: conferir aos poucos quais títulos têm fonte dublada (só com o app parado)", on => { if (on){ DS.lastIn = 0; setTimeout(dsTick, 500); } else clearTimeout(DS.timer); }),
       h("p",{className:"muted dsprog"}, dsText()),
       h("p",{className:"muted"},"Pausa sozinha quando você mexe no app ou assiste algo. Cada título é conferido de novo depois de 30 dias.")),
     card("Dados e cache", h("div",{className:"actions"},
@@ -3231,7 +3235,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.85";
+const VERSION = "1.86";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4262,6 +4266,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 

@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.85",
+      "version": "1.86",
       "file": "cineleve/cineleve.html",
-      "sha256": "1f0ddb660183342d00e9ff74386395584a4d7f803955a80d16e432e9ba97d967",
-      "bytes": 337850,
+      "sha256": "c90b7d5c6a89c0d3f93efda44d8c5db6a01f3bf35dd33cac03d4065953221a99",
+      "bytes": 338521,
       "date": "2026-12-31",
-      "notes": "Selo 🇧🇷 DUB também nas capas de Continuar assistindo"
+      "notes": "Aba Dublados já vem pronta: varredura ligada de fábrica e a lista vai junto no backup"
     },
     "kttube": {
       "name": "KtTube",
