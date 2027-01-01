@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="ktk-version" content="1.87">
+<meta name="ktk-version" content="1.88">
 <!--ktk-boot--><script>
 /* KtK updater v2 — selo de versão + atualização pelo GitHub.
    Ao abrir, se tiver versão nova, mostra a janela "Atualizar agora / Depois" NA FRENTE
@@ -2466,7 +2466,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
       const toggle = () => { cmd(ytState === 1 || ytState === 3 ? "pauseVideo" : "playVideo"); };
       const ytPlay = h("button",{type:"button", className:"btn primary ytpp", onclick:toggle}, ppTxt());
       // legenda do YouTube: desligada por padrão (o YouTube liga sozinho em alguns vídeos); botão para ligar
-      let ccOn = !!store.get("yt_cc", 0);
+      let ccOn = !liveYt && !!store.get("yt_cc", 0);
       const ccApply = () => { if (ccOn){ cmd("loadModule", "captions"); cmd("setOption", "captions", "track", {languageCode:"pt"}); } else { cmd("unloadModule", "captions"); cmd("unloadModule", "cc"); } };
       const ccBtn = h("button",{type:"button", className:"btn", onclick:() => { ccOn = !ccOn; store.set("yt_cc", ccOn ? 1 : 0); ccBtn.textContent = ccOn ? "💬 Legenda: ligada" : "💬 Legenda: desligada"; ccApply(); }}, ccOn ? "💬 Legenda: ligada" : "💬 Legenda: desligada");
       const fsKey = h("button",{type:"button", className:"ytkey", ariaLabel:"Player em tela cheia", onclick:toggle});
@@ -2524,7 +2524,8 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
           if (typeof d.info.currentTime === "number"){ ytT = d.info.currentTime; if (Math.abs(ytT - ytLast) > 10){ ytLast = ytT; ytSave(); } }
         }
         const stt = d?.event === "onStateChange" ? d.info : d?.event === "infoDelivery" ? d.info?.playerState : undefined;
-        if (typeof stt === "number" && stt !== ytState){ if (stt === 1 && !played){ played = true; bar.apply(); ccApply(); setTimeout(ccApply, 1500); if (IS_TV && liveYt && ytPlay.isConnected && !isYtFs()) fsBtn.click(); } ytState = stt; ytPlay.textContent = ppTxt(); }
+        if (typeof stt === "number" && stt !== ytState){ if (stt === 1 && liveYt) { ccApply(); setTimeout(ccApply, 1500); setTimeout(ccApply, 6000); }
+        if (stt === 1 && !played){ played = true; bar.apply(); ccApply(); setTimeout(ccApply, 1500); if (IS_TV && liveYt && ytPlay.isConnected && !isYtFs()) fsBtn.click(); } ytState = stt; ytPlay.textContent = ppTxt(); }
         if (d?.event === "onError" && !errd){ errd = true;
           if (liveYt) ytBox(null, "A live atual deste canal não pode ser vista fora do YouTube (código " + d.info + ").");
           else if ([100,101,150,152,153].includes(Number(d.info))) blocked(d.info);
@@ -2608,6 +2609,8 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
   } });
   v.addEventListener("ended", ()=>{ if (dead) return; markSeen(vid); progress(mini, vid, v.duration, v.duration); if (ep?.next) autoNext(type, mini, ep.next); });
   v.addEventListener("error", () => { if (okStart) recover("erro"); else fail("error"); });
+  if (type === "tv" || type === "channel"){ const ccOff = () => [...v.textTracks].forEach(t => { if (t.mode !== "disabled") t.mode = "disabled"; });
+    v.textTracks.addEventListener?.("addtrack", () => setTimeout(ccOff, 0)); v.textTracks.addEventListener?.("change", ccOff); v.addEventListener("playing", ccOff); }
 
   /* travou no meio: a conexão com a fonte (servidor do addon/debrid) às vezes cai ou para de mandar dados.
      Antes o vídeo ficava congelado pra sempre; agora o app reconecta na mesma fonte, no mesmo ponto,
@@ -2699,7 +2702,8 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
       if (dead) return;
       if (window.Hls?.isSupported()){
         // buffer maior e mais tentativas: segura melhor quando a internet ou a fonte oscila
-        hls = new Hls({...(resumeTo > 10 ? {startPosition: resumeTo} : {}), maxBufferLength: 60, maxMaxBufferLength: 120, backBufferLength: 30,
+        const semCC = type === "tv" || type === "channel"; // canais ao vivo: sem legenda que vem embutida no sinal
+        hls = new Hls({...(resumeTo > 10 ? {startPosition: resumeTo} : {}), ...(semCC ? {enableCEA708Captions:false, subtitleDisplay:false, enableWebVTT:false, enableIMSC1:false} : {}), maxBufferLength: 60, maxMaxBufferLength: 120, backBufferLength: 30,
           fragLoadingMaxRetry: 6, manifestLoadingMaxRetry: 4, levelLoadingMaxRetry: 4, fragLoadingRetryDelay: 1000});
         hls.loadSource(s.url); hls.attachMedia(v);
         hls.on(Hls.Events.ERROR, (_,d)=>{ if (!d.fatal) return;
@@ -2708,6 +2712,7 @@ function play(box, s, type, vid, mini, ep, key, onFail, ctrl){
         hls.on(Hls.Events.LEVEL_LOADED, (_,d)=>{ if (d.details?.live) setLive(); });
         const fa = () => fillAud(hls.audioTracks.map(t => t.name || t.lang || "Faixa"), hls.audioTrack, i => { hls.audioTrack = i; });
         hls.on(Hls.Events.MANIFEST_PARSED, fa); hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, fa);
+        if (semCC){ const off = () => { try{ hls.subtitleTrack = -1; hls.subtitleDisplay = false; }catch{} }; hls.on(Hls.Events.MANIFEST_PARSED, off); hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, off); }
       } else direct();
     }).catch(() => { if (!dead) direct(); });
   } else direct();
@@ -3261,7 +3266,7 @@ function addonsView(){
 }
 
 /* ---------- barra lateral ---------- */
-const VERSION = "1.87";
+const VERSION = "1.88";
 const THEMES = [["ambar","Âmbar","#ffb020","#ff7a3d"],["azul","Azul","#4aa3ff","#5b6bff"],["roxo","Roxo","#b07cff","#ff5fd2"],["verde","Verde","#3ddc97","#2bb7a5"],["rosa","Rosa","#ff6ba6","#ff8f5a"],["vermelho","Vermelho","#ff4d4d","#ff8a3d"],["ciano","Ciano","#27d3e6","#4f8cff"]];
 function applyTheme(id){
   const t = THEMES.find(t => t[0]===id) || THEMES[0], st = document.documentElement.style;
@@ -4292,6 +4297,8 @@ addEventListener("hashchange", render);
   render();
 })();
 </script>
+
+
 
 
 

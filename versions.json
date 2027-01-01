@@ -3,12 +3,12 @@
   "apps": {
     "cineleve": {
       "name": "Cineleve",
-      "version": "1.87",
+      "version": "1.88",
       "file": "cineleve/cineleve.html",
-      "sha256": "b4828ab16815ad70eaf77008f30bf2af57a69b5c71c334b6aeaacc82f2c37f91",
-      "bytes": 341217,
-      "date": "2026-12-31",
-      "notes": "Passe a lista da aba Dublados da TV para o celular ou PC pelo código de Addons"
+      "sha256": "edc275ae5c060164b7058cfb06d4f5cf0a3780a7483aaa04cec7b8e101e86411",
+      "bytes": 342076,
+      "date": "2027-01-01",
+      "notes": "Canais de TV sem legenda: desligada nos canais abertos e nas lives do YouTube"
     },
     "kttube": {
       "name": "KtTube",
